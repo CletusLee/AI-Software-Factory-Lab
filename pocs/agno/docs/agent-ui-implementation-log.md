@@ -2,7 +2,17 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-11-23；production image `1d2e02e…`）
+## 最新接手點（2026-12-04；production image `5d7ec519…`）
+
+- [x] **Docker 啟動與 image 部署。** Docker CLI 以 `docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build` 啟動 POC 全服務，Compose health wait 通過；首頁與 `/api/agentos/health` 回 200。AgentOS 維持 3.2.1，Agno DB healthy。之後只建置並替換 Agent UI，最新 image ID 為 `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1`；沒有執行 `--remove-orphans`，fixture／dev orphan containers 保留。
+- [x] **Chat 空狀態修正。** `SessionBlankState` 只有在所選 Agent／Team 確實存在、資料庫已選、endpoint 可用且讀取成功為空時才顯示 `No Session found`。未選元件顯示選取提示；未選 DB 會提示選擇資料庫；錯誤保留錯誤原因與 Retry。以 375px browser 驗到未選 Agent 時只顯示 `Select an agent to see the history.`。
+- [x] **Sessions 401／Retry。** 無 Token 的唯讀 Chat probe 以 component/db query scope 觸發 AgentOS 401，側欄顯示 `Unable to load sessions`、`AgentOS returned 401 Unauthorized` 和 Retry；點 Retry 後再次取得 401，沒有退化成成功空集合。為保留 `db_id`，probe URL 未指定 `view=chat`；placeholder component／DB IDs 只用來觸發 auth failure，不代表真實 records，沒有寫入或執行模型。
+- [x] **375px 版面。** 前一個 image `286b644…` 的 browser viewport／document／body 寬均為 375px，Chat welcome heading 未溢位；welcome 內容左右邊界落在 viewport 內。最新 image `5d7ec519…` 又在 375px viewport 驗到鍵盤 Chat navigation。Browser 沒有可支援的 screenshot repo export API。
+- [x] **窄版側欄鍵盤焦點修正與 production 驗收。** 375px ChatGPT in-app browser 重現 Tab 會進入 opacity 0 的完整導覽。`Sidebar.tsx` 現在將收合內容設為 `inert` 並加 `aria-hidden`；保留可見的九個 icon controls。由固定 fork commit 產生 29 個 source files 的 `agent-ui.patch`，Docker patch check/apply 與 production Next build 通過。image `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1` 已部署；Tab 從收合按鈕經九個可見導覽後直接到 `Refresh all`，Enter 可開 Chat，Escape 關閉導覽並還焦點至 `Expand sidebar`。另抽查九個 workspace 頁面載入後均能 Tab 進主區第一個可用控制。完整頁內控制／dialog／graph 鍵盤稽核仍未完成。
+- [x] **憑證處理。** 此次 401／Retry 驗收不需 Token；沒有把 Token 輸入 Agent UI。讀取 `.env` 的暫存剪貼簿與一次性橋接已清除，畫面保持 `NO TOKEN SET`，憑證未寫入文件或截圖。
+- [ ] **仍未完成。** 真實 Knowledge／Memory／Learning／Trace／Eval records、管理端點 503 的必要配置、正向 Run-to-Trace／Langfuse correlation、非空 compaction、真實 stream abort／request-log 隔離、125% zoom、完整跨頁鍵盤稽核及 screenshot repo 匯出仍待解；不以空集合或合成 fixtures 代替。
+
+## 前次接手點（2026-11-23；production image `1d2e02e…`）
 
 - [x] **重開機後 Docker 恢復。** Docker CLI 確認 Engine 可用，`docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build` 恢復 Compose 服務，沒有因重開機重建 image。正式服務目前 running，Agno DB healthy；AgentOS 3.2.1 `/health` 為 200。Exited 的 `factory-agent-ui-fixture`／`factory-agentos-mock` orphan containers 保留未刪除。
 - [x] **Runs DB deep-link source fix 正式建置與部署。** `docker compose -f pocs/agno/docker-compose.yml build agent-ui` 通過 patch check/apply、Next compile、lint、TypeScript 與 static generation，產生 image `sha256:335cab6a78137c56a89a6838968edaf798bd32b35ed98f774065bf3267924bb9`；只替換 Agent UI，未重建 AgentOS 或資料庫。UI `/`、`/api/agentos/health` 為 200，無授權 `/api/agentos/config` 為 401。第一次容器內 probe 過早得到 connection refused；Next `Ready` 後三項狀態皆符合預期。

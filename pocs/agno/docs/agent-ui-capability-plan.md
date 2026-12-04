@@ -4,7 +4,15 @@
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
-## 2026-11-23 目前交付狀態
+## 2026-12-04 進度補記
+
+- [x] Chat 375px welcome 頁在前一個 production checkpoint `sha256:286b644d55124052fcfdde3deead606ade6c44e5115de50992cd76847f21b303` 驗過：viewport／document／body 寬度均為 375px，welcome heading 沒有裁切或溢位。最新 image `sha256:5d7ec519…` 再以鍵盤進入 Chat，側欄會正確收合。
+- [x] F07 Chat Sessions 空狀態現在要求目前模式中存在的 Agent／Team 與 `db_id` 都已選定才顯示 `No Session found`；未選元件顯示選取提示，未授權讀取顯示錯誤與 Retry。375px browser 以未授權讀取驗到 HTTP 401 和 Retry 可重試。
+- [x] Docker CLI 以 `docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build` 啟動 POC；全體 Compose health wait 通過。最後只重建／替換 Agent UI；原本的 fixture／dev orphan containers 保留。
+- [x] 375px 窄版側欄鍵盤修正已部署於 `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1`：收合時完整導覽設為 `inert`／`aria-hidden`，Tab 會由可見圖示導覽直接前進至主內容；展開後可用 Enter 開啟 Chat，Escape 關閉並把焦點還給側欄按鈕。這只完成窄版側欄路徑，完整跨頁鍵盤稽核仍待續。
+- [ ] 能力計畫仍未整體完成。真實 Knowledge／Memory／Learning／Trace／Eval fixtures、管理端點必要配置、真實 stream abort、125% zoom、完整跨頁鍵盤稽核與新版截圖 repo 匯出仍待解；不可用空集合或合成資料替代。
+
+## 2026-11-23 交付狀態快照
 
 - 電腦重新啟動後，Docker Engine 已由 Docker CLI 驗證可用，Compose 以 `up -d --wait --no-build` 恢復服務，沒有為重開機重建 image。最新 Agent UI production image `sha256:1d2e02ed08ceab93e13c05066c3021e6e0c0ab897385a2b8df07e93400e7258c` 於 2026-11-23 建置並部署；UI `/` 與 `/api/agentos/health` 回 200、未授權 `/api/agentos/config` 回 401，Agno DB healthy，AgentOS 為 3.2.1。System UI 授權載入 26 Agents／3 Teams／2 Workflows、69 筆 Registry（7 頁）、1 個 session DB；Langfuse、Gateway、Backstage health 均回 200。Approvals、Schedules、Components、Queue、Service Accounts 的授權 GET 仍各回 503。授權 System／整合資料與這些 503 的 browser observation 來自先前的 `335cab6…` image；final `1d2e02e…` 只以 no-token reload 覆驗 refresh accessible name 及 401。
 - 本輪用 ChatGPT in-app browser／Docker fixture 完成 Overview 空集合、403、503 Retry、斷線 Retry、快速 DB A→B 舊回應隔離、Runs socket drop 後 Retry、跨 DB／不存在 component 深連結，以及 Workflow 未知 step 標籤驗收；Backstage Catalog Graph 也已設定根節點並確認顯示節點與關係。具體證據與限制見[實作紀錄](agent-ui-implementation-log.md)和[新版驗收證據](agent-ui-verification-evidence.md)。
@@ -316,6 +324,8 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   - [x] UI image `sha256:7809386…` 的 Overview 以 ChatGPT in-app browser 設為 375×844、300×675 CSS viewport；兩種尺寸 document/body scroll width 分別為 375px、300px，畫面無水平溢位。這次仍是未登入的 Overview；不可視作已授權資料畫面的重驗。截圖只顯示在工具輸出。
   - [x] 2026-11-22 ChatGPT in-app browser checkpoint 以 viewport override 375×844 檢查 System 與 Runs；當時未能綁定 UI image digest，之後的 image `0052fa…` 又在 System／Registry 重新設為 375×844 並驗 document/body 寬度無溢位。2026-11-23 browser viewport 為 1280×720，前述 375px override 不再生效；新 image 的窄版覆驗仍待完成。
   - [x] 前一 image `sha256:0052fa…` 的 ChatGPT browser 375×844 System／Registry 實測 `innerWidth`、document `scrollWidth`、body `scrollWidth` 都為 375px，Registry 69 筆與篩選控制可讀，沒有水平溢位。最新 image `sha256:c2f78c7…` 本輪在 ChatGPT browser 以 375px 覆驗 Agents／Teams 搜尋、Metrics（有資料與零資料日期）、Overview Retry 及 System；Metrics 的 `innerWidth`、document/body `scrollWidth` 均為 375px，無水平溢位。畫面只在 browser tool output，未存 repo。
+  - [x] 2026-12-04 production image `sha256:5d7ec519…` 的 375px compact sidebar keyboard spot check：收合時 Tab 經過 Expand sidebar 與九個可見 workspace icons 後直接到 Overview 主內容 `Refresh all`；AX tree 不再列出透明的完整導覽。展開後 Enter 可進 Chat；Escape 收合後焦點回 `Expand sidebar`。這是側欄切片，不代表全部頁面／dialog／graph controls 已稽核。
+  - [x] 同一窄版 browser 對九個 `?view=` workspace 做 entry-focus spot check；載入各頁後 Tab 能進入主區第一個可用控制（Overview／System refresh、Chat 外連、Workflow refresh、Agents 模式選擇、Tools／Runs／Data refresh、Observability DB selector）。這不包含各頁內所有控制、detail／dialog、Workflow graph nodes 的完整 traversal。
   - [ ] 實際 125% 瀏覽器縮放仍未能驗收：ChatGPT in-app browser 沒有可見縮放控制；2026-11-23 再嘗試 Ctrl+Plus 兩次，viewport／畫面仍沒有可辨識變化，故不把快捷鍵嘗試當成 125% 證據。300×675 CSS viewport 是尺寸代理，不替代瀏覽器縮放。
   - [x] 2026-11-22 current browser 375px 純鍵盤核對：Runs 控制項、session、run、step disclosures 可依序聚焦；Enter 可展開／收合 step 並將焦點留在該按鈕。compact sidebar 可由鍵盤打開，Tab 依序遍歷 9 個工作區，Enter 切至 System 後焦點回 Expand sidebar；Escape 關閉 drawer 並還原焦點。所有頁面內容的完整 Tab 稽核與 image digest 綁定仍未完成。
   - [x] 2026-11-23 隔離 fixture 的 Sidebar accessibility snapshot 確認 endpoint refresh icon 已有 `Refresh AgentOS connection` accessible name；以 Tab 檢查 Team 詳情 members／Workflow reference、Sidebar collapse、九個 workspace nav、token／view controls、搜尋與元件清單，未發現 focus trap。仍未完成各頁全部互動及 Workflow tree／graph 全節點鍵盤審查。

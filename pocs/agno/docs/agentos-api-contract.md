@@ -260,6 +260,10 @@ For each of the three multi-run Agent sessions, full index sets were contiguous.
 
 This covers only records in the one configured DB at the time of the sample. Other query/DB/page combinations and future records remain open. Unauthorized reads returned 401; configured-but-disabled management families returned 503. A 404 is established only for Knowledge against the selected DB; it is not generalized to unknown IDs for every resource family. These distinctions must remain visible in UI acceptance records.
 
+### Chat Sessions unauthorized error and retry UI (2026-12-04)
+
+An unauthenticated, read-only Chat probe with a component and `db_id` query scope reached the AgentOS Sessions list and returned HTTP 401. The browser showed `Unable to load sessions`, the 401 reason, and Retry; clicking Retry repeated the request and retained the error state. When no selectable Agent was loaded, Chat showed the selection prompt instead of claiming a successful empty result. Placeholder component/DB identifiers were used only to exercise the auth failure branch; this is not evidence of records or valid-detail behavior. No write, model run, or workflow execution occurred. This behavior is retained in the current Agent UI image `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1`; no AgentOS operation or schema contract changed. This closes the Sessions 401/Retry UI check, not the broader P0.3 operation/query/DB/pagination audit.
+
 ## Remaining v3 contract coverage
 
 ### Same-origin UI proxy check (2026-11-22)

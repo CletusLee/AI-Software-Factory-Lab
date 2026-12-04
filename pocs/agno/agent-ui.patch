@@ -1944,41 +1944,67 @@ index 79152b1..eb44784 100644
    const handleSave = () => {
      const cleanToken = tokenValue.trim()
 diff --git a/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx b/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx
-index a8d798c..f7fd338 100644
+index a8d798c..425eecc 100644
 --- a/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx
 +++ b/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx
-@@ -85,11 +85,19 @@ const HistoryBlankStateIcon = () => (
+@@ -85,18 +85,40 @@ const HistoryBlankStateIcon = () => (
    </svg>
  )
  
 -const SessionBlankState = () => {
+-  const { selectedEndpoint, isEndpointActive } = useStore()
 +interface SessionBlankStateProps {
 +  errorMessage?: string
 +  onRetry?: () => void
++  showNoSessionsTitle?: boolean
 +}
 +
 +const SessionBlankState = ({
 +  errorMessage,
-+  onRetry
++  onRetry,
++  showNoSessionsTitle = true
 +}: SessionBlankStateProps) => {
-   const { selectedEndpoint, isEndpointActive } = useStore()
++  const { selectedEndpoint, isEndpointActive, mode, agents, teams } = useStore()
    const [agentId] = useQueryState('agent')
++  const [teamId] = useQueryState('team')
++  const [dbId] = useQueryState('db_id')
++
++  const selectedComponentId = mode === 'team' ? teamId : agentId
++  const currentComponents = mode === 'team' ? teams : agents
++  const hasSelectedComponent = currentComponents.some(
++    (component) => component.id === selectedComponentId
++  )
  
 -  const errorMessage = (() => {
 +  const blankStateMessage = (() => {
      switch (true) {
        case !isEndpointActive:
          return 'Endpoint is not connected. Please connect the endpoint to see the history.'
-@@ -107,10 +115,24 @@ const SessionBlankState = () => {
+       case !selectedEndpoint:
+         return 'Select an endpoint to see the history.'
+-      case !agentId:
+-        return 'Select an agent to see the history.'
++      case !hasSelectedComponent:
++        return mode === 'team'
++          ? 'Select a team to see the history.'
++          : 'Select an agent to see the history.'
++      case !dbId:
++        return 'Select a session database to see the history.'
+       default:
+         return 'No session records yet. Start a conversation to create one.'
+     }
+@@ -107,10 +129,26 @@ const SessionBlankState = () => {
        <div className="flex flex-col items-center gap-1">
          <HistoryBlankStateIcon />
          <div className="flex flex-col items-center gap-2">
 -          <h3 className="text-sm font-medium text-primary">No Session found</h3>
 -          <p className="max-w-[210px] text-center text-sm text-muted">
 -            {errorMessage}
-+          <h3 className="text-sm font-medium text-primary">
-+            {errorMessage ? 'Unable to load sessions' : 'No Session found'}
-+          </h3>
++          {(errorMessage || showNoSessionsTitle) && (
++            <h3 className="text-sm font-medium text-primary">
++              {errorMessage ? 'Unable to load sessions' : 'No Session found'}
++            </h3>
++          )}
 +          <p
 +            role={errorMessage ? 'alert' : undefined}
 +            className="max-w-[210px] text-center text-sm text-muted"
@@ -1998,11 +2024,15 @@ index a8d798c..f7fd338 100644
        </div>
      </div>
 diff --git a/src/components/chat/Sidebar/Sessions/Sessions.tsx b/src/components/chat/Sidebar/Sessions/Sessions.tsx
-index 88421f7..5dfeb65 100644
+index 88421f7..3d1f616 100644
 --- a/src/components/chat/Sidebar/Sessions/Sessions.tsx
 +++ b/src/components/chat/Sidebar/Sessions/Sessions.tsx
-@@ -48,7 +48,9 @@ const Sessions = () => {
+@@ -46,9 +46,13 @@ const Sessions = () => {
+     isEndpointActive,
+     isEndpointLoading,
      hydrated,
++    agents,
++    teams,
      sessionsData,
      setSessionsData,
 -    isSessionsLoading
@@ -2012,7 +2042,7 @@ index 88421f7..5dfeb65 100644
    } = useStore()
  
    const [isScrolling, setIsScrolling] = useState(false)
-@@ -92,9 +94,11 @@ const Sessions = () => {
+@@ -92,9 +96,11 @@ const Sessions = () => {
      if (!selectedEndpoint || isEndpointLoading) return
      if (!(agentId || teamId || dbId)) {
        setSessionsData([])
@@ -2024,7 +2054,7 @@ index 88421f7..5dfeb65 100644
      getSessions({
        entityType: mode,
        agentId,
-@@ -109,7 +113,8 @@ const Sessions = () => {
+@@ -109,7 +115,8 @@ const Sessions = () => {
      mode,
      isEndpointLoading,
      getSessions,
@@ -2034,7 +2064,7 @@ index 88421f7..5dfeb65 100644
    ])
  
    useEffect(() => {
-@@ -121,6 +126,10 @@ const Sessions = () => {
+@@ -121,6 +128,19 @@ const Sessions = () => {
      []
    )
  
@@ -2042,10 +2072,19 @@ index 88421f7..5dfeb65 100644
 +    getSessions({ entityType: mode, agentId, teamId, dbId })
 +  }, [getSessions, mode, agentId, teamId, dbId])
 +
++  const selectedComponentId = mode === 'agent' ? agentId : teamId
++  const currentComponents = mode === 'agent' ? agents : teams
++  const hasSelectedComponent = currentComponents.some(
++    (component) => component.id === selectedComponentId
++  )
++  const hasLoadedSessionScope = Boolean(
++    selectedEndpoint && isEndpointActive && hasSelectedComponent && dbId
++  )
++
    if (isSessionsLoading || isEndpointLoading) {
      return (
        <div className="w-full">
-@@ -145,7 +154,9 @@ const Sessions = () => {
+@@ -145,10 +165,12 @@ const Sessions = () => {
          onMouseOver={() => setIsScrolling(true)}
          onMouseLeave={handleScroll}
        >
@@ -2055,9 +2094,13 @@ index 88421f7..5dfeb65 100644
 +        ) : !isEndpointActive ||
          (!isSessionsLoading &&
            (!sessionsData || sessionsData?.length === 0)) ? (
-           <SessionBlankState />
+-          <SessionBlankState />
++          <SessionBlankState showNoSessionsTitle={hasLoadedSessionScope} />
+         ) : (
+           <div className="flex flex-col gap-y-1 pr-1">
+             {sessionsData?.map((entry, idx) => (
 diff --git a/src/components/chat/Sidebar/Sidebar.tsx b/src/components/chat/Sidebar/Sidebar.tsx
-index 4968cbc..47a270f 100644
+index 4968cbc..07618f7 100644
 --- a/src/components/chat/Sidebar/Sidebar.tsx
 +++ b/src/components/chat/Sidebar/Sidebar.tsx
 @@ -5,17 +5,17 @@ import { EntitySelector } from '@/components/chat/Sidebar/EntitySelector'
@@ -2222,7 +2265,7 @@ index 4968cbc..47a270f 100644
              className="hover:cursor-pointer hover:bg-transparent"
            >
              <motion.div
-@@ -202,35 +287,111 @@ const Endpoint = () => {
+@@ -202,35 +287,118 @@ const Endpoint = () => {
    )
  }
  
@@ -2237,6 +2280,7 @@ index 4968cbc..47a270f 100644
    const [isCollapsed, setIsCollapsed] = useState(false)
 +  const [isCompact, setIsCompact] = useState(false)
 +  const sidebarToggleRef = useRef<HTMLButtonElement>(null)
++  const expandedContentRef = useRef<HTMLDivElement>(null)
    const { clearChat, focusChatInput, initialize } = useChatActions()
 +  const initializeRef = useRef(initialize)
 +  initializeRef.current = initialize
@@ -2304,6 +2348,12 @@ index 4968cbc..47a270f 100644
 +    return () => compactLayout.removeEventListener('change', syncSidebar)
 +  }, [])
 +
++  useEffect(() => {
++    if (expandedContentRef.current) {
++      expandedContentRef.current.inert = isCollapsed
++    }
++  }, [isCollapsed])
++
 +  const selectView = (view: typeof activeView) => {
 +    setActiveView(view)
 +    const overviewDb = view === 'overview'
@@ -2346,7 +2396,7 @@ index 4968cbc..47a270f 100644
  
    const handleNewChat = () => {
      clearChat()
-@@ -238,13 +399,23 @@ const Sidebar = ({
+@@ -238,13 +406,23 @@ const Sidebar = ({
    }
  
    return (
@@ -2376,7 +2426,7 @@ index 4968cbc..47a270f 100644
          onClick={() => setIsCollapsed(!isCollapsed)}
          className="absolute right-2 top-2 z-10 p-1"
          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-@@ -257,6 +428,38 @@ const Sidebar = ({
+@@ -257,7 +435,41 @@ const Sidebar = ({
            className={`transform ${isCollapsed ? 'rotate-180' : 'rotate-0'}`}
          />
        </motion.button>
@@ -2413,9 +2463,12 @@ index 4968cbc..47a270f 100644
 +        </nav>
 +      )}
        <motion.div
++        ref={expandedContentRef}
++        aria-hidden={isCollapsed}
          className="w-60 space-y-5"
          initial={{ opacity: 0, x: -20 }}
-@@ -274,7 +477,16 @@ const Sidebar = ({
+         animate={{ opacity: isCollapsed ? 0 : 1, x: isCollapsed ? -20 : 0 }}
+@@ -274,7 +486,16 @@ const Sidebar = ({
          >
            <Button
              variant="ghost"
@@ -2433,7 +2486,7 @@ index 4968cbc..47a270f 100644
              aria-pressed={activeView === 'chat'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'chat' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -283,7 +495,7 @@ const Sidebar = ({
+@@ -283,7 +504,7 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -2442,7 +2495,7 @@ index 4968cbc..47a270f 100644
              aria-pressed={activeView === 'workflows'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'workflows' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -292,25 +504,70 @@ const Sidebar = ({
+@@ -292,25 +513,70 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -2516,7 +2569,7 @@ index 4968cbc..47a270f 100644
              {isEndpointActive && activeView === 'chat' && (
                <>
                  <motion.div
-@@ -335,7 +592,7 @@ const Sidebar = ({
+@@ -335,7 +601,7 @@ const Sidebar = ({
                      <>
                        <ModeSelector />
                        <EntitySelector />
@@ -2525,7 +2578,7 @@ index 4968cbc..47a270f 100644
                          <ModelDisplay model={selectedModel} />
                        )}
                      </>
-@@ -347,7 +604,8 @@ const Sidebar = ({
+@@ -347,7 +613,8 @@ const Sidebar = ({
            </>
          )}
        </motion.div>

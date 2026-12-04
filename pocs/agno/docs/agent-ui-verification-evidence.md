@@ -1,6 +1,6 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-11-23（台灣時間）
+日期：2026-12-04（台灣時間；最新驗收列於下方）
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
@@ -8,6 +8,22 @@
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。使用者已明確授權可由我直接從本機 `.env` 複製 OS_SECURITY_KEY 到本機 Agent UI；Token 只在瀏覽器記憶體內使用、欄位遮罩，不輸出到聊天、文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
 
 ## Agno 3.2.1 UI verification
+
+### 2026-12-04 Compact sidebar keyboard verification
+
+- 固定 fork commit `817a009b3d7e407b17b48872f5bbf1c5055b5955` 的 POC patch（29 個 source files）通過 Docker `git apply --check`／apply 與 production Next build；Agent UI image `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1` 已部署至 `factory-agent-ui`，AgentOS 3.2.1 running、Agno DB healthy。既有 fixture／dev orphan containers 保留。
+- ChatGPT in-app browser 375px viewport 重現舊 image 中 Tab 會進入 opacity 0 的完整側欄導覽。新 image 的 Accessibility tree 不再暴露這組收合內容；Tab 從 `Expand sidebar` 經九個可見工作區圖示到 Overview 的 `Refresh all`，不會落入隱藏按鈕。
+- Tab 聚焦 `Expand sidebar` 後按 Enter 會展開完整導覽；按 Escape 關閉後焦點回到 `Expand sidebar`。從收合狀態 Tab 到 Chat 並按 Enter，會進入 `?view=chat` 並自動收合窄版導覽。驗收後瀏覽器已還原至首頁。
+- 在同一個窄版瀏覽器中分別載入九個 workspace route，再以 Tab 到達主內容第一個可用控制：Overview／System 為 `Refresh all`、Chat 為 `agno.com` 外連、Workflows 為 `Refresh`、Agents 為模式選擇、Tools／Runs／Data 為 refresh controls、Observability 為 DB selector。這是每頁入口 spot check；無 Token 時 detail／資料控制及 Workflow graph 行為未涵蓋。
+- 無 Token；只觸發既有唯讀 Overview 請求，AgentOS health／info 成功、受保護來源維持 401。沒有寫入資料或執行模型／workflow。此為窄版側欄的鍵盤 spot check；跨頁內容、dialog 與 Workflow graph 的完整鍵盤稽核仍待續。
+
+### 2026-12-04 Chat sessions and narrow viewport (image `286b644…` checkpoint)
+
+- Docker CLI 啟動 `agno-factory-local` Compose stack；`up -d --wait --no-build` health wait 通過，之後只重建／替換 Agent UI。該 checkpoint 的 production image 為 `sha256:286b644d55124052fcfdde3deead606ade6c44e5115de50992cd76847f21b303`，後由上節 `5d7ec519…` keyboard fix image 取代。`GET /` 與 `/api/agentos/health` 回 200，AgentOS 3.2.1 與 Agno DB 維持 healthy。既有 fixture／dev orphan containers 未清除。
+- ChatGPT in-app browser 在 375×844 CSS viewport 顯示當時的 `286b644…` image。`window.innerWidth`、`document.documentElement.scrollWidth` 與 `document.body.scrollWidth` 均為 375；welcome 區塊位於 viewport 內，heading 的 `scrollWidth` 等於 `clientWidth`，沒有水平裁切。畫面在 browser tool output 擷取檢視；Browser API 無受支援方式匯出到 `docs/screenshots/`。
+- 無 Token、未選 Agent 的 Chat 側欄只顯示 `Select an agent to see the history.`，不再同時顯示成功空結果標題。空結果標題只在所選元件可由已載入清單確認、`db_id` 存在、endpoint 可用且 request 成功但無 records 時出現。
+- 以未授權、唯讀 component/session query probe 驗錯誤路徑：Chat URL 不指定 `view=chat`，保留 `agent`／`db_id` query scope；使用 placeholder IDs 只測試 auth failure，不代表實際 component／DB／session。UI 顯示 `Unable to load sessions`、`AgentOS returned 401 Unauthorized` 和 Retry；點 Retry 後同樣回 401。未建立／修改資料，未執行模型或 workflow。
+- 此次驗收沒有把 Token 輸入 UI；畫面保持 `NO TOKEN SET`。沒有把憑證或敏感 API payload 寫入記錄／截圖。
 
 ### 2026-11-23 reboot recovery and initial production image (superseded)
 
