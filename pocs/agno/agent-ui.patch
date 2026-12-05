@@ -9795,10 +9795,10 @@ index 0101ef9..19b8dc6
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
 diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
 new file mode 100755
-index 0000000..25a3b25
+index 0000000..7746005
 --- /dev/null
 +++ b/src/components/workflows/WorkflowRunLauncher.tsx
-@@ -0,0 +1,821 @@
+@@ -0,0 +1,822 @@
 +'use client'
 +
 +import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -9875,9 +9875,10 @@ index 0000000..25a3b25
 +
 +const eventStatus = (eventName: string) => {
 +  if (/error|failed/i.test(eventName)) return 'ERROR'
++  if (/cancelled|canceled/i.test(eventName)) return 'CANCELLED'
 +  if (/paused/i.test(eventName)) return 'PAUSED'
 +  if (/completed|finished/i.test(eventName)) return 'COMPLETED'
-+  if (/started|running/i.test(eventName)) return 'RUNNING'
++  if (/started|running|continued/i.test(eventName)) return 'RUNNING'
 +  return ''
 +}
 +
