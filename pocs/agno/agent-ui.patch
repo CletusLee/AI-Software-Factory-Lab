@@ -8332,7 +8332,7 @@ index 0000000..fd51fd0
 diff --git a/src/components/workflows/WorkflowExplorer.tsx b/src/components/workflows/WorkflowExplorer.tsx
 old mode 100644
 new mode 100755
-index 0101ef9..db4c2a4
+index 0101ef9..757c27d
 --- a/src/components/workflows/WorkflowExplorer.tsx
 +++ b/src/components/workflows/WorkflowExplorer.tsx
 @@ -1,6 +1,7 @@
@@ -8365,7 +8365,7 @@ index 0101ef9..db4c2a4
    WorkflowSummary
  } from '@/types/os'
  
-@@ -34,7 +39,44 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
+@@ -34,7 +39,53 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
    team: 'Team',
    executor: 'Python function',
    condition: 'Condition',
@@ -8388,7 +8388,7 @@ index 0101ef9..db4c2a4
 +  return 'RECORDED'
 +}
 +
-+const getStepRunStatus = (
++const getStepRunMatch = (
 +  stepName: string,
 +  definitionNameCounts: Map<string, number>,
 +  runResults: WorkflowStepResult[]
@@ -8398,10 +8398,19 @@ index 0101ef9..db4c2a4
 +    (result) => normalizeStepName(result.step_name || '') === normalizedName
 +  )
 +  if ((definitionNameCounts.get(normalizedName) || 0) !== 1 || matches.length > 1) {
-+    return 'AMBIGUOUS'
++    return { status: 'AMBIGUOUS', result: null }
 +  }
-+  return matches[0] ? getRecordedStepStatus(matches[0]) : 'NOT RECORDED'
++  const result = matches[0]
++  return result
++    ? { status: getRecordedStepStatus(result), result }
++    : { status: 'NOT RECORDED', result: null }
 +}
++
++const getStepRunStatus = (
++  stepName: string,
++  definitionNameCounts: Map<string, number>,
++  runResults: WorkflowStepResult[]
++) => getStepRunMatch(stepName, definitionNameCounts, runResults).status
 +
 +const runStatusClassName = (status: string) => {
 +  if (status === 'COMPLETED') return 'border-positive/25 bg-positive/10 text-positive'
@@ -8411,7 +8420,7 @@ index 0101ef9..db4c2a4
  }
  
  const EXECUTOR_DESCRIPTIONS: Record<string, string> = {
-@@ -84,16 +126,156 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
+@@ -84,16 +135,156 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
    return { count, agents: agents.size, teams: teams.size }
  }
  
@@ -8569,7 +8578,7 @@ index 0101ef9..db4c2a4
  }) => (
    <button
      type="button"
-@@ -109,9 +291,14 @@ const StepCard = ({
+@@ -109,9 +300,14 @@ const StepCard = ({
          {step.name}
        </span>
        <span className="mt-1 block whitespace-normal text-xs leading-5 text-muted [overflow-wrap:anywhere]">
@@ -8585,7 +8594,7 @@ index 0101ef9..db4c2a4
      </span>
    </button>
  )
-@@ -120,12 +307,14 @@ const WorkflowSteps = ({
+@@ -120,12 +316,14 @@ const WorkflowSteps = ({
    steps,
    prefix,
    selectedPath,
@@ -8601,7 +8610,7 @@ index 0101ef9..db4c2a4
  }) => (
    <div className="space-y-3">
      {steps.map((step, index) => {
-@@ -140,6 +329,7 @@ const WorkflowSteps = ({
+@@ -140,6 +338,7 @@ const WorkflowSteps = ({
              path={path}
              selected={selectedPath === path}
              onSelect={onSelect}
@@ -8609,7 +8618,7 @@ index 0101ef9..db4c2a4
            />
  
            {step.type === 'condition' && (
-@@ -160,6 +350,7 @@ const WorkflowSteps = ({
+@@ -160,6 +359,7 @@ const WorkflowSteps = ({
                      prefix={`${path}.then`}
                      selectedPath={selectedPath}
                      onSelect={onSelect}
@@ -8617,7 +8626,7 @@ index 0101ef9..db4c2a4
                    />
                  ) : (
                    <p className="text-xs text-muted">No steps in this branch.</p>
-@@ -175,6 +366,7 @@ const WorkflowSteps = ({
+@@ -175,6 +375,7 @@ const WorkflowSteps = ({
                      prefix={`${path}.else`}
                      selectedPath={selectedPath}
                      onSelect={onSelect}
@@ -8625,7 +8634,7 @@ index 0101ef9..db4c2a4
                    />
                  ) : (
                    <p className="text-xs text-muted">No steps in this branch.</p>
-@@ -204,6 +396,7 @@ const WorkflowSteps = ({
+@@ -204,6 +405,7 @@ const WorkflowSteps = ({
                        path={childPath}
                        selected={selectedPath === childPath}
                        onSelect={onSelect}
@@ -8633,7 +8642,7 @@ index 0101ef9..db4c2a4
                      />
                    )
                  })}
-@@ -223,16 +416,231 @@ const WorkflowSteps = ({
+@@ -223,16 +425,231 @@ const WorkflowSteps = ({
    </div>
  )
  
@@ -8865,7 +8874,7 @@ index 0101ef9..db4c2a4
    const [selectedStep, setSelectedStep] =
      useState<WorkflowStepDefinition | null>(null)
    const [selectedPath, setSelectedPath] = useState('')
-@@ -243,12 +651,83 @@ const WorkflowExplorer = () => {
+@@ -243,12 +660,83 @@ const WorkflowExplorer = () => {
    } | null>(null)
    const [detailsOpen, setDetailsOpen] = useState(false)
    const [refreshKey, setRefreshKey] = useState(0)
@@ -8949,7 +8958,7 @@ index 0101ef9..db4c2a4
      setListError('')
      setListLoading(true)
      setSelectedWorkflowId('')
-@@ -258,14 +737,32 @@ const WorkflowExplorer = () => {
+@@ -258,14 +746,32 @@ const WorkflowExplorer = () => {
        return () => controller.abort()
      }
  
@@ -8987,7 +8996,7 @@ index 0101ef9..db4c2a4
        })
        .catch((error: unknown) => {
          if (!controller.signal.aborted) {
-@@ -281,6 +778,13 @@ const WorkflowExplorer = () => {
+@@ -281,6 +787,13 @@ const WorkflowExplorer = () => {
      return () => controller.abort()
    }, [selectedEndpoint, authToken, isEndpointActive, refreshKey])
  
@@ -9001,7 +9010,7 @@ index 0101ef9..db4c2a4
    useEffect(() => {
      if (!selectedWorkflowId || !isEndpointActive) {
        setDefinition(null)
-@@ -294,26 +798,71 @@ const WorkflowExplorer = () => {
+@@ -294,26 +807,71 @@ const WorkflowExplorer = () => {
      setSelectedComponent(null)
      setDetailsOpen(false)
      setDefinitionError('')
@@ -9082,7 +9091,7 @@ index 0101ef9..db4c2a4
          }
        })
        .finally(() => {
-@@ -329,7 +878,90 @@ const WorkflowExplorer = () => {
+@@ -329,7 +887,90 @@ const WorkflowExplorer = () => {
      refreshKey
    ])
  
@@ -9173,7 +9182,7 @@ index 0101ef9..db4c2a4
      setSelectedStep(step)
      setSelectedPath(path)
      setDetailsOpen(true)
-@@ -345,6 +977,60 @@ const WorkflowExplorer = () => {
+@@ -345,6 +986,68 @@ const WorkflowExplorer = () => {
    )
    const selectedReference = selectedStep?.ref || 'No executor reference'
    const counts = definition ? workflowCounts(definition.steps) : null
@@ -9197,6 +9206,14 @@ index 0101ef9..db4c2a4
 +          selectedRun.step_results || []
 +        )
 +      : ''
++  const selectedStepRunMatch =
++    selectedRun && selectedStep
++      ? getStepRunMatch(
++          selectedStep.name,
++          definitionNameCounts,
++          selectedRun.step_results || []
++        )
++      : null
 +  const selectedRunStepSummary = selectedRun
 +    ? (() => {
 +        const summary = {
@@ -9234,7 +9251,7 @@ index 0101ef9..db4c2a4
  
    const branchItems = (
      label: string,
-@@ -375,7 +1061,7 @@ const WorkflowExplorer = () => {
+@@ -375,7 +1078,7 @@ const WorkflowExplorer = () => {
                    {step.name}
                  </span>
                  <span className="mt-1 block whitespace-normal text-[10px] leading-4 text-muted [overflow-wrap:anywhere]">
@@ -9243,7 +9260,7 @@ index 0101ef9..db4c2a4
                    {step.ref ? ` · ${step.ref}` : ''}
                  </span>
                </span>
-@@ -406,6 +1092,11 @@ const WorkflowExplorer = () => {
+@@ -406,6 +1109,11 @@ const WorkflowExplorer = () => {
                Definition {revision}
              </span>
            )}
@@ -9255,7 +9272,7 @@ index 0101ef9..db4c2a4
            <Button
              variant="outline"
              size="sm"
-@@ -448,7 +1139,7 @@ const WorkflowExplorer = () => {
+@@ -448,7 +1156,7 @@ const WorkflowExplorer = () => {
                  <button
                    key={workflow.id}
                    type="button"
@@ -9264,7 +9281,7 @@ index 0101ef9..db4c2a4
                    aria-pressed={selectedWorkflowId === workflow.id}
                    className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedWorkflowId === workflow.id ? 'border-primary/40 bg-accent' : 'border-primary/10 bg-background hover:bg-accent/60'}`}
                  >
-@@ -481,6 +1172,69 @@ const WorkflowExplorer = () => {
+@@ -481,6 +1189,69 @@ const WorkflowExplorer = () => {
              </div>
            ) : definition ? (
              <div className="mx-auto w-full max-w-5xl">
@@ -9334,7 +9351,7 @@ index 0101ef9..db4c2a4
                <div className="mb-7">
                  <h2 className="text-xl font-medium text-primary">
                    {definition.name || selectedSummary?.name || definition.id}
-@@ -494,17 +1248,65 @@ const WorkflowExplorer = () => {
+@@ -494,17 +1265,65 @@ const WorkflowExplorer = () => {
                      <span>{counts.count} steps</span>
                      <span>{counts.agents} agents</span>
                      <span>{counts.teams} teams</span>
@@ -9407,7 +9424,7 @@ index 0101ef9..db4c2a4
                ) : (
                  <p className="rounded-xl border border-primary/10 bg-accent p-4 text-sm text-muted">
                    This workflow has no steps.
-@@ -526,29 +1328,46 @@ const WorkflowExplorer = () => {
+@@ -526,29 +1345,108 @@ const WorkflowExplorer = () => {
            <button
              type="button"
              aria-label="Close step details"
@@ -9451,13 +9468,75 @@ index 0101ef9..db4c2a4
 +              onSelectStep={handleSelectStep}
 +            />
 +          )}
++          {selectedRun && selectedStepRunMatch && (
++            <section
++              aria-label="Selected run step result"
++              className="mb-5 rounded-xl border border-primary/10 bg-accent p-3"
++            >
++              <div className="flex flex-wrap items-center justify-between gap-2">
++                <div className="text-[10px] font-medium uppercase tracking-wide text-muted">
++                  Saved run result
++                </div>
++                <span
++                  className={`inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold tracking-wide ${runStatusClassName(selectedStepRunMatch.status)}`}
++                >
++                  {selectedStepRunMatch.status === 'NOT RECORDED'
++                    ? 'No result matched'
++                    : selectedStepRunMatch.status === 'AMBIGUOUS'
++                      ? 'Ambiguous result'
++                      : selectedStepRunMatch.status}
++                </span>
++              </div>
++              {selectedStepRunMatch.result?.step_run_id && (
++                <p className="mt-2 break-all font-mono text-[10px] text-muted">
++                  Step run {selectedStepRunMatch.result.step_run_id}
++                </p>
++              )}
++              {selectedStepRunMatch.result?.executor_name && (
++                <p className="mt-1 break-words text-xs text-muted">
++                  Executor {selectedStepRunMatch.result.executor_name}
++                  {selectedStepRunMatch.result.executor_type
++                    ? ` · ${selectedStepRunMatch.result.executor_type}`
++                    : ''}
++                </p>
++              )}
++              {selectedStepRunMatch.status === 'ERROR' &&
++                (selectedStepRunMatch.result?.error ? (
++                  <p
++                    role="alert"
++                    className="mt-2 break-words rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs leading-5 text-destructive"
++                  >
++                    {selectedStepRunMatch.result.error}
++                  </p>
++                ) : (
++                  <p role="alert" className="mt-2 text-xs text-destructive">
++                    AgentOS reported an unsuccessful step without error details.
++                  </p>
++                ))}
++              {selectedStepRunMatch.status === 'PAUSED' && (
++                <p className="mt-2 text-xs text-warning">
++                  This step was paused in the saved run.
++                </p>
++              )}
++              {selectedStepRunMatch.status === 'AMBIGUOUS' && (
++                <p className="mt-2 text-xs leading-5 text-muted">
++                  A saved result cannot be assigned to this node because its step name is not unique.
++                </p>
++              )}
++              {selectedStepRunMatch.status === 'NOT RECORDED' && (
++                <p className="mt-2 text-xs leading-5 text-muted">
++                  No saved result matched this step. It may be an untaken branch or absent from the current definition; this does not mean the step failed.
++                </p>
++              )}
++            </section>
++          )}
            {selectedComponent ? (
              <ComponentDetails
 +              key={`${selectedComponent.kind}:${selectedComponent.id}`}
                kind={selectedComponent.kind}
                id={selectedComponent.id}
                onSelectAgent={(agentId) =>
-@@ -581,7 +1400,7 @@ const WorkflowExplorer = () => {
+@@ -581,7 +1479,7 @@ const WorkflowExplorer = () => {
                    <h3 className="text-sm font-medium">{selectedStep.name}</h3>
                  </div>
                  <p className="mt-2 pl-6 text-xs text-muted">

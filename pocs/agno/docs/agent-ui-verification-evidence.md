@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 saved-run step inspector deployment
+
+- Workflow Graph step inspector now shows the uniquely matched saved result status and, when returned, `error`, `executor_name`, `executor_type`, and `step_run_id`. Ambiguous and unmatched results explain why no result is shown; unmatched is not presented as a failure.
+- Docker patch apply, Next production build (including lint/type checks and static generation) succeeded. Image `sha256:754f897283aca18b597a94b0e82835b4b0ccfca2bd1bfb24876d60aa340b52ff` replaced only `factory-agent-ui`. After startup, `/` and `/api/agentos/health` returned HTTP 200. Existing fixture/dev orphan containers were preserved.
+- The in-app browser remained unauthenticated (401), so per-step saved error rendering was not visually observed. The real data census establishes an unsuccessful `Observability` step exists; no Workflow/model was started to create new evidence. No screenshot was added.
+
 ### 2026-12-05 saved-run outcome summary deployment
 
 - Workflow Graph 的「Recorded execution」banner 現會列出目前 definition 節點總數與唯一映射數，並分列 completed、errors、paused、recorded、no matching result、ambiguous；另顯示 AgentOS 回傳的 `step_results` 筆數。計數包含巢狀 true／false／parallel 步驟，映射仍以唯一 step name 為準。說明文字指出未匹配可能是未走到的分支或不同 revision 的節點，不代表失敗。
