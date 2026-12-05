@@ -2584,14 +2584,24 @@ index a8d798c..425eecc 100644
        </div>
      </div>
 diff --git a/src/components/chat/Sidebar/Sessions/SessionItem.tsx b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
-index d64989e..c2e467d 100644
+index d64989e..6c43664 100644
 --- a/src/components/chat/Sidebar/Sessions/SessionItem.tsx
 +++ b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
-@@ -15,18 +15,21 @@ type SessionItemProps = SessionEntry & {
+@@ -1,7 +1,6 @@
+ import { useQueryState } from 'nuqs'
+-import { SessionEntry } from '@/types/os'
++import { ChatMessage, SessionEntry } from '@/types/os'
+ import { Button } from '../../../ui/button'
+-import useSessionLoader from '@/hooks/useSessionLoader'
+ import { deleteSessionAPI } from '@/api/os'
+ import { useStore } from '@/store'
+ import { toast } from 'sonner'
+@@ -15,43 +14,64 @@ type SessionItemProps = SessionEntry & {
    isSelected: boolean
    currentSessionId: string | null
    onSessionClick: () => void
 +  prepareForTransition: (transition: string) => Promise<boolean>
++  loadSession: () => Promise<ChatMessage[] | null | undefined>
  }
  const SessionItem = ({
    session_name: title,
@@ -2600,7 +2610,8 @@ index d64989e..c2e467d 100644
    currentSessionId,
 -  onSessionClick
 +  onSessionClick,
-+  prepareForTransition
++  prepareForTransition,
++  loadSession
  }: SessionItemProps) => {
    const [agentId] = useQueryState('agent')
    const [teamId] = useQueryState('team')
@@ -2608,32 +2619,36 @@ index d64989e..c2e467d 100644
    const [, setSessionId] = useQueryState('session')
 +  const [, setRunId] = useQueryState('run_id')
    const authToken = useStore((state) => state.authToken)
-   const { getSession } = useSessionLoader()
-   const { selectedEndpoint, sessionsData, setSessionsData, mode } = useStore()
-@@ -36,9 +39,10 @@ const SessionItem = ({
+-  const { getSession } = useSessionLoader()
+-  const { selectedEndpoint, sessionsData, setSessionsData, mode } = useStore()
++  const { selectedEndpoint, sessionsData, setSessionsData } = useStore()
+   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+   const [isDeleting, setIsDeleting] = useState(false)
+   const { clearChat } = useChatActions()
  
    const handleGetSession = async () => {
      if (!(agentId || teamId || dbId)) return
 +    if (currentSessionId === session_id) return
 +    if (!(await prepareForTransition('opening another session'))) return
  
--    onSessionClick()
--    await getSession(
-+    const loadedMessages = await getSession(
-       {
-         entityType: mode,
-         agentId,
-@@ -47,11 +51,34 @@ const SessionItem = ({
-       },
-       session_id
-     )
-+    if (!loadedMessages) {
++    const loadedMessages = await loadSession()
++    if (loadedMessages === undefined) return
++    if (loadedMessages === null) {
 +      toast.error('Unable to load this session. The current conversation was kept.')
 +      return
 +    }
 +
 +    setRunId(null)
-+    onSessionClick()
+     onSessionClick()
+-    await getSession(
+-      {
+-        entityType: mode,
+-        agentId,
+-        teamId,
+-        dbId: dbId ?? ''
+-      },
+-      session_id
+-    )
      setSessionId(session_id)
    }
  
@@ -2659,7 +2674,7 @@ index d64989e..c2e467d 100644
      try {
        const response = await deleteSessionAPI(
 diff --git a/src/components/chat/Sidebar/Sessions/Sessions.tsx b/src/components/chat/Sidebar/Sessions/Sessions.tsx
-index 88421f7..e013def 100644
+index 88421f7..4d14889 100644
 --- a/src/components/chat/Sidebar/Sessions/Sessions.tsx
 +++ b/src/components/chat/Sidebar/Sessions/Sessions.tsx
 @@ -5,6 +5,7 @@ import { useQueryState } from 'nuqs'
@@ -2670,10 +2685,12 @@ index 88421f7..e013def 100644
  
  import SessionItem from './SessionItem'
  import SessionBlankState from './SessionBlankState'
-@@ -46,9 +47,13 @@ const Sessions = () => {
+@@ -46,9 +47,15 @@ const Sessions = () => {
      isEndpointActive,
      isEndpointLoading,
      hydrated,
++    activeChatRun,
++    isStreaming,
 +    agents,
 +    teams,
      sessionsData,
@@ -2685,37 +2702,76 @@ index 88421f7..e013def 100644
    } = useStore()
  
    const [isScrolling, setIsScrolling] = useState(false)
-@@ -57,6 +62,7 @@ const Sessions = () => {
+@@ -56,7 +63,13 @@ const Sessions = () => {
+     null
    )
  
-   const { getSessions, getSession } = useSessionLoader()
+-  const { getSessions, getSession } = useSessionLoader()
++  const {
++    getSessions,
++    getSession,
++    invalidateSessionRequest,
++    invalidateSessionsRequest
++  } = useSessionLoader()
 +  const { prepareForTransition } = usePrepareChatTransition()
    const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null)
  
    const handleScroll = () => {
-@@ -92,9 +98,11 @@ const Sessions = () => {
-     if (!selectedEndpoint || isEndpointLoading) return
+@@ -82,25 +95,39 @@ const Sessions = () => {
+ 
+   useEffect(() => {
+     if (hydrated && sessionId && selectedEndpoint && (agentId || teamId)) {
++      if (isStreaming && activeChatRun?.sessionId === sessionId) {
++        invalidateSessionRequest()
++        return () => invalidateSessionRequest()
++      }
+       const entityType = agentId ? 'agent' : 'team'
+       getSession({ entityType, agentId, teamId, dbId }, sessionId)
++    } else {
++      invalidateSessionRequest()
+     }
++    return () => invalidateSessionRequest()
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+-  }, [hydrated, sessionId, selectedEndpoint, agentId, teamId, dbId])
++  }, [hydrated, sessionId, selectedEndpoint, agentId, teamId, dbId, isStreaming, activeChatRun?.sessionId, invalidateSessionRequest])
+ 
+   useEffect(() => {
+-    if (!selectedEndpoint || isEndpointLoading) return
++    if (!selectedEndpoint || isEndpointLoading) {
++      invalidateSessionsRequest()
++      return () => invalidateSessionsRequest()
++    }
      if (!(agentId || teamId || dbId)) {
++      invalidateSessionsRequest()
        setSessionsData([])
+-      return
 +      setSessionsError(null)
-       return
++      return () => invalidateSessionsRequest()
      }
      setSessionsData([])
 +    setSessionsError(null)
      getSessions({
        entityType: mode,
        agentId,
-@@ -109,7 +117,8 @@ const Sessions = () => {
+       teamId,
+       dbId
+     })
++    return () => invalidateSessionsRequest()
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [
+     selectedEndpoint,
+@@ -109,7 +136,9 @@ const Sessions = () => {
      mode,
      isEndpointLoading,
      getSessions,
 -    dbId
++    invalidateSessionsRequest,
 +    dbId,
 +    setSessionsError
    ])
  
    useEffect(() => {
-@@ -121,6 +130,19 @@ const Sessions = () => {
+@@ -121,6 +150,19 @@ const Sessions = () => {
      []
    )
  
@@ -2735,7 +2791,7 @@ index 88421f7..e013def 100644
    if (isSessionsLoading || isEndpointLoading) {
      return (
        <div className="w-full">
-@@ -145,10 +167,12 @@ const Sessions = () => {
+@@ -145,10 +187,12 @@ const Sessions = () => {
          onMouseOver={() => setIsScrolling(true)}
          onMouseLeave={handleScroll}
        >
@@ -2750,11 +2806,17 @@ index 88421f7..e013def 100644
          ) : (
            <div className="flex flex-col gap-y-1 pr-1">
              {sessionsData?.map((entry, idx) => (
-@@ -157,6 +181,7 @@ const Sessions = () => {
+@@ -157,6 +201,13 @@ const Sessions = () => {
                  currentSessionId={selectedSessionId}
                  isSelected={selectedSessionId === entry?.session_id}
                  onSessionClick={handleSessionClick(entry?.session_id)}
 +                prepareForTransition={prepareForTransition}
++                loadSession={() =>
++                  getSession(
++                    { entityType: mode, agentId, teamId, dbId },
++                    entry.session_id
++                  )
++                }
                  session_name={entry?.session_name ?? '-'}
                  session_id={entry?.session_id}
                  created_at={entry?.created_at}
@@ -11821,26 +11883,51 @@ index 0000000..2600279
 +
 +export default usePrepareChatTransition
 diff --git a/src/hooks/useSessionLoader.tsx b/src/hooks/useSessionLoader.tsx
-index 947eaf0..1dbf788 100644
+index 947eaf0..5e9d2bb 100644
 --- a/src/hooks/useSessionLoader.tsx
 +++ b/src/hooks/useSessionLoader.tsx
 @@ -1,7 +1,6 @@
- import { useCallback } from 'react'
+-import { useCallback } from 'react'
++import { useCallback, useRef } from 'react'
  import { getSessionAPI, getAllSessionsAPI } from '@/api/os'
  import { useStore } from '../store'
 -import { toast } from 'sonner'
  import { ChatMessage, ToolCall, ReasoningMessage, ChatEntry } from '@/types/os'
  import { getJsonMarkdown } from '@/lib/utils'
  
-@@ -30,6 +29,7 @@ const useSessionLoader = () => {
+@@ -25,19 +24,38 @@ interface LoaderArgs {
+ }
+ 
+ const useSessionLoader = () => {
++  const sessionsRequestIdRef = useRef(0)
++  const sessionRequestIdRef = useRef(0)
+   const setMessages = useStore((state) => state.setMessages)
+   const selectedEndpoint = useStore((state) => state.selectedEndpoint)
    const authToken = useStore((state) => state.authToken)
    const setIsSessionsLoading = useStore((state) => state.setIsSessionsLoading)
    const setSessionsData = useStore((state) => state.setSessionsData)
 +  const setSessionsError = useStore((state) => state.setSessionsError)
++
++  const invalidateSessionsRequest = useCallback(() => {
++    sessionsRequestIdRef.current += 1
++    setIsSessionsLoading(false)
++  }, [setIsSessionsLoading])
++
++  const invalidateSessionRequest = useCallback(() => {
++    sessionRequestIdRef.current += 1
++  }, [])
  
    const getSessions = useCallback(
      async ({ entityType, agentId, teamId, dbId }: LoaderArgs) => {
-@@ -38,6 +38,7 @@ const useSessionLoader = () => {
++      const requestId = ++sessionsRequestIdRef.current
+       const selectedId = entityType === 'agent' ? agentId : teamId
+-      if (!selectedEndpoint || !entityType || !selectedId || !dbId) return
++      if (!selectedEndpoint || !entityType || !selectedId || !dbId) {
++        if (requestId === sessionsRequestIdRef.current) {
++          setIsSessionsLoading(false)
++        }
++        return
++      }
  
        try {
          setIsSessionsLoading(true)
@@ -11848,19 +11935,25 @@ index 947eaf0..1dbf788 100644
  
          const sessions = await getAllSessionsAPI(
            selectedEndpoint,
-@@ -47,14 +48,22 @@ const useSessionLoader = () => {
+@@ -46,15 +64,27 @@ const useSessionLoader = () => {
+           dbId,
            authToken
          )
++        if (requestId !== sessionsRequestIdRef.current) return
          setSessionsData(sessions.data ?? [])
 -      } catch {
 -        toast.error('Error loading sessions')
 +      } catch (error) {
++        if (requestId !== sessionsRequestIdRef.current) return
 +        setSessionsError(
 +          error instanceof Error ? error.message : 'Unable to load sessions.'
 +        )
          setSessionsData([])
        } finally {
-         setIsSessionsLoading(false)
+-        setIsSessionsLoading(false)
++        if (requestId === sessionsRequestIdRef.current) {
++          setIsSessionsLoading(false)
++        }
        }
      },
 -    [selectedEndpoint, authToken, setSessionsData, setIsSessionsLoading]
@@ -11874,6 +11967,44 @@ index 947eaf0..1dbf788 100644
    )
  
    const getSession = useCallback(
+@@ -62,6 +92,7 @@ const useSessionLoader = () => {
+       { entityType, agentId, teamId, dbId }: LoaderArgs,
+       sessionId: string
+     ) => {
++      const requestId = ++sessionRequestIdRef.current
+       const selectedId = entityType === 'agent' ? agentId : teamId
+       if (
+         !selectedEndpoint ||
+@@ -80,6 +111,7 @@ const useSessionLoader = () => {
+           dbId,
+           authToken
+         )
++        if (requestId !== sessionRequestIdRef.current) return undefined
+         if (response) {
+           if (Array.isArray(response)) {
+             const messagesFor = response.flatMap((run) => {
+@@ -159,6 +191,7 @@ const useSessionLoader = () => {
+             return processedMessages
+           }
+         }
++        return null
+       } catch {
+         return null
+       }
+@@ -166,7 +199,12 @@ const useSessionLoader = () => {
+     [selectedEndpoint, authToken, setMessages]
+   )
+ 
+-  return { getSession, getSessions }
++  return {
++    getSession,
++    getSessions,
++    invalidateSessionRequest,
++    invalidateSessionsRequest
++  }
+ }
+ 
+ export default useSessionLoader
 diff --git a/src/store.ts b/src/store.ts
 index 4cb1b8b..335f43e 100644
 --- a/src/store.ts
