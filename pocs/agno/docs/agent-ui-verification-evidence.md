@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Auth Token update and clear deployment
+
+- Saving a changed token or clearing the current token first uses the active Agent/Team run cancellation flow. A failed cancellation retains the current token and stream so the user can retry; a successful cancellation allows the credential change to reset endpoint-bound state. If no run ID has arrived, the UI stops only the local stream and warns that AgentOS may continue running.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:a5f97fb75e488aad0f9b2b4be3edfcef4fde9c07c0fe97320069811419ca0120` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No run or cancel POST was sent; live cancellation during token changes and browser-authenticated UI verification remain open.
+
 ### 2026-12-05 Chat Agent／Team run cancellation deployment
 
 - Streaming Chat now offers Stop. If AgentOS has sent a run ID, the UI calls the matching Agent or Team cancellation endpoint with the known session ID and only aborts the local SSE after a successful response. If no run ID has arrived yet, it stops the local stream and warns that AgentOS may continue running. Changing AgentOS endpoint uses the same cancellation path and keeps the current endpoint if cancellation fails.

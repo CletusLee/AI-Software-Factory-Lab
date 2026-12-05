@@ -2251,12 +2251,15 @@ index f2fb13f..869e259 100644
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
 diff --git a/src/components/chat/Sidebar/AuthToken.tsx b/src/components/chat/Sidebar/AuthToken.tsx
-index 79152b1..eb44784 100644
+index 79152b1..803bf57 100644
 --- a/src/components/chat/Sidebar/AuthToken.tsx
 +++ b/src/components/chat/Sidebar/AuthToken.tsx
-@@ -5,13 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
+@@ -4,33 +4,55 @@ import { useStore } from '@/store'
+ import { motion, AnimatePresence } from 'framer-motion'
  import { useState, useEffect } from 'react'
  import Icon from '@/components/ui/icon'
++import { toast } from 'sonner'
++import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  
 -const AuthToken = ({
 -  hasEnvToken,
@@ -2267,9 +2270,10 @@ index 79152b1..eb44784 100644
 -}) => {
 +const AuthToken = () => {
    const { authToken, setAuthToken } = useStore()
++  const { stopRun, isStopping } = useAIChatStreamHandler()
    const [isEditing, setIsEditing] = useState(false)
    const [tokenValue, setTokenValue] = useState('')
-@@ -19,15 +13,9 @@ const AuthToken = ({
+   const [isMounted, setIsMounted] = useState(false)
    const [isHovering, setIsHovering] = useState(false)
  
    useEffect(() => {
@@ -2284,9 +2288,71 @@ index 79152b1..eb44784 100644
      setIsMounted(true)
 -  }, [authToken, setAuthToken, hasEnvToken, envToken])
 +  }, [authToken])
++
++  const stopCurrentRun = async () => {
++    if (!useStore.getState().streamController) return true
++
++    try {
++      const result = await stopRun()
++      if (result === 'cancelled') {
++        toast.success('Run cancelled before changing the auth token')
++      } else if (result === 'local-only') {
++        toast.warning(
++          'Chat stream stopped locally. The AgentOS run may still be running because its run ID was not received.'
++        )
++      }
++      return true
++    } catch (error) {
++      toast.error(
++        `Unable to cancel the active run: ${
++          error instanceof Error ? error.message : String(error)
++        }`
++      )
++      return false
++    }
++  }
  
-   const handleSave = () => {
+-  const handleSave = () => {
++  const handleSave = async () => {
++    if (isStopping) return
      const cleanToken = tokenValue.trim()
++    if (cleanToken === authToken) {
++      setIsEditing(false)
++      setIsHovering(false)
++      return
++    }
++    if (!(await stopCurrentRun())) return
++
+     setAuthToken(cleanToken)
+     setIsEditing(false)
+     setIsHovering(false)
+@@ -50,7 +72,8 @@ const AuthToken = ({
+     }
+   }
+ 
+-  const handleClear = () => {
++  const handleClear = async () => {
++    if (isStopping || !(await stopCurrentRun())) return
+     setAuthToken('')
+     setTokenValue('')
+   }
+@@ -79,6 +102,8 @@ const AuthToken = ({
+             variant="ghost"
+             size="icon"
+             onClick={handleSave}
++            disabled={isStopping}
++            aria-label={isStopping ? 'Stopping active run' : 'Save auth token'}
+             className="hover:cursor-pointer hover:bg-transparent"
+           >
+             <Icon type="save" size="xs" />
+@@ -128,6 +153,7 @@ const AuthToken = ({
+               variant="ghost"
+               size="icon"
+               onClick={handleClear}
++              disabled={isStopping}
+               className="hover:cursor-pointer hover:bg-transparent"
+               title="Clear token"
+             >
 diff --git a/src/components/chat/Sidebar/EntitySelector.tsx b/src/components/chat/Sidebar/EntitySelector.tsx
 index 80f3970..f3db215 100644
 --- a/src/components/chat/Sidebar/EntitySelector.tsx

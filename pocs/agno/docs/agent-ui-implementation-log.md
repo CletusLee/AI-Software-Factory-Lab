@@ -2,7 +2,15 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Chat cancellation production image `88233cae…`）
+## 最新接手點（2026-12-05；Token change cancellation production image `a5f97fb7…`）
+
+### 2026-12-05 Auth Token change／clear cancellation production image `a5f97fb7…`
+
+- [x] **憑證更新安全停止。** Auth Token Save／Clear 會先檢查 active run，並共用 Chat／endpoint 的 AgentOS Agent 或 Team cancel request。遠端取消失敗時保留舊 Token、stream 和對話，避免更換憑證造成無法重試；取消成功後才套用新憑證並清除 endpoint-bound 狀態。run ID 尚未抵達時仍採 local abort，並提示後端可能續跑。
+- [x] **建置／部署。** Docker patch check/apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:a5f97fb75e488aad0f9b2b4be3edfcef4fde9c07c0fe97320069811419ca0120` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。只替換 Agent UI container，fixture／dev orphan containers 保留。
+- [ ] **仍待 live 驗收。** 沒有啟動 run 或送出 cancel POST，故未以真實 Agent／Team run 驗憑證更新時的 cancel response 和 UI state；F02／F08 仍未完成。
+
+## 前次接手點（2026-12-05；Chat cancellation production image `88233cae…`）
 
 ### 2026-12-05 Chat Agent／Team run cancel production image `88233cae…`
 
