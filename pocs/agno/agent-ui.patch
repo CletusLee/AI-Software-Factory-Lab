@@ -2053,10 +2053,17 @@ index 5caf751..521f379 100644
        </div>
      </main>
 diff --git a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
-index 85272e7..d550ee1 100644
+index 85272e7..fdfff08 100644
 --- a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 +++ b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
-@@ -11,11 +11,29 @@ import Icon from '@/components/ui/icon'
+@@ -1,5 +1,5 @@
+ 'use client'
+-import { useState } from 'react'
++import { useRef, useState } from 'react'
+ import { toast } from 'sonner'
+ import { TextArea } from '@/components/ui/textarea'
+ import { Button } from '@/components/ui/button'
+@@ -11,19 +11,63 @@ import Icon from '@/components/ui/icon'
  const ChatInput = () => {
    const { chatInputRef } = useStore()
  
@@ -2065,7 +2072,24 @@ index 85272e7..d550ee1 100644
    const [selectedAgent] = useQueryState('agent')
    const [teamId] = useQueryState('team')
    const [inputMessage, setInputMessage] = useState('')
++  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
++  const fileInputRef = useRef<HTMLInputElement>(null)
    const isStreaming = useStore((state) => state.isStreaming)
++  const hasSelectedEntity = Boolean(selectedAgent || teamId)
++
++  const handleFileSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
++    const files = Array.from(event.currentTarget.files ?? [])
++    if (files.length > 0) {
++      setSelectedFiles((currentFiles) => [...currentFiles, ...files])
++    }
++    event.currentTarget.value = ''
++  }
++
++  const removeFile = (fileIndex: number) => {
++    setSelectedFiles((currentFiles) =>
++      currentFiles.filter((_, index) => index !== fileIndex)
++    )
++  }
 +  const handleStop = async () => {
 +    try {
 +      const result = await stopRun()
@@ -2085,22 +2109,121 @@ index 85272e7..d550ee1 100644
 +    }
 +  }
    const handleSubmit = async () => {
-     if (!inputMessage.trim()) return
+-    if (!inputMessage.trim()) return
++    const messageText = inputMessage.trim()
++    if (!messageText && selectedFiles.length === 0) return
++
++    const fileNames = selectedFiles.map((file) => file.name)
++    const message = selectedFiles.length
++      ? `${messageText || 'Please review the attached files.'}\n\nAttached files: ${fileNames.join(', ')}`
++      : messageText
++    const formData = new FormData()
++    formData.append('message', message)
++    selectedFiles.forEach((file) => formData.append('files', file, file.name))
  
-@@ -54,16 +72,27 @@ const ChatInput = () => {
-         disabled={!(selectedAgent || teamId)}
-         ref={chatInputRef}
+-    const currentMessage = inputMessage
+     setInputMessage('')
++    setSelectedFiles([])
+ 
+     try {
+-      await handleStreamResponse(currentMessage)
++      await handleStreamResponse(formData)
+     } catch (error) {
+       toast.error(
+         `Error in handleSubmit: ${
+@@ -35,35 +79,94 @@ const ChatInput = () => {
+ 
+   return (
+     <div className="relative mx-auto mb-1 flex w-full max-w-2xl items-end justify-center gap-x-2 font-geist">
+-      <TextArea
+-        placeholder={'Ask anything'}
+-        value={inputMessage}
+-        onChange={(e) => setInputMessage(e.target.value)}
+-        onKeyDown={(e) => {
+-          if (
+-            e.key === 'Enter' &&
+-            !e.nativeEvent.isComposing &&
+-            !e.shiftKey &&
+-            !isStreaming
+-          ) {
+-            e.preventDefault()
+-            handleSubmit()
+-          }
+-        }}
+-        className="w-full border border-accent bg-primaryAccent px-4 text-sm text-primary focus:border-accent"
+-        disabled={!(selectedAgent || teamId)}
+-        ref={chatInputRef}
++      <div className="flex w-full flex-col gap-2">
++        {selectedFiles.length > 0 && (
++          <div className="flex w-full flex-wrap gap-1">
++            {selectedFiles.map((file, index) => (
++              <div
++                key={`${file.name}-${file.size}-${index}`}
++                className="flex max-w-full items-center gap-1 rounded-lg border border-accent bg-primaryAccent px-2 py-1 text-xs text-secondary"
++                title={file.name}
++              >
++                <span className="max-w-56 truncate">{file.name}</span>
++                <Button
++                  type="button"
++                  variant="ghost"
++                  size="icon"
++                  aria-label={`Remove ${file.name}`}
++                  onClick={() => removeFile(index)}
++                  className="h-6 w-6 shrink-0 p-0"
++                >
++                  <Icon type="x" size="xxs" />
++                </Button>
++              </div>
++            ))}
++          </div>
++        )}
++        <TextArea
++          placeholder={'Ask anything'}
++          value={inputMessage}
++          onChange={(e) => setInputMessage(e.target.value)}
++          onKeyDown={(e) => {
++            if (
++              e.key === 'Enter' &&
++              !e.nativeEvent.isComposing &&
++              !e.shiftKey &&
++              !isStreaming
++            ) {
++              e.preventDefault()
++              handleSubmit()
++            }
++          }}
++          className="w-full border border-accent bg-primaryAccent px-4 text-sm text-primary focus:border-accent"
++          disabled={!hasSelectedEntity}
++          ref={chatInputRef}
++        />
++      </div>
++      <input
++        ref={fileInputRef}
++        type="file"
++        multiple
++        className="hidden"
++        aria-label="Choose files to attach"
++        disabled={!hasSelectedEntity || isStreaming || isStopping}
++        onChange={handleFileSelection}
        />
--      <Button
+       <Button
 -        onClick={handleSubmit}
 -        disabled={
 -          !(selectedAgent || teamId) || !inputMessage.trim() || isStreaming
 -        }
--        size="icon"
++        type="button"
++        variant="outline"
+         size="icon"
 -        className="rounded-xl bg-primary p-5 text-primaryAccent"
--      >
++        aria-label="Attach files"
++        title="Attach files"
++        disabled={!hasSelectedEntity || isStreaming || isStopping}
++        onClick={() => fileInputRef.current?.click()}
++        className="rounded-xl"
+       >
 -        <Icon type="send" color="primaryAccent" />
--      </Button>
++        <Icon type="plus-icon" size="xs" />
+       </Button>
 +      {isStreaming ? (
 +        <Button
 +          onClick={handleStop}
@@ -2114,7 +2237,9 @@ index 85272e7..d550ee1 100644
 +        <Button
 +          onClick={handleSubmit}
 +          disabled={
-+            !(selectedAgent || teamId) || !inputMessage.trim() || isStopping
++            !hasSelectedEntity ||
++            (!inputMessage.trim() && selectedFiles.length === 0) ||
++            isStopping
 +          }
 +          size="icon"
 +          className="rounded-xl bg-primary p-5 text-primaryAccent"

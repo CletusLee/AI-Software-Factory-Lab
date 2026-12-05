@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Sessions request isolation production image `2a3948e5…`）
+## 最新接手點（2026-12-05；Chat file attachments production image `f8c8c23f…`）
+
+### 2026-12-05 Chat file attachments production image `f8c8c23f…`
+
+- [x] **Agent／Team 附件輸入。** Chat composer 可選多個檔案、移除單一附件並查看檔名。提交時保留 multipart `FormData`，以重複 `files` 欄位傳送 bytes；message 內列出附檔名，attachments-only submission 會建立清楚的 review message。送出仍需使用者按 Send／Enter，不會因選檔自動啟動 run。
+- [x] **API contract。** Live 3.2.1 OpenAPI 的 Agent／Team run 為 `multipart/form-data`，required `message`、optional `files` array（images/audio/video/documents）和 `files_metadata` string。POC same-origin proxy 原樣保留入站 `content-type` boundary 與 body bytes；UI 只提交必要的 message/files，不臆造 `files_metadata` 物件 keys。
+- [x] **建置／部署。** Docker patch check/apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:f8c8c23f96be94f4cd54681eca03747ac2c5357aa031e65667b49088f68095fc` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。未送出 run 或附件 POST。
+- [ ] **仍待驗收。** 沒有用實際 image/document/audio/video 對 Agent／Team 發送 run，亦無 browser auth session 可檢查附件選擇畫面；F02／F08 保持未完成。
+
+## 前次接手點（2026-12-05；Sessions request isolation production image `2a3948e5…`）
 
 ### 2026-12-05 Sessions／Session detail stale-response isolation production image `2a3948e5…`
 

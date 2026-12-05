@@ -9,6 +9,13 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Chat Agent/Team file attachment input
+
+- Chat can select multiple files, remove individual attachments, and see the selected filenames. On explicit Send/Enter, it submits the message plus repeated multipart `files` fields to the selected Agent or Team. Selecting files alone does not start a run; attachment-only submission gets a plain review message.
+- Live OpenAPI declares `multipart/form-data`, required `message`, and optional `files` array for images, audio, video, and documents; optional `files_metadata` is not sent. The POC same-origin proxy preserves the multipart content type/boundary and raw POST body.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:f8c8c23f96be94f4cd54681eca03747ac2c5357aa031e65667b49088f68095fc` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No attachment or run POST was sent, and there was no browser auth session for visual verification; supported file types and uploaded file rendering remain to be verified live.
+
 ### 2026-12-05 Session request race protection
 
 - Sessions list and Session detail loaders now apply only the newest request for the current endpoint/component/DB/session scope. Scope changes, invalid selections, and leaving the Sessions view invalidate pending requests. `SessionItem` rows share the parent loader sequence. The session watcher skips reading the run's own saved session while that new session is actively streaming.
