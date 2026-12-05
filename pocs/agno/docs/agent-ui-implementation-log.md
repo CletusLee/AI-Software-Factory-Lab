@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Token change cancellation production image `a5f97fb7…`）
+## 最新接手點（2026-12-05；Chat context-transition cancellation production image `f835ff4c…`）
+
+### 2026-12-05 Chat context-transition cancellation production image `f835ff4c…`
+
+- [x] **對話情境切換。** New Chat、切換 Agent／Team mode 或選取 component、開啟另一個 Session 前先停止 active run。成功 cancel 後才清除／替換 Chat state；取消失敗會保留原畫面供重試。未到 run ID 時提供 local abort 和後端仍執行的明確警告。
+- [x] **Session 載入與刪除。** 載入另一個 Session 等待 `GET` 成功後才更新 URL、選取和訊息；讀取失敗保留當前對話並提示錯誤。刪除目前 Session 前先取消 run，且 run ID 尚未抵達時不送 delete request。
+- [x] **建置／部署。** Docker patch check/apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:f835ff4c87c63a8240c0f6e4c3a95ec00d2ea76a07ccbffec56146130bb0eed5` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。沒有執行 run/cancel/delete POST；fixture／dev orphan containers 保留。
+- [ ] **仍待 live 驗收。** 沒有以真實 stream 逐一操作 New Chat、模式／元件切換、Session load/delete；取消失敗與 local fallback 目前只有程式流程與 production build，尚無有效 browser auth session 和可控 run 的視覺驗收。
+
+## 前次接手點（2026-12-05；Token change cancellation production image `a5f97fb7…`）
 
 ### 2026-12-05 Auth Token change／clear cancellation production image `a5f97fb7…`
 

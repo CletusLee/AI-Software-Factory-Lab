@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Chat context-transition cancellation deployment
+
+- New Chat, switching Agent/Team mode or component, and opening another Session now stop the active run first. Failed cancellation keeps the existing chat context. Session selection and URL update only after its GET succeeds; a failed read keeps the current conversation and displays an error. Deleting the active Session requires a known run ID and successful cancellation before its delete request is sent.
+- If the run ID has not arrived yet, non-destructive transitions stop only the local stream and warn that AgentOS may continue running. The active-session delete action stays blocked until a run ID is available.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:f835ff4c87c63a8240c0f6e4c3a95ec00d2ea76a07ccbffec56146130bb0eed5` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200. No run, cancel, or delete POST was sent; live cancellation behavior remains unverified.
+
 ### 2026-12-05 Auth Token update and clear deployment
 
 - Saving a changed token or clearing the current token first uses the active Agent/Team run cancellation flow. A failed cancellation retains the current token and stream so the user can retry; a successful cancellation allows the credential change to reset endpoint-bound state. If no run ID has arrived, the UI stops only the local stream and warns that AgentOS may continue running.

@@ -2354,10 +2354,24 @@ index 79152b1..803bf57 100644
                title="Clear token"
              >
 diff --git a/src/components/chat/Sidebar/EntitySelector.tsx b/src/components/chat/Sidebar/EntitySelector.tsx
-index 80f3970..f3db215 100644
+index 80f3970..9d20d72 100644
 --- a/src/components/chat/Sidebar/EntitySelector.tsx
 +++ b/src/components/chat/Sidebar/EntitySelector.tsx
-@@ -27,6 +27,7 @@ export function EntitySelector() {
+@@ -13,11 +13,13 @@ import { useQueryState } from 'nuqs'
+ import Icon from '@/components/ui/icon'
+ import { useEffect } from 'react'
+ import useChatActions from '@/hooks/useChatActions'
++import usePrepareChatTransition from '@/hooks/usePrepareChatTransition'
+ 
+ export function EntitySelector() {
+   const { mode, agents, teams, setMessages, setSelectedModel } = useStore()
+ 
+   const { focusChatInput } = useChatActions()
++  const { prepareForTransition, isStopping } = usePrepareChatTransition()
+   const [agentId, setAgentId] = useQueryState('agent', {
+     parse: (value) => value || undefined,
+     history: 'push'
+@@ -27,6 +29,7 @@ export function EntitySelector() {
      history: 'push'
    })
    const [, setSessionId] = useQueryState('session')
@@ -2365,7 +2379,18 @@ index 80f3970..f3db215 100644
  
    const currentEntities = mode === 'team' ? teams : agents
    const currentValue = mode === 'team' ? teamId : agentId
-@@ -64,6 +65,7 @@ export function EntitySelector() {
+@@ -48,7 +51,9 @@ export function EntitySelector() {
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [currentValue, currentEntities, setSelectedModel, mode])
+ 
+-  const handleOnValueChange = (value: string) => {
++  const handleOnValueChange = async (value: string) => {
++    if (!(await prepareForTransition('switching the selected component'))) return
++
+     const newValue = value === currentValue ? null : value
+     const selectedEntity = currentEntities.find((item) => item.id === newValue)
+ 
+@@ -64,6 +69,7 @@ export function EntitySelector() {
  
      setMessages([])
      setSessionId(null)
@@ -2373,6 +2398,47 @@ index 80f3970..f3db215 100644
  
      if (selectedEntity?.model?.provider) {
        focusChatInput()
+@@ -82,6 +88,7 @@ export function EntitySelector() {
+ 
+   return (
+     <Select
++      disabled={isStopping}
+       value={currentValue || ''}
+       onValueChange={(value) => handleOnValueChange(value)}
+     >
+diff --git a/src/components/chat/Sidebar/ModeSelector.tsx b/src/components/chat/Sidebar/ModeSelector.tsx
+index 913d62a..405a28b 100644
+--- a/src/components/chat/Sidebar/ModeSelector.tsx
++++ b/src/components/chat/Sidebar/ModeSelector.tsx
+@@ -11,16 +11,19 @@ import {
+ import { useStore } from '@/store'
+ import { useQueryState } from 'nuqs'
+ import useChatActions from '@/hooks/useChatActions'
++import usePrepareChatTransition from '@/hooks/usePrepareChatTransition'
+ 
+ export function ModeSelector() {
+   const { mode, setMode, setMessages, setSelectedModel } = useStore()
+   const { clearChat } = useChatActions()
++  const { prepareForTransition, isStopping } = usePrepareChatTransition()
+   const [, setAgentId] = useQueryState('agent')
+   const [, setTeamId] = useQueryState('team')
+   const [, setSessionId] = useQueryState('session')
+ 
+-  const handleModeChange = (newMode: 'agent' | 'team') => {
++  const handleModeChange = async (newMode: 'agent' | 'team') => {
+     if (newMode === mode) return
++    if (!(await prepareForTransition('switching Agent/Team mode'))) return
+ 
+     setMode(newMode)
+ 
+@@ -35,6 +38,7 @@ export function ModeSelector() {
+   return (
+     <>
+       <Select
++        disabled={isStopping}
+         defaultValue={mode}
+         value={mode}
+         onValueChange={(value) => handleModeChange(value as 'agent' | 'team')}
 diff --git a/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx b/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx
 index a8d798c..425eecc 100644
 --- a/src/components/chat/Sidebar/Sessions/SessionBlankState.tsx
@@ -2454,10 +2520,25 @@ index a8d798c..425eecc 100644
        </div>
      </div>
 diff --git a/src/components/chat/Sidebar/Sessions/SessionItem.tsx b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
-index d64989e..76f7843 100644
+index d64989e..c2e467d 100644
 --- a/src/components/chat/Sidebar/Sessions/SessionItem.tsx
 +++ b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
-@@ -27,6 +27,7 @@ const SessionItem = ({
+@@ -15,18 +15,21 @@ type SessionItemProps = SessionEntry & {
+   isSelected: boolean
+   currentSessionId: string | null
+   onSessionClick: () => void
++  prepareForTransition: (transition: string) => Promise<boolean>
+ }
+ const SessionItem = ({
+   session_name: title,
+   session_id,
+   isSelected,
+   currentSessionId,
+-  onSessionClick
++  onSessionClick,
++  prepareForTransition
+ }: SessionItemProps) => {
+   const [agentId] = useQueryState('agent')
    const [teamId] = useQueryState('team')
    const [dbId] = useQueryState('db_id')
    const [, setSessionId] = useQueryState('session')
@@ -2465,19 +2546,67 @@ index d64989e..76f7843 100644
    const authToken = useStore((state) => state.authToken)
    const { getSession } = useSessionLoader()
    const { selectedEndpoint, sessionsData, setSessionsData, mode } = useStore()
-@@ -37,6 +38,7 @@ const SessionItem = ({
+@@ -36,9 +39,10 @@ const SessionItem = ({
+ 
    const handleGetSession = async () => {
      if (!(agentId || teamId || dbId)) return
++    if (currentSessionId === session_id) return
++    if (!(await prepareForTransition('opening another session'))) return
  
-+    if (currentSessionId !== session_id) setRunId(null)
-     onSessionClick()
-     await getSession(
+-    onSessionClick()
+-    await getSession(
++    const loadedMessages = await getSession(
        {
+         entityType: mode,
+         agentId,
+@@ -47,11 +51,34 @@ const SessionItem = ({
+       },
+       session_id
+     )
++    if (!loadedMessages) {
++      toast.error('Unable to load this session. The current conversation was kept.')
++      return
++    }
++
++    setRunId(null)
++    onSessionClick()
+     setSessionId(session_id)
+   }
+ 
+   const handleDeleteSession = async () => {
+     if (!(agentId || teamId || dbId)) return
++    const activeState = useStore.getState()
++    if (
++      currentSessionId === session_id &&
++      activeState.streamController &&
++      !activeState.activeChatRun?.runId
++    ) {
++      toast.error(
++        'Wait until AgentOS returns a run ID before deleting the active session.'
++      )
++      return
++    }
++    if (
++      currentSessionId === session_id &&
++      !(await prepareForTransition('deleting the active session'))
++    )
++      return
+     setIsDeleting(true)
+     try {
+       const response = await deleteSessionAPI(
 diff --git a/src/components/chat/Sidebar/Sessions/Sessions.tsx b/src/components/chat/Sidebar/Sessions/Sessions.tsx
-index 88421f7..3d1f616 100644
+index 88421f7..e013def 100644
 --- a/src/components/chat/Sidebar/Sessions/Sessions.tsx
 +++ b/src/components/chat/Sidebar/Sessions/Sessions.tsx
-@@ -46,9 +46,13 @@ const Sessions = () => {
+@@ -5,6 +5,7 @@ import { useQueryState } from 'nuqs'
+ 
+ import { useStore } from '@/store'
+ import useSessionLoader from '@/hooks/useSessionLoader'
++import usePrepareChatTransition from '@/hooks/usePrepareChatTransition'
+ 
+ import SessionItem from './SessionItem'
+ import SessionBlankState from './SessionBlankState'
+@@ -46,9 +47,13 @@ const Sessions = () => {
      isEndpointActive,
      isEndpointLoading,
      hydrated,
@@ -2492,7 +2621,15 @@ index 88421f7..3d1f616 100644
    } = useStore()
  
    const [isScrolling, setIsScrolling] = useState(false)
-@@ -92,9 +96,11 @@ const Sessions = () => {
+@@ -57,6 +62,7 @@ const Sessions = () => {
+   )
+ 
+   const { getSessions, getSession } = useSessionLoader()
++  const { prepareForTransition } = usePrepareChatTransition()
+   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null)
+ 
+   const handleScroll = () => {
+@@ -92,9 +98,11 @@ const Sessions = () => {
      if (!selectedEndpoint || isEndpointLoading) return
      if (!(agentId || teamId || dbId)) {
        setSessionsData([])
@@ -2504,7 +2641,7 @@ index 88421f7..3d1f616 100644
      getSessions({
        entityType: mode,
        agentId,
-@@ -109,7 +115,8 @@ const Sessions = () => {
+@@ -109,7 +117,8 @@ const Sessions = () => {
      mode,
      isEndpointLoading,
      getSessions,
@@ -2514,7 +2651,7 @@ index 88421f7..3d1f616 100644
    ])
  
    useEffect(() => {
-@@ -121,6 +128,19 @@ const Sessions = () => {
+@@ -121,6 +130,19 @@ const Sessions = () => {
      []
    )
  
@@ -2534,7 +2671,7 @@ index 88421f7..3d1f616 100644
    if (isSessionsLoading || isEndpointLoading) {
      return (
        <div className="w-full">
-@@ -145,10 +165,12 @@ const Sessions = () => {
+@@ -145,10 +167,12 @@ const Sessions = () => {
          onMouseOver={() => setIsScrolling(true)}
          onMouseLeave={handleScroll}
        >
@@ -2549,14 +2686,23 @@ index 88421f7..3d1f616 100644
          ) : (
            <div className="flex flex-col gap-y-1 pr-1">
              {sessionsData?.map((entry, idx) => (
+@@ -157,6 +181,7 @@ const Sessions = () => {
+                 currentSessionId={selectedSessionId}
+                 isSelected={selectedSessionId === entry?.session_id}
+                 onSessionClick={handleSessionClick(entry?.session_id)}
++                prepareForTransition={prepareForTransition}
+                 session_name={entry?.session_name ?? '-'}
+                 session_id={entry?.session_id}
+                 created_at={entry?.created_at}
 diff --git a/src/components/chat/Sidebar/Sidebar.tsx b/src/components/chat/Sidebar/Sidebar.tsx
-index 4968cbc..c15d338 100644
+index 4968cbc..1a39c4a 100644
 --- a/src/components/chat/Sidebar/Sidebar.tsx
 +++ b/src/components/chat/Sidebar/Sidebar.tsx
-@@ -3,19 +3,20 @@ import { Button } from '@/components/ui/button'
+@@ -3,19 +3,21 @@ import { Button } from '@/components/ui/button'
  import { ModeSelector } from '@/components/chat/Sidebar/ModeSelector'
  import { EntitySelector } from '@/components/chat/Sidebar/EntitySelector'
  import useChatActions from '@/hooks/useChatActions'
++import usePrepareChatTransition from '@/hooks/usePrepareChatTransition'
 +import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  import { useStore } from '@/store'
  import { motion, AnimatePresence } from 'framer-motion'
@@ -2577,7 +2723,7 @@ index 4968cbc..c15d338 100644
  
  const ENDPOINT_PLACEHOLDER = 'NO ENDPOINT ADDED'
  const SidebarHeader = () => (
-@@ -43,6 +44,67 @@ const NewChatButton = ({
+@@ -43,6 +45,67 @@ const NewChatButton = ({
    </Button>
  )
  
@@ -2645,7 +2791,7 @@ index 4968cbc..c15d338 100644
  const ModelDisplay = ({ model }: { model: string }) => (
    <div className="flex h-9 w-full items-center gap-3 rounded-xl border border-primary/15 bg-accent p-3 text-xs font-medium uppercase text-muted">
      {(() => {
-@@ -58,18 +120,30 @@ const Endpoint = () => {
+@@ -58,18 +121,30 @@ const Endpoint = () => {
      selectedEndpoint,
      isEndpointActive,
      setSelectedEndpoint,
@@ -2679,7 +2825,7 @@ index 4968cbc..c15d338 100644
  
    useEffect(() => {
      setEndpointValue(selectedEndpoint)
-@@ -80,19 +154,51 @@ const Endpoint = () => {
+@@ -80,19 +155,51 @@ const Endpoint = () => {
      isActive ? 'bg-positive' : 'bg-destructive'
  
    const handleSave = async () => {
@@ -2736,7 +2882,7 @@ index 4968cbc..c15d338 100644
    }
  
    const handleCancel = () => {
-@@ -132,6 +238,7 @@ const Endpoint = () => {
+@@ -132,6 +239,7 @@ const Endpoint = () => {
              variant="ghost"
              size="icon"
              onClick={handleSave}
@@ -2744,7 +2890,7 @@ index 4968cbc..c15d338 100644
              className="hover:cursor-pointer hover:bg-transparent"
            >
              <Icon type="save" size="xs" />
-@@ -186,6 +293,7 @@ const Endpoint = () => {
+@@ -186,6 +294,7 @@ const Endpoint = () => {
              variant="ghost"
              size="icon"
              onClick={handleRefresh}
@@ -2752,7 +2898,7 @@ index 4968cbc..c15d338 100644
              className="hover:cursor-pointer hover:bg-transparent"
            >
              <motion.div
-@@ -202,35 +310,118 @@ const Endpoint = () => {
+@@ -202,49 +311,145 @@ const Endpoint = () => {
    )
  }
  
@@ -2769,6 +2915,7 @@ index 4968cbc..c15d338 100644
 +  const sidebarToggleRef = useRef<HTMLButtonElement>(null)
 +  const expandedContentRef = useRef<HTMLDivElement>(null)
    const { clearChat, focusChatInput, initialize } = useChatActions()
++  const { prepareForTransition, isStopping } = usePrepareChatTransition()
 +  const initializeRef = useRef(initialize)
 +  initializeRef.current = initialize
    const {
@@ -2881,9 +3028,12 @@ index 4968cbc..c15d338 100644
 +    if (hydrated) void initializeRef.current()
 +  }, [selectedEndpoint, authToken, hydrated])
  
-   const handleNewChat = () => {
+-  const handleNewChat = () => {
++  const handleNewChat = async () => {
++    if (!(await prepareForTransition('starting a new chat'))) return
++    selectView('chat')
      clearChat()
-@@ -238,13 +429,23 @@ const Sidebar = ({
+     focusChatInput()
    }
  
    return (
@@ -2913,7 +3063,7 @@ index 4968cbc..c15d338 100644
          onClick={() => setIsCollapsed(!isCollapsed)}
          className="absolute right-2 top-2 z-10 p-1"
          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-@@ -257,7 +458,41 @@ const Sidebar = ({
+@@ -257,7 +462,41 @@ const Sidebar = ({
            className={`transform ${isCollapsed ? 'rotate-180' : 'rotate-0'}`}
          />
        </motion.button>
@@ -2955,7 +3105,7 @@ index 4968cbc..c15d338 100644
          className="w-60 space-y-5"
          initial={{ opacity: 0, x: -20 }}
          animate={{ opacity: isCollapsed ? 0 : 1, x: isCollapsed ? -20 : 0 }}
-@@ -274,7 +509,16 @@ const Sidebar = ({
+@@ -274,7 +513,16 @@ const Sidebar = ({
          >
            <Button
              variant="ghost"
@@ -2973,7 +3123,7 @@ index 4968cbc..c15d338 100644
              aria-pressed={activeView === 'chat'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'chat' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -283,7 +527,7 @@ const Sidebar = ({
+@@ -283,7 +531,7 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -2982,7 +3132,7 @@ index 4968cbc..c15d338 100644
              aria-pressed={activeView === 'workflows'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'workflows' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -292,25 +536,70 @@ const Sidebar = ({
+@@ -292,25 +540,67 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -3041,12 +3191,13 @@ index 4968cbc..c15d338 100644
 +          </Button>
          </div>
          <NewChatButton
-           disabled={messages.length === 0}
-           onClick={() => {
+-          disabled={messages.length === 0}
+-          onClick={() => {
 -            setActiveView('chat')
-+            selectView('chat')
-             handleNewChat()
-           }}
+-            handleNewChat()
+-          }}
++          disabled={messages.length === 0 || isStopping}
++          onClick={() => void handleNewChat()}
          />
          {isMounted && (
            <>
@@ -3056,7 +3207,7 @@ index 4968cbc..c15d338 100644
              {isEndpointActive && activeView === 'chat' && (
                <>
                  <motion.div
-@@ -335,7 +624,7 @@ const Sidebar = ({
+@@ -335,7 +625,7 @@ const Sidebar = ({
                      <>
                        <ModeSelector />
                        <EntitySelector />
@@ -3065,7 +3216,7 @@ index 4968cbc..c15d338 100644
                          <ModelDisplay model={selectedModel} />
                        )}
                      </>
-@@ -347,7 +636,8 @@ const Sidebar = ({
+@@ -347,7 +637,8 @@ const Sidebar = ({
            </>
          )}
        </motion.div>
@@ -11505,6 +11656,61 @@ index ae7d8a8..3523dcd 100644
    ])
  
    return {
+diff --git a/src/hooks/usePrepareChatTransition.ts b/src/hooks/usePrepareChatTransition.ts
+new file mode 100644
+index 0000000..2600279
+--- /dev/null
++++ b/src/hooks/usePrepareChatTransition.ts
+@@ -0,0 +1,49 @@
++'use client'
++
++import { useCallback } from 'react'
++import { toast } from 'sonner'
++
++import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
++import { useStore } from '@/store'
++
++const LOCAL_STOP_WARNING =
++  'Chat stream stopped locally. The AgentOS run may still be running because its run ID was not received.'
++
++const usePrepareChatTransition = () => {
++  const { stopRun, isStopping } = useAIChatStreamHandler()
++
++  const prepareForTransition = useCallback(
++    async (transition: string) => {
++      const state = useStore.getState()
++      if (state.isStoppingRun) {
++        toast.error('Wait for the active run cancellation to finish first.')
++        return false
++      }
++      if (!state.streamController) return true
++
++      try {
++        const result = await stopRun()
++        if (result === 'cancelled') {
++          toast.success(`Run cancelled before ${transition}`)
++        } else if (result === 'local-only') {
++          toast.warning(LOCAL_STOP_WARNING)
++        } else if (result === 'inactive') {
++          return !useStore.getState().streamController
++        }
++        return true
++      } catch (error) {
++        toast.error(
++          `Unable to cancel the active run: ${
++            error instanceof Error ? error.message : String(error)
++          }`
++        )
++        return false
++      }
++    },
++    [stopRun]
++  )
++
++  return { prepareForTransition, isStopping }
++}
++
++export default usePrepareChatTransition
 diff --git a/src/hooks/useSessionLoader.tsx b/src/hooks/useSessionLoader.tsx
 index 947eaf0..1dbf788 100644
 --- a/src/hooks/useSessionLoader.tsx

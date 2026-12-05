@@ -8,6 +8,7 @@
 
 - [x] 2026-12-05 Chat Stop 會以取得的 run/session ID 呼叫 AgentOS Agent 或 Team cancel API；取消成功後才中止本機 SSE，取消失敗會保留串流供重試。尚未收到 run ID 時會明示只停止本機串流、後端 run 可能仍在執行。變更 AgentOS endpoint 前也先走相同取消流程。Docker production build 與部署完成；沒有建立 run 或送出 cancel POST，真實取消 response／畫面仍待驗。
 - [x] 2026-12-05 更換或清除 AgentOS Token 前也先取消 active run；取消失敗會保留舊 Token 和串流，取消成功才清除 endpoint-bound 對話狀態。production build 與部署完成，live cancel 尚待用明確 run 驗收。
+- [x] 2026-12-05 開始 New Chat、切換 Agent／Team mode 或 component、載入其他 Session 前都會先取消目前 run；取消失敗時保留原對話／選取。Session 載入成功後才提交 URL 與選取狀態；刪除執行中的 Session 前需有可用 run ID 並成功取消。
 - [x] 2026-12-05 Continuous Improvement 已保存 Workflow run 可由 Runs 的「View workflow path」直達 Graph；URL 保留 workflow、db、session 與 run 識別。現有 run 的 6 個唯一 step results 均映射為 COMPLETED，Browser Back 回復原 Runs 的 session／run 詳情。
 - [x] 2026-12-05 單一 configured DB 的唯讀 Workflow run census：29 sessions／29 runs，全數 top-level `COMPLETED`；66 step results 中 65 個 `success=true`，1 個 PAY-482 Improvement 的 Observability result `success=false` 且有 error。API 使用 `success`／`error`／`is_paused` 表示 step 結果，非通用 `status` 欄位；未執行模型／Workflow。詳見 [API 契約](agentos-api-contract.md#2026-12-05-workflow-saved-run-metadata-census)。
 - [x] 2026-12-05 Workflow Graph 的 saved-run banner 已部署結果摘要：依目前 definition 的全部節點計數，分列唯一映射、completed、error、paused、recorded、no result 與 ambiguous，並顯示 API 回傳的 step-result 筆數。選取節點時，Inspector 顯示唯一匹配 result 的 status、error、executor 與 step-run ID（欄位有回傳時）；無匹配或名稱歧義時說明原因。Runs 詳情另彙總 step outcomes，run-level status 與 step-level failures 可同頁檢視。
@@ -89,6 +90,7 @@
   - [x] 2026-12-05 Chat 收到 SSE `run_id` 時保留於 chat URL；訊息下方 `View run … in Runs` 連結會帶入當前 Agent／Team、DB、session ID 與 run ID。切換 Agent／Team、session 或 New Chat 會清掉舊 run link，避免誤開另一個執行。
   - [x] 2026-12-05 Chat Stop 與 AgentOS endpoint 切換會依 active run context 呼叫 Agent／Team cancel endpoint，確認成功後再 abort SSE；共用 store 維持 Chat 與 Sidebar 的 run identity 一致。run ID 尚未到達時才採 local abort 並顯示後端可能持續執行的警告；cancel request 失敗保留串流。
   - [x] 2026-12-05 更新或清除 Token 前沿用同一 active run cancellation；取消失敗時不套用新憑證。未送 run/cancel POST。
+  - [x] 2026-12-05 New Chat、元件／mode 選擇和 Session 載入／刪除共用 cancellation gate，避免未完成的 SSE 將後續 chunk 寫入已切換的對話；Session GET 失敗不會提交新 URL 選取。
   - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、cancel response、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。
@@ -145,6 +147,7 @@
   - [x] 2026-12-05 依 live OpenAPI 加入 Workflow run、stream cancel、PAUSED continue 與 resume controls。建立及控制操作用 form-urlencoded 白名單欄位；URL 在取得 run/session ID 後保留該 run，reload 不會自動提交。已用 Docker production build 與部署驗證，沒有實際呼叫任何寫入或 run POST。
   - [x] 2026-12-05 Chat Stop 依 AgentOS OpenAPI 新增 Agent／Team cancel API client；endpoint 切換會先取消 active run，成功才切換並清除該 endpoint 的狀態。Docker production build 通過，沒有實際呼叫 run 或 cancel POST。
   - [x] 2026-12-05 Auth Token 更新／清除會先共用 Chat cancel flow；只有取消成功或本機 fallback 明確完成後才變更 token，取消錯誤會保留當前憑證及串流。
+  - [x] 2026-12-05 New Chat、Agent／Team 模式或元件切換、Session 切換會先取消 active run；刪除目前 Session 需要已收到 run ID 並確認取消成功。
   - [ ] 以具體工單／情境驗收 create、持久化、run-ID reload、stream 取消、PAUSED continue、背景斷線 resume 和明確新 submission；取得可用的 browser auth session 後檢視實際狀態畫面。
 
 - [ ] **F09 Knowledge／RAG**　可用 knowledge instance、內容清單、來源、索引／處理狀態、metadata、最後更新。若支援檢索，再加查詢與結果來源；元件頁可連回對應 knowledge。
