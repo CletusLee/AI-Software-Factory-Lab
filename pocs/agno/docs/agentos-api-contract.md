@@ -339,3 +339,7 @@ The live AgentOS 3.2.1 `POST /agents/{agent_id}/runs` and `POST /teams/{team_id}
 Agno 3.2.1 `RunSchema.input_media` is optional and represents input media attachments. Source inspection of `extract_input_media` shows category lists named `images`, `videos`, `audios`, and `files`. The Session loader maps returned filename/name, `mime_type`, `size`, and direct `url` fields to the saved user message; only direct URLs are passed to existing media renderers or exposed as attachment links. It does not reinterpret inline bytes, base64 content, filepath, or `media_reference` as a URL. Current submitted-message chips use browser `File` name/type/size and do not alter the Agent／Team run request.
 
 No response schema or endpoint changed. This shape was verified from installed 3.2.1 source, not from an attachment-bearing saved Session response; URL permissions and browser media playback remain unverified. No upload or run POST was sent.
+
+## 2026-12-05 Reload-safe Chat Resume state
+
+The existing Agent／Team resume endpoint contract is unchanged. On reload, the UI combines the URL's `run_id`, `session`, Agent or Team selection, the current endpoint, and the existing tab-scoped `sessionStorage` SSE cursor. Saved Session messages retain their `run_id`; Resume is restored only after the last user/agent pair matches the selected run. Page load does not issue a resume request. No run or resume POST was sent; this only changes client recovery state, not OpenAPI or request fields.

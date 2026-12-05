@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；saved Chat multimedia production image `1edacdba…`）
+## 最新接手點（2026-12-05；reload-safe Chat Resume image `50b5df54…`）
+
+### 2026-12-05 Resume after Chat tab reload
+
+- [x] **Context reconstruction。** URL 的 `run_id`／`session`／Agent 或 Team query 加上目前 endpoint，重新組出同 tab interrupted-run context；復原前必須在已載入的 Session 中找到最後一組 user／agent messages，且兩者 `run_id` 都吻合。Session loader 現在把 saved run ID 放回每個 message；舊 run 的 cursor 不會使目前其他 run 顯示 Resume。
+- [x] **不自動續接。** Event cursor 仍存在 tab `sessionStorage`。只有 cursor、URL scope 與已載入 message pair 全部相符時才顯示 Resume stream，仍須使用者明確按下才呼叫既有 AgentOS resume endpoint；未送 resume/run POST。
+- [x] **建置／部署。** Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:50b5df5483d41be65d6b08bcad60714c48aef8d83bfc2cde725f0933fe5fe1b3` 已部署；`/` 與唯讀 `/api/agentos/health` 均 HTTP 200。
+- [ ] **仍待驗收。** 沒有造成真實中斷或保留游標的 Agent／Team tab；reload 後 Resume 按鈕與實際 catch-up event 順序待 browser/live SSE 驗證。若目前 URL 指向的不是 Session 最後一筆 run，UI 會隱藏 Resume。
+
+## 前次接手點（2026-12-05；saved Chat multimedia production image `1edacdba…`）
 
 ### 2026-12-05 Saved Chat user attachments and media
 

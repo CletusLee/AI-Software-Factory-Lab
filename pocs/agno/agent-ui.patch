@@ -2073,17 +2073,17 @@ index 5caf751..521f379 100644
        </div>
      </main>
 diff --git a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
-index 85272e7..84df459 100644
+index 85272e7..56362d6 100644
 --- a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 +++ b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 @@ -1,5 +1,5 @@
  'use client'
 -import { useState } from 'react'
-+import { useRef, useState } from 'react'
++import { useEffect, useRef, useState } from 'react'
  import { toast } from 'sonner'
  import { TextArea } from '@/components/ui/textarea'
  import { Button } from '@/components/ui/button'
-@@ -7,23 +7,99 @@ import { useStore } from '@/store'
+@@ -7,23 +7,115 @@ import { useStore } from '@/store'
  import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  import { useQueryState } from 'nuqs'
  import Icon from '@/components/ui/icon'
@@ -2097,6 +2097,7 @@ index 85272e7..84df459 100644
 +    handleStreamResponse,
 +    continuePausedRun,
 +    resumeInterruptedRun,
++    restoreRecoverableRun,
 +    stopRun,
 +    isStopping
 +  } = useAIChatStreamHandler()
@@ -2108,12 +2109,27 @@ index 85272e7..84df459 100644
 +  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
 +  const fileInputRef = useRef<HTMLInputElement>(null)
    const isStreaming = useStore((state) => state.isStreaming)
++  const hasSelectedRunMessages = useStore((state) => {
++    const userMessage = state.messages[state.messages.length - 2]
++    const agentMessage = state.messages[state.messages.length - 1]
++    return Boolean(
++      runId &&
++        userMessage?.role === 'user' &&
++        agentMessage?.role === 'agent' &&
++        userMessage.run_id === runId &&
++        agentMessage.run_id === runId
++    )
++  })
 +  const pausedChatRun = useStore((state) => state.pausedChatRun)
 +  const recoverableChatRun = useStore((state) => state.recoverableChatRun)
 +  const selectedEndpoint = useStore((state) => state.selectedEndpoint)
 +  const hasSelectedEntity = Boolean(selectedAgent || teamId)
 +  const currentMode = teamId ? 'team' : 'agent'
 +  const currentComponentId = teamId ?? selectedAgent
++  useEffect(() => {
++    restoreRecoverableRun()
++  }, [restoreRecoverableRun, hasSelectedRunMessages])
++
 +  const canContinuePausedRun = Boolean(
 +    pausedChatRun &&
 +      pausedChatRun.runId &&
@@ -2187,7 +2203,7 @@ index 85272e7..84df459 100644
      } catch (error) {
        toast.error(
          `Error in handleSubmit: ${
-@@ -33,37 +109,153 @@ const ChatInput = () => {
+@@ -33,37 +125,153 @@ const ChatInput = () => {
      }
    }
  
@@ -11853,7 +11869,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..448c71d 100644
+index cff3c9a..0209d12 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -11864,7 +11880,7 @@ index cff3c9a..448c71d 100644
  
  import useChatActions from '@/hooks/useChatActions'
  import { useStore } from '../store'
-@@ -11,22 +12,134 @@ import { ToolCall } from '@/types/os'
+@@ -11,22 +12,183 @@ import { ToolCall } from '@/types/os'
  import { useQueryState } from 'nuqs'
  import { getJsonMarkdown } from '@/lib/utils'
  
@@ -11894,7 +11910,7 @@ index cff3c9a..448c71d 100644
 +  }
 +}
 +
-+const readChatRunCursor = (run: ActiveChatRun): number | undefined => {
++export const readChatRunCursor = (run: ActiveChatRun): number | undefined => {
 +  if (typeof window === 'undefined' || !run.runId || !run.sessionId) return
 +  try {
 +    const stored = window.sessionStorage.getItem(getChatRunCursorKey(run))
@@ -11935,7 +11951,7 @@ index cff3c9a..448c71d 100644
    const [agentId] = useQueryState('agent')
    const [teamId] = useQueryState('team')
    const [sessionId, setSessionId] = useQueryState('session')
-+  const [, setRunId] = useQueryState('run_id')
++  const [runId, setRunId] = useQueryState('run_id')
    const selectedEndpoint = useStore((state) => state.selectedEndpoint)
    const authToken = useStore((state) => state.authToken)
    const mode = useStore((state) => state.mode)
@@ -11950,6 +11966,55 @@ index cff3c9a..448c71d 100644
    const setSessionsData = useStore((state) => state.setSessionsData)
    const { streamResponse } = useAIResponseStream()
  
++  const restoreRecoverableRun = useCallback(() => {
++    const runMode = teamId ? 'team' : 'agent'
++    const componentId = teamId ?? agentId
++    if (!runId || !sessionId || !componentId) {
++      setRecoverableChatRun(null)
++      return false
++    }
++    if (useStore.getState().isStreaming) {
++      return false
++    }
++
++    const messages = useStore.getState().messages
++    const latestUserMessage = messages[messages.length - 2]
++    const latestAgentMessage = messages[messages.length - 1]
++    if (
++      latestUserMessage?.role !== 'user' ||
++      latestAgentMessage?.role !== 'agent' ||
++      latestUserMessage.run_id !== runId ||
++      latestAgentMessage.run_id !== runId
++    ) {
++      setRecoverableChatRun(null)
++      return false
++    }
++
++    const candidate: ActiveChatRun = {
++      endpoint: constructEndpointUrl(selectedEndpoint),
++      mode: runMode,
++      componentId,
++      runId,
++      sessionId
++    }
++    if (readChatRunCursor(candidate) === undefined) {
++      setRecoverableChatRun(null)
++      return false
++    }
++
++    setPausedChatRun(null)
++    setRecoverableChatRun(candidate)
++    return true
++  }, [
++    teamId,
++    agentId,
++    runId,
++    sessionId,
++    selectedEndpoint,
++    setPausedChatRun,
++    setRecoverableChatRun
++  ])
++
 +  const stopRun = useCallback(async () => {
 +    const state = useStore.getState()
 +    if (state.isStoppingRun) return 'inactive' as const
@@ -11999,7 +12064,7 @@ index cff3c9a..448c71d 100644
    const updateMessagesWithErrorState = useCallback(() => {
      setMessages((prevMessages) => {
        const newMessages = [...prevMessages]
-@@ -99,9 +212,502 @@ const useAIChatStreamHandler = () => {
+@@ -99,9 +261,502 @@ const useAIChatStreamHandler = () => {
      [processToolCall]
    )
  
@@ -12502,7 +12567,7 @@ index cff3c9a..448c71d 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -126,6 +732,17 @@ const useAIChatStreamHandler = () => {
+@@ -126,6 +781,17 @@ const useAIChatStreamHandler = () => {
        addMessage({
          role: 'user',
          content: formData.get('message') as string,
@@ -12520,7 +12585,7 @@ index cff3c9a..448c71d 100644
          created_at: Math.floor(Date.now() / 1000)
        })
  
-@@ -137,11 +754,8 @@ const useAIChatStreamHandler = () => {
+@@ -137,11 +803,8 @@ const useAIChatStreamHandler = () => {
          created_at: Math.floor(Date.now() / 1000) + 1
        })
  
@@ -12532,7 +12597,7 @@ index cff3c9a..448c71d 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -156,7 +770,10 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +819,10 @@ const useAIChatStreamHandler = () => {
          if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
@@ -12543,7 +12608,7 @@ index cff3c9a..448c71d 100644
            return
          }
  
-@@ -173,7 +790,20 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +839,20 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
@@ -12564,7 +12629,7 @@ index cff3c9a..448c71d 100644
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +811,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +860,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -12576,7 +12641,7 @@ index cff3c9a..448c71d 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -222,6 +857,7 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +906,7 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.RunContent ||
                chunk.event === RunEvent.TeamRunContent
              ) {
@@ -12584,7 +12649,7 @@ index cff3c9a..448c71d 100644
                setMessages((prevMessages) => {
                  const newMessages = [...prevMessages]
                  const lastMessage = newMessages[newMessages.length - 1]
-@@ -230,9 +866,7 @@ const useAIChatStreamHandler = () => {
+@@ -230,9 +915,7 @@ const useAIChatStreamHandler = () => {
                    lastMessage.role === 'agent' &&
                    typeof chunk.content === 'string'
                  ) {
@@ -12595,7 +12660,7 @@ index cff3c9a..448c71d 100644
  
                    // Handle tool calls streaming
                    lastMessage.tool_calls = processChunkToolCalls(
-@@ -273,7 +907,6 @@ const useAIChatStreamHandler = () => {
+@@ -273,7 +956,6 @@ const useAIChatStreamHandler = () => {
                    const jsonBlock = getJsonMarkdown(chunk?.content)
  
                    lastMessage.content += jsonBlock
@@ -12603,7 +12668,7 @@ index cff3c9a..448c71d 100644
                  } else if (
                    chunk.response_audio?.transcript &&
                    typeof chunk.response_audio?.transcript === 'string'
-@@ -325,12 +958,18 @@ const useAIChatStreamHandler = () => {
+@@ -325,12 +1007,18 @@ const useAIChatStreamHandler = () => {
              } else if (
                chunk.event === RunEvent.RunError ||
                chunk.event === RunEvent.TeamRunError ||
@@ -12624,7 +12689,7 @@ index cff3c9a..448c71d 100644
                    ? 'Run cancelled'
                    : 'Error during run')
                setStreamingErrorMessage(errorContent)
-@@ -344,14 +983,33 @@ const useAIChatStreamHandler = () => {
+@@ -344,14 +1032,33 @@ const useAIChatStreamHandler = () => {
                }
              } else if (
                chunk.event === RunEvent.UpdatingMemory ||
@@ -12659,7 +12724,7 @@ index cff3c9a..448c71d 100644
                setMessages((prevMessages) => {
                  const newMessages = prevMessages.map((message, index) => {
                    if (
-@@ -396,8 +1054,14 @@ const useAIChatStreamHandler = () => {
+@@ -396,8 +1103,14 @@ const useAIChatStreamHandler = () => {
              }
            },
            onError: (error) => {
@@ -12674,7 +12739,7 @@ index cff3c9a..448c71d 100644
              if (newSessionId) {
                setSessionsData(
                  (prevSessionsData) =>
-@@ -410,10 +1074,16 @@ const useAIChatStreamHandler = () => {
+@@ -410,10 +1123,16 @@ const useAIChatStreamHandler = () => {
            onComplete: () => {}
          })
        } catch (error) {
@@ -12694,7 +12759,7 @@ index cff3c9a..448c71d 100644
          if (newSessionId) {
            setSessionsData(
              (prevSessionsData) =>
-@@ -423,8 +1093,13 @@ const useAIChatStreamHandler = () => {
+@@ -423,8 +1142,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
@@ -12710,7 +12775,7 @@ index cff3c9a..448c71d 100644
        }
      },
      [
-@@ -438,16 +1113,28 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +1162,29 @@ const useAIChatStreamHandler = () => {
        teamId,
        mode,
        setStreamingErrorMessage,
@@ -12734,6 +12799,7 @@ index cff3c9a..448c71d 100644
 +    handleStreamResponse,
 +    continuePausedRun,
 +    resumeInterruptedRun,
++    restoreRecoverableRun,
 +    stopRun,
 +    isStopping
 +  }
@@ -12983,7 +13049,7 @@ index 0000000..2600279
 +
 +export default usePrepareChatTransition
 diff --git a/src/hooks/useSessionLoader.tsx b/src/hooks/useSessionLoader.tsx
-index 947eaf0..8a18d50 100644
+index 947eaf0..2d1fc7c 100644
 --- a/src/hooks/useSessionLoader.tsx
 +++ b/src/hooks/useSessionLoader.tsx
 @@ -1,8 +1,14 @@
@@ -13146,7 +13212,7 @@ index 947eaf0..8a18d50 100644
        const selectedId = entityType === 'agent' ? agentId : teamId
        if (
          !selectedEndpoint ||
-@@ -80,15 +173,18 @@ const useSessionLoader = () => {
+@@ -80,15 +173,19 @@ const useSessionLoader = () => {
            dbId,
            authToken
          )
@@ -13161,11 +13227,20 @@ index 947eaf0..8a18d50 100644
                  filteredMessages.push({
                    role: 'user',
                    content: run.run_input ?? '',
++                  run_id: run.run_id,
 +                  attachments,
                    created_at: run.created_at
                  })
                }
-@@ -159,6 +255,7 @@ const useSessionLoader = () => {
+@@ -120,6 +217,7 @@ const useSessionLoader = () => {
+                 filteredMessages.push({
+                   role: 'agent',
+                   content: (run.content as string) ?? '',
++                  run_id: run.run_id,
+                   tool_calls: toolCalls.length > 0 ? toolCalls : undefined,
+                   extra_data: run.extra_data,
+                   images: run.images,
+@@ -159,6 +257,7 @@ const useSessionLoader = () => {
              return processedMessages
            }
          }
@@ -13173,7 +13248,7 @@ index 947eaf0..8a18d50 100644
        } catch {
          return null
        }
-@@ -166,7 +263,12 @@ const useSessionLoader = () => {
+@@ -166,7 +265,12 @@ const useSessionLoader = () => {
      [selectedEndpoint, authToken, setMessages]
    )
  
@@ -13325,7 +13400,7 @@ index 4cb1b8b..7c0f03e 100644
      {
        name: 'endpoint-storage',
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..7d5825e 100644
+index bd29c3a..f749022 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
 @@ -137,6 +137,7 @@ export interface RunResponseContent {
@@ -13344,7 +13419,15 @@ index bd29c3a..7d5825e 100644
    agent_id?: string
    session_id?: string
    tool?: ToolCall
-@@ -209,6 +211,15 @@ export interface ChatMessage {
+@@ -197,6 +199,7 @@ export interface ReasoningMessage {
+ export interface ChatMessage {
+   role: 'user' | 'agent' | 'system' | 'tool'
+   content: string
++  run_id?: string
+   streamingError?: boolean
+   created_at: number
+   tool_calls?: ToolCall[]
+@@ -209,6 +212,15 @@ export interface ChatMessage {
    videos?: VideoData[]
    audio?: AudioData[]
    response_audio?: ResponseAudio
@@ -13360,7 +13443,7 @@ index bd29c3a..7d5825e 100644
  }
  
  export interface AgentDetails {
-@@ -234,6 +245,7 @@ export type WorkflowStepType =
+@@ -234,6 +246,7 @@ export type WorkflowStepType =
    | 'executor'
    | 'condition'
    | 'parallel'
@@ -13368,7 +13451,7 @@ index bd29c3a..7d5825e 100644
  
  export interface WorkflowStepDefinition {
    name: string
-@@ -251,20 +263,102 @@ export interface WorkflowSummary {
+@@ -251,20 +264,102 @@ export interface WorkflowSummary {
  
  export interface WorkflowDefinition extends WorkflowSummary {
    steps: WorkflowStepDefinition[]
@@ -13472,7 +13555,7 @@ index bd29c3a..7d5825e 100644
  export interface FactoryAgentDefinition {
    id: string
    name: string
-@@ -297,6 +391,7 @@ export interface FactoryTeamDefinition {
+@@ -297,6 +392,7 @@ export interface FactoryTeamDefinition {
  export interface RuntimeTool {
    name?: string
    description?: string
@@ -13480,7 +13563,7 @@ index bd29c3a..7d5825e 100644
  }
  
  export interface RuntimeToolCollection {
-@@ -358,6 +453,46 @@ export interface SessionEntry {
+@@ -358,6 +454,46 @@ export interface SessionEntry {
    session_name: string
    created_at: number
    updated_at?: number
@@ -13527,7 +13610,7 @@ index bd29c3a..7d5825e 100644
  }
  
  export interface Pagination {
-@@ -365,13 +500,185 @@ export interface Pagination {
+@@ -365,13 +501,185 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number

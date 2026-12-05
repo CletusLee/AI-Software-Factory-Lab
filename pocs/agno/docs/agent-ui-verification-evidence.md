@@ -9,6 +9,13 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Interrupted Chat Resume after reload
+
+- Resume context can now be reconstructed after a tab reload from the current `run_id`, `session`, Agent/Team query, endpoint, and tab-scoped stored SSE event cursor. The Session loader tags saved user/agent messages with their run ID; Resume appears only when the last pair belongs to the selected run.
+- Recovery remains explicit: the UI does not issue a resume request during load. No Agent/Team run or resume POST was sent.
+- Docker production patch apply, Next compile, lint/type validation, and static generation passed. Image `sha256:50b5df5483d41be65d6b08bcad60714c48aef8d83bfc2cde725f0933fe5fe1b3` is deployed; Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No interrupted Agent/Team stream or browser reload fixture was available, so control restoration and catch-up events remain to be visually/live verified. If the URL selects an older run rather than the Session's last run, Resume is intentionally hidden to avoid applying events to a different message pair.
+
 ### 2026-12-05 Saved Chat input media rendering
 
 - Saved Agent／Team session loading now maps `RunSchema.input_media` categories (`images`, `videos`, `audios`, `files`) into user-message attachment metadata. Direct URL media uses the existing image/video/audio renderers; other entries retain a filename/metadata chip. Newly submitted files retain their selected name, MIME type, and size in the current user message.
