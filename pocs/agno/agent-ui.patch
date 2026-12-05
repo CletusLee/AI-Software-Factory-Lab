@@ -2376,13 +2376,32 @@ index f2fb13f..869e259 100644
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
 diff --git a/src/components/chat/ChatArea/Messages/MessageItem.tsx b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-index 62957ad..6ba9e5f 100644
+index 62957ad..c4a2773 100644
 --- a/src/components/chat/ChatArea/Messages/MessageItem.tsx
 +++ b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-@@ -14,19 +14,18 @@ interface MessageProps {
+@@ -10,23 +10,35 @@ import AgentThinkingLoader from './AgentThinkingLoader'
  
- const AgentMessage = ({ message }: MessageProps) => {
-   const { streamingErrorMessage } = useStore()
+ interface MessageProps {
+   message: ChatMessage
++  isLastMessage?: boolean
+ }
+ 
+-const AgentMessage = ({ message }: MessageProps) => {
+-  const { streamingErrorMessage } = useStore()
++const AgentMessage = ({ message, isLastMessage = false }: MessageProps) => {
++  const {
++    streamingErrorMessage,
++    streamingActivityMessage,
++    isStreaming
++  } = useStore()
++  const activityMessage =
++    isLastMessage && isStreaming ? streamingActivityMessage : ''
++  const activityIndicator = activityMessage ? (
++    <div className="flex items-center gap-2 text-xs text-secondary">
++      <AgentThinkingLoader />
++      <span>{activityMessage}</span>
++    </div>
++  ) : null
 +  const streamingErrorNotice = message.streamingError ? (
 +    <p className="text-destructive">
 +      Oops! Something went wrong while streaming.{' '}
@@ -2410,10 +2429,11 @@ index 62957ad..6ba9e5f 100644
      messageContent = (
        <div className="flex w-full flex-col gap-4">
          <MarkdownRenderer>{message.content}</MarkdownRenderer>
-@@ -39,13 +38,14 @@ const AgentMessage = ({ message }: MessageProps) => {
+@@ -39,13 +51,15 @@ const AgentMessage = ({ message }: MessageProps) => {
          {message.audio && message.audio.length > 0 && (
            <Audios audio={message.audio} />
          )}
++        {activityIndicator}
 +        {streamingErrorNotice}
        </div>
      )
@@ -2422,14 +2442,15 @@ index 62957ad..6ba9e5f 100644
        messageContent = (
          <div className="mt-2 flex items-start">
 -          <AgentThinkingLoader />
-+          {streamingErrorNotice ?? <AgentThinkingLoader />}
++          {streamingErrorNotice ?? activityIndicator ?? <AgentThinkingLoader />}
          </div>
        )
      } else {
-@@ -57,9 +57,12 @@ const AgentMessage = ({ message }: MessageProps) => {
+@@ -57,13 +71,17 @@ const AgentMessage = ({ message }: MessageProps) => {
            {message.response_audio.content && message.response_audio && (
              <Audios audio={[message.response_audio]} />
            )}
++          {activityIndicator}
 +          {streamingErrorNotice}
          </div>
        )
@@ -2439,6 +2460,33 @@ index 62957ad..6ba9e5f 100644
    } else {
      messageContent = (
        <div className="mt-2">
+-        <AgentThinkingLoader />
++        {activityIndicator ?? <AgentThinkingLoader />}
+       </div>
+     )
+   }
+diff --git a/src/components/chat/ChatArea/Messages/Messages.tsx b/src/components/chat/ChatArea/Messages/Messages.tsx
+index 3bdecce..e5ad330 100644
+--- a/src/components/chat/ChatArea/Messages/Messages.tsx
++++ b/src/components/chat/ChatArea/Messages/Messages.tsx
+@@ -59,7 +59,7 @@ const References: FC<ReferenceProps> = ({ references }) => (
+   </div>
+ )
+ 
+-const AgentMessageWrapper = ({ message }: MessageWrapperProps) => {
++const AgentMessageWrapper = ({ message, isLastMessage }: MessageWrapperProps) => {
+   return (
+     <div className="flex flex-col gap-y-9">
+       {message.extra_data?.reasoning_steps &&
+@@ -121,7 +121,7 @@ const AgentMessageWrapper = ({ message }: MessageWrapperProps) => {
+           </div>
+         </div>
+       )}
+-      <AgentMessage message={message} />
++      <AgentMessage message={message} isLastMessage={isLastMessage} />
+     </div>
+   )
+ }
 diff --git a/src/components/chat/Sidebar/AuthToken.tsx b/src/components/chat/Sidebar/AuthToken.tsx
 index 79152b1..803bf57 100644
 --- a/src/components/chat/Sidebar/AuthToken.tsx
@@ -11572,7 +11620,7 @@ index c4390e7..2245e22 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..9e3e075 100644
+index cff3c9a..d5b31d5 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -11583,7 +11631,7 @@ index cff3c9a..9e3e075 100644
  
  import useChatActions from '@/hooks/useChatActions'
  import { useStore } from '../store'
-@@ -11,12 +12,24 @@ import { ToolCall } from '@/types/os'
+@@ -11,22 +12,84 @@ import { ToolCall } from '@/types/os'
  import { useQueryState } from 'nuqs'
  import { getJsonMarkdown } from '@/lib/utils'
  
@@ -11608,9 +11656,12 @@ index cff3c9a..9e3e075 100644
    const selectedEndpoint = useStore((state) => state.selectedEndpoint)
    const authToken = useStore((state) => state.authToken)
    const mode = useStore((state) => state.mode)
-@@ -24,9 +37,56 @@ const useAIChatStreamHandler = () => {
+   const setStreamingErrorMessage = useStore(
      (state) => state.setStreamingErrorMessage
    )
++  const setStreamingActivityMessage = useStore(
++    (state) => state.setStreamingActivityMessage
++  )
    const setIsStreaming = useStore((state) => state.setIsStreaming)
 +  const setStreamController = useStore((state) => state.setStreamController)
    const setSessionsData = useStore((state) => state.setSessionsData)
@@ -11665,7 +11716,7 @@ index cff3c9a..9e3e075 100644
    const updateMessagesWithErrorState = useCallback(() => {
      setMessages((prevMessages) => {
        const newMessages = [...prevMessages]
-@@ -101,7 +161,20 @@ const useAIChatStreamHandler = () => {
+@@ -101,7 +164,21 @@ const useAIChatStreamHandler = () => {
  
    const handleStreamResponse = useCallback(
      async (input: string | FormData) => {
@@ -11674,6 +11725,7 @@ index cff3c9a..9e3e075 100644
 +      const streamController = new AbortController()
 +      setStreamController(streamController)
        setIsStreaming(true)
++      setStreamingActivityMessage('')
 +      const endpointUrl = constructEndpointUrl(selectedEndpoint)
 +      let activeRun: ActiveChatRun = {
 +        endpoint: endpointUrl,
@@ -11686,7 +11738,7 @@ index cff3c9a..9e3e075 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -140,8 +213,6 @@ const useAIChatStreamHandler = () => {
+@@ -140,8 +217,6 @@ const useAIChatStreamHandler = () => {
        let lastContent = ''
        let newSessionId = sessionId
        try {
@@ -11695,16 +11747,18 @@ index cff3c9a..9e3e075 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -157,6 +228,8 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +231,10 @@ const useAIChatStreamHandler = () => {
+         if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
++          setStreamingActivityMessage('')
            setIsStreaming(false)
 +          setStreamController(null)
 +          setActiveChatRun(null)
            return
          }
  
-@@ -173,7 +246,13 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +251,13 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
@@ -11718,7 +11772,7 @@ index cff3c9a..9e3e075 100644
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +260,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +265,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -11730,13 +11784,82 @@ index cff3c9a..9e3e075 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -423,8 +507,12 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +311,7 @@ const useAIChatStreamHandler = () => {
+               chunk.event === RunEvent.RunContent ||
+               chunk.event === RunEvent.TeamRunContent
+             ) {
++              setStreamingActivityMessage('')
+               setMessages((prevMessages) => {
+                 const newMessages = [...prevMessages]
+                 const lastMessage = newMessages[newMessages.length - 1]
+@@ -325,12 +415,15 @@ const useAIChatStreamHandler = () => {
+             } else if (
+               chunk.event === RunEvent.RunError ||
+               chunk.event === RunEvent.TeamRunError ||
+-              chunk.event === RunEvent.TeamRunCancelled
++              chunk.event === RunEvent.TeamRunCancelled ||
++              chunk.event === RunEvent.RunCancelled
+             ) {
++              setStreamingActivityMessage('')
+               updateMessagesWithErrorState()
+               const errorContent =
+                 (chunk.content as string) ||
+-                (chunk.event === RunEvent.TeamRunCancelled
++                (chunk.event === RunEvent.TeamRunCancelled ||
++                chunk.event === RunEvent.RunCancelled
+                   ? 'Run cancelled'
+                   : 'Error during run')
+               setStreamingErrorMessage(errorContent)
+@@ -344,14 +437,24 @@ const useAIChatStreamHandler = () => {
+               }
+             } else if (
+               chunk.event === RunEvent.UpdatingMemory ||
++              chunk.event === RunEvent.MemoryUpdateStarted ||
++              chunk.event === RunEvent.MemoryUpdateCompleted ||
+               chunk.event === RunEvent.TeamMemoryUpdateStarted ||
+               chunk.event === RunEvent.TeamMemoryUpdateCompleted
+             ) {
+-              // No-op for now; could surface a lightweight UI indicator in the future
++              const activityByEvent: Partial<Record<RunEvent, string>> = {
++                [RunEvent.UpdatingMemory]: 'Updating memory…',
++                [RunEvent.MemoryUpdateStarted]: 'Saving memory…',
++                [RunEvent.MemoryUpdateCompleted]: 'Memory updated',
++                [RunEvent.TeamMemoryUpdateStarted]: 'Updating team memory…',
++                [RunEvent.TeamMemoryUpdateCompleted]: 'Team memory updated'
++              }
++              setStreamingActivityMessage(activityByEvent[chunk.event] ?? '')
+             } else if (
+               chunk.event === RunEvent.RunCompleted ||
+               chunk.event === RunEvent.TeamRunCompleted
+             ) {
++              setStreamingActivityMessage('')
+               setMessages((prevMessages) => {
+                 const newMessages = prevMessages.map((message, index) => {
+                   if (
+@@ -396,6 +499,7 @@ const useAIChatStreamHandler = () => {
+             }
+           },
+           onError: (error) => {
++            setStreamingActivityMessage('')
+             updateMessagesWithErrorState()
+             setStreamingErrorMessage(error.message)
+             if (newSessionId) {
+@@ -410,6 +514,7 @@ const useAIChatStreamHandler = () => {
+           onComplete: () => {}
+         })
+       } catch (error) {
++        setStreamingActivityMessage('')
+         updateMessagesWithErrorState()
+         setStreamingErrorMessage(
+           error instanceof Error ? error.message : String(error)
+@@ -423,8 +528,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
 -        focusChatInput()
 -        setIsStreaming(false)
 +        if (useStore.getState().streamController === streamController) {
++          setStreamingActivityMessage('')
 +          setActiveChatRun(null)
 +          setStreamController(null)
 +          focusChatInput()
@@ -11745,9 +11868,11 @@ index cff3c9a..9e3e075 100644
        }
      },
      [
-@@ -439,15 +527,18 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +548,20 @@ const useAIChatStreamHandler = () => {
+       teamId,
        mode,
        setStreamingErrorMessage,
++      setStreamingActivityMessage,
        setIsStreaming,
 +      setStreamController,
 +      setActiveChatRun,
@@ -12131,10 +12256,10 @@ index 947eaf0..5e9d2bb 100644
  
  export default useSessionLoader
 diff --git a/src/store.ts b/src/store.ts
-index 4cb1b8b..335f43e 100644
+index 4cb1b8b..278362f 100644
 --- a/src/store.ts
 +++ b/src/store.ts
-@@ -8,9 +8,19 @@ import {
+@@ -8,13 +8,25 @@ import {
    type ChatMessage
  } from '@/types/os'
  
@@ -12156,7 +12281,13 @@ index 4cb1b8b..335f43e 100644
    hydrated: boolean
    setHydrated: () => void
    streamingErrorMessage: string
-@@ -27,6 +37,12 @@ interface Store {
+   setStreamingErrorMessage: (streamingErrorMessage: string) => void
++  streamingActivityMessage: string
++  setStreamingActivityMessage: (streamingActivityMessage: string) => void
+   endpoints: {
+     endpoint: string
+     id__endpoint: string
+@@ -27,6 +39,12 @@ interface Store {
    ) => void
    isStreaming: boolean
    setIsStreaming: (isStreaming: boolean) => void
@@ -12169,7 +12300,7 @@ index 4cb1b8b..335f43e 100644
    isEndpointActive: boolean
    setIsEndpointActive: (isActive: boolean) => void
    isEndpointLoading: boolean
-@@ -39,6 +55,7 @@ interface Store {
+@@ -39,6 +57,7 @@ interface Store {
    selectedEndpoint: string
    setSelectedEndpoint: (selectedEndpoint: string) => void
    authToken: string
@@ -12177,7 +12308,7 @@ index 4cb1b8b..335f43e 100644
    setAuthToken: (authToken: string) => void
    agents: AgentDetails[]
    setAgents: (agents: AgentDetails[]) => void
-@@ -56,6 +73,8 @@ interface Store {
+@@ -56,6 +75,8 @@ interface Store {
    ) => void
    isSessionsLoading: boolean
    setIsSessionsLoading: (isSessionsLoading: boolean) => void
@@ -12186,7 +12317,14 @@ index 4cb1b8b..335f43e 100644
  }
  
  export const useStore = create<Store>()(
-@@ -72,6 +91,12 @@ export const useStore = create<Store>()(
+@@ -68,10 +89,19 @@ export const useStore = create<Store>()(
+       streamingErrorMessage: '',
+       setStreamingErrorMessage: (streamingErrorMessage) =>
+         set(() => ({ streamingErrorMessage })),
++      streamingActivityMessage: '',
++      setStreamingActivityMessage: (streamingActivityMessage) =>
++        set(() => ({ streamingActivityMessage })),
+       endpoints: [],
        setEndpoints: (endpoints) => set(() => ({ endpoints })),
        isStreaming: false,
        setIsStreaming: (isStreaming) => set(() => ({ isStreaming })),
@@ -12199,7 +12337,7 @@ index 4cb1b8b..335f43e 100644
        isEndpointActive: false,
        setIsEndpointActive: (isActive) =>
          set(() => ({ isEndpointActive: isActive })),
-@@ -89,7 +114,30 @@ export const useStore = create<Store>()(
+@@ -89,7 +119,31 @@ export const useStore = create<Store>()(
        setSelectedEndpoint: (selectedEndpoint) =>
          set(() => ({ selectedEndpoint })),
        authToken: '',
@@ -12219,6 +12357,7 @@ index 4cb1b8b..335f43e 100644
 +            activeChatRun: null,
 +            isStoppingRun: false,
 +            streamingErrorMessage: '',
++            streamingActivityMessage: '',
 +            messages: [],
 +            agents: [],
 +            teams: [],
@@ -12231,7 +12370,7 @@ index 4cb1b8b..335f43e 100644
        agents: [],
        setAgents: (agents) => set({ agents }),
        teams: [],
-@@ -108,7 +156,9 @@ export const useStore = create<Store>()(
+@@ -108,7 +162,9 @@ export const useStore = create<Store>()(
          })),
        isSessionsLoading: false,
        setIsSessionsLoading: (isSessionsLoading) =>

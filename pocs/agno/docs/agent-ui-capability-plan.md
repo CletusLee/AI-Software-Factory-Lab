@@ -6,6 +6,7 @@
 
 ## 2026-12-05 進度補記
 
+- [x] 2026-12-05 Chat 將 AgentOS `UpdatingMemory`、`MemoryUpdateStarted`／`Completed` 與 Team memory update SSE events 顯示為最新 Agent 回覆旁的活動狀態；文字／媒體內容到達、完成、錯誤、取消及更換 Token 時清除。Docker production build 與部署完成（image `sha256:10312f9e82947c27119321b9dd0a49709730ae16ec93261785157ad16eabe4b7`）；首頁與唯讀 health 均 HTTP 200。沒有啟動 run，實際記憶事件畫面仍待驗。
 - [x] 2026-12-05 Chat Stop 會以取得的 run/session ID 呼叫 AgentOS Agent 或 Team cancel API；取消成功後才中止本機 SSE，取消失敗會保留串流供重試。尚未收到 run ID 時會明示只停止本機串流、後端 run 可能仍在執行。變更 AgentOS endpoint 前也先走相同取消流程。Docker production build 與部署完成；沒有建立 run 或送出 cancel POST，真實取消 response／畫面仍待驗。
 - [x] 2026-12-05 更換或清除 AgentOS Token 前也先取消 active run；取消失敗會保留舊 Token 和串流，取消成功才清除 endpoint-bound 對話狀態。production build 與部署完成，live cancel 尚待用明確 run 驗收。
 - [x] 2026-12-05 開始 New Chat、切換 Agent／Team mode 或 component、載入其他 Session 前都會先取消目前 run；取消失敗時保留原對話／選取。Session 載入成功後才提交 URL 與選取狀態；刪除執行中的 Session 前需有可用 run ID 並成功取消。
@@ -99,6 +100,7 @@
   - [x] 2026-12-05 stream POST 錯誤支援 JSON 與純文字 response body，保留 HTTP 狀態碼並限制呈現長度。
   - [x] 2026-12-05 Sessions／Session detail 的過期 GET 忽略舊 response，session scope 改變與 component unmount 會 invalidation；Chat 當前 run 正在建立自己的新 session 時不會被 saved-session GET 覆蓋。
   - [x] 2026-12-05 Agent／Team Chat 可選多個附件、逐一移除，提交時以同源 proxy 轉送 `multipart/form-data` 的重複 `files` 欄位；附檔名一併列在對話 message。
+  - [x] 2026-12-05 Agent／Team memory SSE events 轉為最新回答旁的即時活動標籤，錯誤／取消／完成即清除；production image `sha256:10312f9…` 已 build／部署，實際 memory event 呈現仍待 run 驗收。
   - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、cancel response、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。

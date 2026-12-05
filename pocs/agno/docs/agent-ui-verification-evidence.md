@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Agent/Team memory update activity
+
+- AgentOS memory SSE events (`UpdatingMemory`, Agent memory update started/completed, and Team memory update started/completed) now show an activity label beside the latest Agent response. Chat clears it on content, run completion/error/cancellation, stream failure, and auth reset.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:10312f9e82947c27119321b9dd0a49709730ae16ec93261785157ad16eabe4b7` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No Agent/Team run was started, so the event sequence and rendered status have not been verified in a live browser session.
+
 ### 2026-12-05 Chat Agent/Team file attachment input
 
 - Chat can select multiple files, remove individual attachments, and see the selected filenames. On explicit Send/Enter, it submits the message plus repeated multipart `files` fields to the selected Agent or Team. Selecting files alone does not start a run; attachment-only submission gets a plain review message.

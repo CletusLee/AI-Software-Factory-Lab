@@ -2,7 +2,15 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Chat file attachments production image `f8c8c23f…`）
+## 最新接手點（2026-12-05；Chat memory activity production image `10312f9e…`）
+
+### 2026-12-05 Agent／Team memory activity from SSE
+
+- [x] **Memory update events。** 將 `UpdatingMemory`、`MemoryUpdateStarted`／`MemoryUpdateCompleted`、`TeamMemoryUpdateStarted`／`TeamMemoryUpdateCompleted` 映射成 Chat 最新 Agent 回覆旁的活動訊息；一般內容到達時停止顯示。Agent／Team run completed、error、cancel、stream error、catch/finally 與 Token reset 都會清除狀態。
+- [x] **建置／部署。** Docker patch check/apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:10312f9e82947c27119321b9dd0a49709730ae16ec93261785157ad16eabe4b7` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。沒有執行 run POST。
+- [ ] **仍待驗收。** 本次未啟動 Agent／Team run，故 memory event 順序、狀態文字及瀏覽器顯示仍待 live stream 驗證；F02／F08 未完成。
+
+## 前次接手點（2026-12-05；Chat file attachments production image `f8c8c23f…`）
 
 ### 2026-12-05 Chat file attachments production image `f8c8c23f…`
 
