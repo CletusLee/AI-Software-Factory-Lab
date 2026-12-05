@@ -8496,7 +8496,7 @@ index 0000000..fd51fd0
 diff --git a/src/components/workflows/WorkflowExplorer.tsx b/src/components/workflows/WorkflowExplorer.tsx
 old mode 100644
 new mode 100755
-index 0101ef9..0e2b298
+index 0101ef9..19b8dc6
 --- a/src/components/workflows/WorkflowExplorer.tsx
 +++ b/src/components/workflows/WorkflowExplorer.tsx
 @@ -1,6 +1,7 @@
@@ -9267,7 +9267,7 @@ index 0101ef9..0e2b298
          }
        })
        .finally(() => {
-@@ -329,7 +890,108 @@ const WorkflowExplorer = () => {
+@@ -329,7 +890,109 @@ const WorkflowExplorer = () => {
      refreshKey
    ])
  
@@ -9350,6 +9350,7 @@ index 0101ef9..0e2b298
 +  const handleViewRun = useCallback(
 +    ({ runId, sessionId }: { runId: string; sessionId: string }) => {
 +      handleRunIdentified({ runId, sessionId })
++      setRunRefreshKey((current) => current + 1)
 +      setWorkflowView('graph')
 +      setRunLauncherOpen(false)
 +    },
@@ -9376,7 +9377,7 @@ index 0101ef9..0e2b298
      setSelectedStep(step)
      setSelectedPath(path)
      setDetailsOpen(true)
-@@ -345,6 +1007,68 @@ const WorkflowExplorer = () => {
+@@ -345,6 +1008,68 @@ const WorkflowExplorer = () => {
    )
    const selectedReference = selectedStep?.ref || 'No executor reference'
    const counts = definition ? workflowCounts(definition.steps) : null
@@ -9445,7 +9446,7 @@ index 0101ef9..0e2b298
  
    const branchItems = (
      label: string,
-@@ -375,7 +1099,7 @@ const WorkflowExplorer = () => {
+@@ -375,7 +1100,7 @@ const WorkflowExplorer = () => {
                    {step.name}
                  </span>
                  <span className="mt-1 block whitespace-normal text-[10px] leading-4 text-muted [overflow-wrap:anywhere]">
@@ -9454,7 +9455,7 @@ index 0101ef9..0e2b298
                    {step.ref ? ` · ${step.ref}` : ''}
                  </span>
                </span>
-@@ -406,6 +1130,11 @@ const WorkflowExplorer = () => {
+@@ -406,6 +1131,11 @@ const WorkflowExplorer = () => {
                Definition {revision}
              </span>
            )}
@@ -9466,7 +9467,7 @@ index 0101ef9..0e2b298
            <Button
              variant="outline"
              size="sm"
-@@ -448,7 +1177,7 @@ const WorkflowExplorer = () => {
+@@ -448,7 +1178,7 @@ const WorkflowExplorer = () => {
                  <button
                    key={workflow.id}
                    type="button"
@@ -9475,7 +9476,7 @@ index 0101ef9..0e2b298
                    aria-pressed={selectedWorkflowId === workflow.id}
                    className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedWorkflowId === workflow.id ? 'border-primary/40 bg-accent' : 'border-primary/10 bg-background hover:bg-accent/60'}`}
                  >
-@@ -481,30 +1210,174 @@ const WorkflowExplorer = () => {
+@@ -481,30 +1211,174 @@ const WorkflowExplorer = () => {
              </div>
            ) : definition ? (
              <div className="mx-auto w-full max-w-5xl">
@@ -9671,7 +9672,7 @@ index 0101ef9..0e2b298
                ) : (
                  <p className="rounded-xl border border-primary/10 bg-accent p-4 text-sm text-muted">
                    This workflow has no steps.
-@@ -526,29 +1399,108 @@ const WorkflowExplorer = () => {
+@@ -526,29 +1400,108 @@ const WorkflowExplorer = () => {
            <button
              type="button"
              aria-label="Close step details"
@@ -9783,7 +9784,7 @@ index 0101ef9..0e2b298
                kind={selectedComponent.kind}
                id={selectedComponent.id}
                onSelectAgent={(agentId) =>
-@@ -581,7 +1533,7 @@ const WorkflowExplorer = () => {
+@@ -581,7 +1534,7 @@ const WorkflowExplorer = () => {
                    <h3 className="text-sm font-medium">{selectedStep.name}</h3>
                  </div>
                  <p className="mt-2 pl-6 text-xs text-muted">
