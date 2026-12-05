@@ -9,10 +9,19 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Agent/Team background run controls
+
+- The Chat composer now offers an opt-in background mode for Agent and Team create-run and paused-run Continue requests. It sends the declared `background` field and defaults to `false`. Resume continues to use the exact run/session URL and tab-scoped event cursor.
+- Live OpenAPI confirms `background` on both create-run request schemas and both Continue schemas. Installed AgentOS 3.2.1 route source requires a database on the selected component and exposes streaming reconnect through `/resume`; detached execution may not survive an AgentOS process restart unless durable queueing is configured.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:5b059fe09a91f824f7ab5ffaaa3e0060f50125afe069cd8df7571e6687a700d1` is deployed. Agent UI `/` and `/api/agentos/health` returned HTTP 200; unauthenticated `/api/agentos/config` returned 401. A read-only authenticated same-origin `GET /api/agentos/agents` using the user-authorized `.env` key returned HTTP 200 with 26 agents. The token was not printed or saved.
+- One short background Agent run was submitted to the DB-backed `sdlc-ticket-agent`. After its first indexed `RunStarted` event supplied the run/session context, the SSE connection was closed and `/resume` was called for that same run. Create and resume both returned HTTP 200; resume delivered 232 event frames and ended with `RunCompleted`. A read-only saved Session runs GET reported `COMPLETED`; one local Agent Session/run was created. No IDs, prompt, or model output were saved in evidence.
+- The saved run detail did not expose `trace_id`, and read-only native `GET /traces?run_id=...` returned zero matches. This background test did not establish a native run-to-trace link or inspect Langfuse.
+- This directly verifies the AgentOS background/disconnect/resume path, not the Chat browser checkbox or Team/Continue path. No Continue or cancel POST was sent. A browser-authenticated interaction and visual check remain open.
+
 ### 2026-12-05 Interrupted Chat Resume after reload
 
 - Resume context can now be reconstructed after a tab reload from the current `run_id`, `session`, Agent/Team query, endpoint, and tab-scoped stored SSE event cursor. The Session loader tags saved user/agent messages with their run ID; Resume appears only when the last pair belongs to the selected run.
-- Recovery remains explicit: the UI does not issue a resume request during load. No Agent/Team run or resume POST was sent.
+- Recovery remains explicit: the Chat UI does not issue a resume request during load. No Chat UI Agent/Team run or resume POST was sent for this reload-state check; a separate direct AgentOS background run/resume probe is recorded in the background-controls section above.
 - Docker production patch apply, Next compile, lint/type validation, and static generation passed. Image `sha256:50b5df5483d41be65d6b08bcad60714c48aef8d83bfc2cde725f0933fe5fe1b3` is deployed; Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
 - No interrupted Agent/Team stream or browser reload fixture was available, so control restoration and catch-up events remain to be visually/live verified. If the URL selects an older run rather than the Session's last run, Resume is intentionally hidden to avoid applying events to a different message pair.
 
@@ -33,14 +42,14 @@
 
 - Chat records each received Agent/Team SSE `event_index` in tab `sessionStorage`, keyed by endpoint/component/session/run. After a stream error it offers Resume only when a run/session ID and stored cursor are available; clicking Resume POSTs the documented `last_event_index` and `session_id` to that same run's resume endpoint and appends catch-up content to the partial answer. Errors with non-retryable HTTP status clear the recovery cursor.
 - Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:652cf21656475aefa05ebff55bbd5c63366ff93e36d78304020e148ab9f598f9` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
-- No run or resume POST was sent. The live `event_index` shape, resume catch-up, duplicate-content behavior, and 4xx screen remain unverified. Recovery state is tab-local and is not reconstructed after a page refresh.
+- No Chat UI run or resume POST was sent at this checkpoint. A separate direct AgentOS background Agent probe later verified indexed-event resume and completion; Chat UI catch-up, duplicate-content behavior, and 4xx rendering remain unverified. Recovery state is tab-local and is reconstructed on page refresh only when its saved-message/run checks pass.
 
 ### 2026-12-05 Agent/Team paused-run Continue
 
 - When Chat receives `RunPaused`, it retains the exact endpoint, component, mode, run, and session context and shows a Continue action only while that context still matches the current URL and selection. Optional composer text becomes the documented `input`; Agent/Team continuation uses urlencoded form data and streams SSE with `background=false`. The existing Stop action can cancel an active continuation.
 - A read-only live OpenAPI GET confirmed Agent/Team continue operations accept optional `input` and `session_id`, return SSE when requested, and may return 403 for pending admin approval or 409 when a continuation is already queued/running.
 - Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:6a02574fb7b22617ff4e3410cf435aa03f1532ee229c6bae571f0ec6184d0c83` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
-- No Agent/Team run or continue POST was sent; the paused event, continuation stream, Stop, and 403/409 browser states remain unverified. Background run resume is not implemented.
+- No Agent/Team run or continue POST was sent at this checkpoint; paused-event, continuation, Stop, and 403/409 browser states remain unverified. The later background-run checkpoint adds the Agent/Team `background` request option and its AgentOS resume path; paused background Continue remains unverified.
 
 ### 2026-12-05 Agent/Team memory update activity
 

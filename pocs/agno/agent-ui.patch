@@ -2073,7 +2073,7 @@ index 5caf751..521f379 100644
        </div>
      </main>
 diff --git a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
-index 85272e7..56362d6 100644
+index 85272e7..ea0b4b7 100644
 --- a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 +++ b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 @@ -1,5 +1,5 @@
@@ -2083,7 +2083,7 @@ index 85272e7..56362d6 100644
  import { toast } from 'sonner'
  import { TextArea } from '@/components/ui/textarea'
  import { Button } from '@/components/ui/button'
-@@ -7,23 +7,115 @@ import { useStore } from '@/store'
+@@ -7,23 +7,117 @@ import { useStore } from '@/store'
  import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  import { useQueryState } from 'nuqs'
  import Icon from '@/components/ui/icon'
@@ -2107,6 +2107,7 @@ index 85272e7..56362d6 100644
 +  const [runId] = useQueryState('run_id')
    const [inputMessage, setInputMessage] = useState('')
 +  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
++  const [runInBackground, setRunInBackground] = useState(false)
 +  const fileInputRef = useRef<HTMLInputElement>(null)
    const isStreaming = useStore((state) => state.isStreaming)
 +  const hasSelectedRunMessages = useStore((state) => {
@@ -2191,6 +2192,7 @@ index 85272e7..56362d6 100644
 +      : messageText
 +    const formData = new FormData()
 +    formData.append('message', message)
++    formData.append('background', String(runInBackground))
 +    selectedFiles.forEach((file) => formData.append('files', file, file.name))
  
 -    const currentMessage = inputMessage
@@ -2203,7 +2205,7 @@ index 85272e7..56362d6 100644
      } catch (error) {
        toast.error(
          `Error in handleSubmit: ${
-@@ -33,37 +125,153 @@ const ChatInput = () => {
+@@ -33,37 +127,173 @@ const ChatInput = () => {
      }
    }
  
@@ -2212,7 +2214,7 @@ index 85272e7..56362d6 100644
 +    const message = inputMessage
 +    setInputMessage('')
 +    try {
-+      await continuePausedRun(message)
++      await continuePausedRun(message, runInBackground)
 +    } catch (error) {
 +      setInputMessage(message)
 +      toast.error(
@@ -2303,6 +2305,26 @@ index 85272e7..56362d6 100644
 +          disabled={!hasSelectedEntity}
 +          ref={chatInputRef}
 +        />
++        <label className="flex min-w-0 items-start gap-2 px-1 text-[11px] text-muted">
++          <input
++            type="checkbox"
++            checked={runInBackground}
++            onChange={(event) =>
++              setRunInBackground(event.currentTarget.checked)
++            }
++            disabled={
++              !hasSelectedEntity ||
++              isStreaming ||
++              isStopping ||
++              canResumeInterruptedRun
++            }
++            className="mt-0.5 shrink-0 accent-primary"
++          />
++          <span className="min-w-0 break-words">
++            Allow reconnect after a connection drop. Requires a database on
++            the selected Agent or Team.
++          </span>
++        </label>
 +      </div>
 +      <input
 +        ref={fileInputRef}
@@ -11869,7 +11891,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..0209d12 100644
+index cff3c9a..9e3b475 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -12069,7 +12091,7 @@ index cff3c9a..0209d12 100644
    )
  
 +  const continuePausedRun = useCallback(
-+    async (input = '') => {
++    async (input = '', background = false) => {
 +      const pausedRun = useStore.getState().pausedChatRun
 +      const continueRunId = pausedRun?.runId
 +      const continueComponentId = pausedRun?.componentId
@@ -12089,7 +12111,7 @@ index cff3c9a..0209d12 100644
 +      const streamController = new AbortController()
 +      const formBody = new URLSearchParams({
 +        stream: 'true',
-+        background: 'false'
++        background: String(background)
 +      })
 +      if (pausedRun.sessionId) {
 +        formBody.set('session_id', pausedRun.sessionId)

@@ -2,7 +2,17 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；reload-safe Chat Resume image `50b5df54…`）
+## 最新接手點（2026-12-05；Agent／Team background Chat image `5b059fe0…`）
+
+### 2026-12-05 Agent／Team background run controls
+
+- [x] **API 契約。** Live AgentOS 3.2.1 OpenAPI 確認 Agent 與 Team create-run multipart schema 均含 `background`（預設 `false`），Continue form schema 亦含此欄位；路由原始碼確認需在選取的元件配置資料庫。Streaming background run 使用相同 `/resume` 路由與 SSE event cursor。
+- [x] **Chat 操作。** Composer 新增明確 opt-in；新 run 與 paused-run Continue 都傳送 checkbox 值，預設不使用背景模式。斷線後沿用現有 URL 的 run／session 和 tab event cursor 重接，頁面載入不會重送 run。Resume 中 checkbox disabled，避免把重接誤當作建立另一筆背景 run。
+- [x] **建置／部署／唯讀檢查。** Docker Compose 僅 build／replace Agent UI；Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:5b059fe09a91f824f7ab5ffaaa3e0060f50125afe069cd8df7571e6687a700d1` 已部署；`/`、唯讀 `/api/agentos/health` 回 200，無 Token 的 `/api/agentos/config` 回 401。使用使用者授權從 `.env` 讀取的 OS key，same-origin 唯讀 `GET /api/agentos/agents` 回 200／26 筆；Token 未輸出或保存。
+- [x] **AgentOS live stream 驗收。** 以資料庫已配置的 `sdlc-ticket-agent` 送一筆短背景 run；HTTP 200 的 SSE `RunStarted` 回傳 run／session／event index 後關閉原連線，再對同一 run 呼叫 `/resume`。Resume 回 HTTP 200、收到 232 個 event frames 並以 `RunCompleted` 結束；唯讀 Session runs GET 確認保存 run 為 COMPLETED。只建立一筆本機 Agent Session／run；沒有保存 ID、prompt 或 model output。
+- [ ] **仍待 UI／延續驗收。** Live probe 是直接 AgentOS API request，尚未透過 Chat checkbox 操作；Team background stream、paused-run background Continue、UI Stop/cancel 與 browser reload/catch-up 畫面仍待驗。沒有送 Continue 或 cancel POST。
+
+## 前次接手點（2026-12-05；reload-safe Chat Resume image `50b5df54…`）
 
 ### 2026-12-05 Resume after Chat tab reload
 
@@ -44,7 +54,7 @@
 - [x] **Paused-run context。** 收到 AgentOS `RunPaused` 時保留 exact endpoint、mode、component ID、run ID 與 session ID；Chat 顯示 paused notice。Continue 只有在目前 URL／選取 context 與全部欄位相同時才顯示，避免切換 Agent、Team、session、run 或 endpoint 後續錯 run。
 - [x] **明確續行。** 使用者按 Continue 後，可將 composer 文字當作 API `input`；Agent／Team endpoint 以 urlencoded `input`、`session_id`、`stream=true`、`background=false` 回傳 SSE，續行中仍可走既有 Stop/cancel。沒有自動 continue；未送出 continue POST。
 - [x] **OpenAPI／build／deploy。** Live OpenAPI GET 確認四個 Agent／Team continue／resume 路由；Continue request schemas 支援 optional `input` 與 `session_id`，200 可回 SSE，403 可能代表待審核，409 代表 continuation 已排入或正在執行。本次只實作 Continue，未送 POST。Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:6a02574fb7b22617ff4e3410cf435aa03f1532ee229c6bae571f0ec6184d0c83` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。
-- [ ] **仍待驗收。** 沒有 paused Agent／Team run 可供驗證 RunPaused event、按 Continue 後輸入／SSE、Stop 與 403／409 錯誤畫面；沒有啟動任何 run 或送出 POST。Agent／Team background resume 尚未實作。
+- [ ] **當時仍待驗收。** 該 image checkpoint 沒有 paused Agent／Team run 可供驗證 RunPaused、Continue、Stop 與 403／409 畫面；當時沒有 run／POST。Agent／Team background control 尚未實作；已於本文件最新 checkpoint 完成，background Agent API stream/resume 另有 live probe，Continue／Team UI 驗收仍待做。
 
 ## 前次接手點（2026-12-05；Chat memory activity production image `10312f9e…`）
 

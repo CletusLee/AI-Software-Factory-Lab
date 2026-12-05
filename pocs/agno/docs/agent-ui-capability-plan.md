@@ -6,7 +6,8 @@
 
 ## 2026-12-05 進度補記
 
-- [x] 2026-12-05 Interrupted Chat Resume 可在同一 tab reload 後重建：由 URL 的 run／session／Agent 或 Team 與目前 endpoint，配對 tab `sessionStorage` event cursor；Session loader 必須先還原最後一組同 run 的 user／agent messages 才顯示 Resume。Image `sha256:50b5df5483d41be65d6b08bcad60714c48aef8d83bfc2cde725f0933fe5fe1b3` 已部署，首頁與唯讀 health HTTP 200；沒有送 run／resume POST，reload 後按鈕仍待 browser 驗收。
+- [x] 2026-12-05 Chat 新增 Agent／Team 背景執行選項；建立 run 與 paused-run Continue 都會明確傳送 `background`，預設為 `false`。Live AgentOS 3.2.1 schema 與路由原始碼確認資料庫需求。以 `sdlc-ticket-agent` 做一次短 Agent 背景串流：RunStarted 回傳 run／session／event cursor 後中斷 SSE，以同一 run 的 `/resume` 接回，HTTP 200、收到 232 個後續 SSE event frames，最後 RunCompleted；唯讀 Sessions GET 確認一筆儲存 run 為 COMPLETED。此為直接 API 驗收，未驗 Chat browser 操作，沒有送 continue／cancel POST。Production image `sha256:5b059fe…` 已部署；首頁／health 200，授權 Agents GET 200／26 筆。
+- [x] 2026-12-05 Interrupted Chat Resume 可在同一 tab reload 後重建：由 URL 的 run／session／Agent 或 Team 與目前 endpoint，配對 tab `sessionStorage` event cursor；Session loader 必須先還原最後一組同 run 的 user／agent messages 才顯示 Resume。Image `sha256:50b5df5483d41be65d6b08bcad60714c48aef8d83bfc2cde725f0933fe5fe1b3` 已部署，首頁與唯讀 health HTTP 200；該 checkpoint 沒有透過 Chat UI 送 run／resume POST，reload 後按鈕仍待 browser 驗收。後續直接 AgentOS background resume probe 見本進度補記第一項。
 - [x] 2026-12-05 保存的 Agent／Team Chat 對話會從 AgentOS `RunSchema.input_media` 還原使用者附件的類型與可用名稱、MIME、大小及 URL；有直接 URL 的影像／影片／音訊可回看，檔案以附件列呈現。新送出的 Chat message 也保留使用者明確提交之檔案 metadata。Production image `sha256:1edacdbaa9b16deb4b0030f2ce79fb2cee49d92d4a997aee69138ccb4e97b3cf` 已部署，首頁及唯讀 health HTTP 200；沒有送 run／上傳 POST。真實保存附件及 browser 呈現仍待驗。
 - [x] 2026-12-05 Chat 對 AgentOS 3.2.1 `RunContentEvent` 按 delta 原樣追加，避免相鄰 delta 重複相同片段時被 dedupe 誤刪；Continue／Resume 同樣追加 catch-up delta，終端 `RunCompleted` 使用完整輸出收尾。Image `sha256:155a930…` 已部署，沒有啟動 run，重複 delta 的瀏覽器呈現仍待 live 驗。
 - [x] 2026-12-05 Chat 對 Agent／Team run stream error 保存目前 run context 與最後收到的 SSE `event_index`；只有有 cursor 且目前 endpoint／component／session／run 完全相符時提供明確 Resume，沿用 API `last_event_index` 重接並保留已顯示的部分回答。Production image `sha256:652cf21…` 已部署，未送 run／resume POST；刷新頁面恢復與真實中斷仍待驗。
@@ -167,8 +168,10 @@
   - [x] 2026-12-05 依 live OpenAPI 加入 Workflow run、stream cancel、PAUSED continue 與 resume controls。建立及控制操作用 form-urlencoded 白名單欄位；URL 在取得 run/session ID 後保留該 run，reload 不會自動提交。已用 Docker production build 與部署驗證，沒有實際呼叫任何寫入或 run POST。
   - [x] 2026-12-05 Chat Stop 依 AgentOS OpenAPI 新增 Agent／Team cancel API client；endpoint 切換會先取消 active run，成功才切換並清除該 endpoint 的狀態。Docker production build 通過，沒有實際呼叫 run 或 cancel POST。
   - [x] 2026-12-05 Auth Token 更新／清除會先共用 Chat cancel flow；只有取消成功或本機 fallback 明確完成後才變更 token，取消錯誤會保留當前憑證及串流。
-  - [x] 2026-12-05 Chat Agent／Team 收到 `RunPaused` 時提供明確 Continue action，依 live OpenAPI 使用 urlencoded `input`、`session_id`、`stream=true`、`background=false`；僅續行當前 URL 對應的 exact paused run，可在串流期間 Stop。production build／部署完成，尚未送出 continue POST。
+  - [x] 2026-12-05 Chat Agent／Team 收到 `RunPaused` 時提供明確 Continue action，依 live OpenAPI 使用 urlencoded `input`、`session_id`、`stream=true`，`background` 由明確選項控制且預設 `false`；僅續行當前 URL 對應的 exact paused run，可在串流期間 Stop。production build／部署完成，尚未送出 continue POST。
   - [x] 2026-12-05 Agent／Team stream error 後若已收到 `event_index`，可由 Resume stream 明確 POST 到 run resume endpoint，帶入 `session_id` 與最後事件 index；重接可再次 Stop。沒有 cursor 不提供重接入口，不自動建立新 run。
+  - [x] 2026-12-05 Chat composer 提供 Agent／Team 背景 run 選項，建立與 Continue 均傳送 OpenAPI `background` 欄位；預設關閉並說明需要元件資料庫。背景 stream 斷線後只重接原有 run／session 與 event cursor，不會重新建立 run。production image `sha256:5b059fe…` 已部署，Next production build、lint／TypeScript 與 static generation 通過；Agent 背景 stream 的直接 API 斷線／重接驗收見下一子項。
+  - [x] 2026-12-05 以 DB-backed `sdlc-ticket-agent` 完成一筆短背景 run 的 AgentOS API 驗收：首次 SSE 收到 run/session/cursor 後關閉串流，對同一 run POST `/resume` 收到 232 個 catch-up event frames 及 `RunCompleted`；唯讀 Session runs GET 確認保存狀態為 COMPLETED。沒有建立第二筆 run，沒有送 continue／cancel。這不代表 Chat checkbox 的 browser click 或 Team continuation 已 live 驗。
   - [x] 2026-12-05 New Chat、Agent／Team 模式或元件切換、Session 切換會先取消 active run；刪除目前 Session 需要已收到 run ID 並確認取消成功。
   - [ ] 以具體工單／情境驗收 create、持久化、run-ID reload、stream 取消、PAUSED continue、背景斷線 resume 和明確新 submission；取得可用的 browser auth session 後檢視實際狀態畫面。
 
