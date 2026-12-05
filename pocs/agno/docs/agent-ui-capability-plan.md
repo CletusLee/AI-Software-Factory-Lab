@@ -81,9 +81,11 @@
   - [x] ChatGPT in-app browser 的隔離 Docker fixture 對 `GET /sessions?db_id=default` 回 200／空 `data`；Overview 顯示「No sessions were returned for this database」。這驗證 UI 的成功空狀態，不代表目前真實 AgentOS 有成功空的 sessions 回應。
   - [x] 新增 Pending work sources 卡片，獨立唯讀查詢 `GET /approvals` 與 `GET /queue`、各自提供 Retry，並由 Refresh all 一併重查。Agno 3.2.1 授權查詢回 503 時明確顯示目前設定不可用，不標成空集合；若之後回 2xx，因 OpenAPI 沒有清單 schema，UI 也不捏造待處理筆數。production image `sha256:c2f78c7…` 的 ChatGPT in-app browser 已實際看到 Approvals／Queue 各自 HTTP 503；本輪再按 Approvals 的 Retry，只有該來源的檢查時間更新，Queue 保持原狀。畫面只由 ChatGPT browser screenshot API 擷取至工具輸出，沒有擷取整個桌面；repo 圖片匯出限制見 V05。
 
-- [ ] **F02 對話**　沿用 Agent／Team 切換、新對話、串流、工具事件、引用、可用的檔案與多媒體。結束時顯示 session/run 連結；中斷時保留已收到內容。
+- [ ] **F02 對話**　沿用 Agent／Team 切換、新對話、串流、工具事件、引用、可用的檔案與多媒體。已實作從 SSE 保存 run ID，並提供精確指向 Runs 的 session/run 連結；中斷時保留已收到內容。
 
   資料與驗收：沿用 fork 的 Chat、SSE 及 session loader。回開已保存對話能還原訊息。只呈現 API 明確提供的公開推理摘要／事件。
+  - [x] 2026-12-05 Chat 收到 SSE `run_id` 時保留於 chat URL；訊息下方 `View run … in Runs` 連結會帶入當前 Agent／Team、DB、session ID 與 run ID。切換 Agent／Team、session 或 New Chat 會清掉舊 run link，避免誤開另一個執行。
+  - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。
 

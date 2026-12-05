@@ -2,7 +2,14 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Work item/scenario selector production image `539c8c2d…`）
+## 最新接手點（2026-12-05；Chat run links production image `311764ae…`）
+
+- [x] **Chat run/session navigation。** Chat SSE 收到任一含 `run_id` 的事件時更新 chat URL；有 run、session 與目前 Agent／Team ID 時，訊息區顯示 `View run … in Runs`。深連結包含 `view=runs`、session type、component ID、DB ID、session ID 和 run ID，Runs 會以精確識別條件載入。
+- [x] **清除 stale run selection。** 新 Chat、切換 Agent／Team 或載入不同 session 時同步清除 `run_id`。同一 session 的訊息 reload 保留 URL run ID；中斷的 SSE 不清除已識別 run ID 或已收到的訊息內容。
+- [x] **建置／部署。** POC patch 的 Docker `git apply --check` 與 Next production compile、lint/type validation、static generation 通過。Image `sha256:311764aeaecd216c850dbc4c04354d7e9c6a5fa7288955654dfb4635635720a4` 已部署；Agent UI `/` 回 HTTP 200。
+- [ ] **仍待 live 驗收。** 本次沒有啟動 Agent／Team run，故沒有可觀察的真實 SSE run ID、途中取消後 deep link 或 Runs detail；沒有 browser auth session，尚未視覺檢查 link 呈現。F02 保持未完成。
+
+## 前次接手點（2026-12-05；Work item/scenario selector production image `539c8c2d…`）
 
 - [x] **Work item/scenario selector。** Workflow launcher 透過 `GET /factory/work-items` 讀取本機 fixture 的 ID、title、problem、acceptance criteria 和 scenario summaries；提供 work item/scenario 下拉選擇，並把選取脈絡加入實際 `message`。畫面同步顯示完整送出文字，使用者可在明確按 Run once 前檢視。
 - [x] **POC request context validation。** run-create proxy 只轉送 `x-agno-work-id`／`x-agno-scenario-id` 兩個明確白名單 headers。AgentOS middleware 在呼叫 workflow 前驗證 workflow ID、work item 和該 work item 的 scenario；`load_work_item_context` 可將 scenario evidence 獨立於 candidate `fixture_id` 回傳。沒有開放一般 launcher 傳入 skill variant 或 workspace override。

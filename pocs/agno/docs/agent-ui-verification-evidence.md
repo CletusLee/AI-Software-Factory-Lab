@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Chat run link deployment
+
+- Chat SSE handler now records any returned `run_id` in chat URL state. When the run and session are known, the chat message area links to Runs with the exact Agent/Team type, component ID, current DB, session ID and run ID. New Chat and entity/session switches clear a stale run ID; abort handling leaves already received content and an identified run URL intact.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:311764aeaecd216c850dbc4c04354d7e9c6a5fa7288955654dfb4635635720a4` is deployed, and Agent UI `/` returned HTTP 200.
+- No Agent/Team run was submitted, so live SSE IDs, abort recovery and Runs detail navigation were not exercised. There was no browser auth session for visual inspection; F02 remains incomplete.
+
 ### 2026-12-05 Work item/scenario selector and context API
 
 - Workflow launcher 新增可選 local work item/scenario 下拉選單。選取的問題描述、驗收條件和情境摘要會附加到 `message`；表單顯示精確送出文字。`factory_input` 仍保留為 workflow construction parameters。
