@@ -29,6 +29,10 @@
 
 A read-only GET of the live OpenAPI confirms `POST /agents/{agent_id}/runs/{run_id}/continue` and the corresponding Team route accept `application/x-www-form-urlencoded`. The UI sends only `stream=true`, `background=false`, optional `session_id`, and optional user-entered `input`; omitted fields such as Agent tool results and Team requirements are not invented. With `stream=true`, the documented 200 response is SSE. OpenAPI also documents 403 for a pending admin approval and 409 when a continuation is already queued or executing. The UI only exposes Continue after receiving `RunPaused` and matching the exact current endpoint/component/session/run context. No continue POST was sent; request handling and error states remain implementation-only.
 
+## 3.2.1 Agent/Team interrupted-stream resume contract (2026-12-05)
+
+Live OpenAPI GET confirms `POST /agents/{agent_id}/runs/{run_id}/resume` and the corresponding Team route accept form-urlencoded optional `last_event_index` (integer, 0-based last event received) and `session_id`; 200 returns an SSE catch-up/live stream. Chat records a received event's `event_index` and exposes Resume only after an eligible stream error with a stored cursor and matching current run context. No resume POST was sent; the deployed implementation has not been exercised against a live interrupted stream.
+
 ## 3.2.1 live work-item extension refresh (2026-12-05)
 
 The refreshed OpenAPI inventory adds `GET /factory/work-items` with operation ID `factory_work_items_factory_work_items_get`, no parameters or request body, an inline response, and no operation-level `security` declaration. Through the deployed Agent UI proxy, an authorized GET returned 200 with two local work items (`INVENTORY-101`, `PAY-482`) and four scenario IDs (`fail`, `ready`, `stale`, `timeout`); a request without Authorization returned 401. The response is limited to IDs, titles, problem summaries, acceptance criteria, and scenario summaries.

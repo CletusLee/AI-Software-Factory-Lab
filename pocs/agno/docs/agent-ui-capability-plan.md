@@ -6,6 +6,7 @@
 
 ## 2026-12-05 進度補記
 
+- [x] 2026-12-05 Chat 對 Agent／Team run stream error 保存目前 run context 與最後收到的 SSE `event_index`；只有有 cursor 且目前 endpoint／component／session／run 完全相符時提供明確 Resume，沿用 API `last_event_index` 重接並保留已顯示的部分回答。Production image `sha256:652cf21…` 已部署，未送 run／resume POST；刷新頁面恢復與真實中斷仍待驗。
 - [x] 2026-12-05 AgentOS `RunPaused` 的 Agent／Team Chat 顯示暫停狀態及 Continue control；只有 URL 的 component／session／run 與暫停事件 context 完全相同才可續行。明確選取後以 OpenAPI form-urlencoded `input`／`session_id` 串流 continue，Stop 可取消續行；production image `sha256:6a02574…` 已部署，沒有送出 continue POST，仍待真實 paused run 驗收。
 - [x] 2026-12-05 Chat 將 AgentOS `UpdatingMemory`、`MemoryUpdateStarted`／`Completed` 與 Team memory update SSE events 顯示為最新 Agent 回覆旁的活動狀態；文字／媒體內容到達、完成、錯誤、取消及更換 Token 時清除。Docker production build 與部署完成（image `sha256:10312f9e82947c27119321b9dd0a49709730ae16ec93261785157ad16eabe4b7`）；首頁與唯讀 health 均 HTTP 200。沒有啟動 run，實際記憶事件畫面仍待驗。
 - [x] 2026-12-05 Chat Stop 會以取得的 run/session ID 呼叫 AgentOS Agent 或 Team cancel API；取消成功後才中止本機 SSE，取消失敗會保留串流供重試。尚未收到 run ID 時會明示只停止本機串流、後端 run 可能仍在執行。變更 AgentOS endpoint 前也先走相同取消流程。Docker production build 與部署完成；沒有建立 run 或送出 cancel POST，真實取消 response／畫面仍待驗。
@@ -103,6 +104,7 @@
   - [x] 2026-12-05 Agent／Team Chat 可選多個附件、逐一移除，提交時以同源 proxy 轉送 `multipart/form-data` 的重複 `files` 欄位；附檔名一併列在對話 message。
   - [x] 2026-12-05 Agent／Team memory SSE events 轉為最新回答旁的即時活動標籤，錯誤／取消／完成即清除；production image `sha256:10312f9…` 已 build／部署，實際 memory event 呈現仍待 run 驗收。
   - [x] 2026-12-05 `RunPaused` 會在 Chat 保留 run context 並顯示可續行訊息；Continue 只在目前 Agent／Team、session、run 和 endpoint 均吻合時出現，提交可選文字後 stream AgentOS continue response。沒有自動續行或送 POST。
+  - [x] 2026-12-05 Agent／Team Chat SSE 的 `event_index` 以 endpoint／component／session／run key 存在 tab sessionStorage；網路／server stream failure 後出現 Resume stream，送回最後收到的 0-based `last_event_index` 並接續內容。只在 cursor 可讀時顯示；refresh recovery 與 live resume response 尚未驗。
   - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、cancel response、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。
@@ -160,6 +162,7 @@
   - [x] 2026-12-05 Chat Stop 依 AgentOS OpenAPI 新增 Agent／Team cancel API client；endpoint 切換會先取消 active run，成功才切換並清除該 endpoint 的狀態。Docker production build 通過，沒有實際呼叫 run 或 cancel POST。
   - [x] 2026-12-05 Auth Token 更新／清除會先共用 Chat cancel flow；只有取消成功或本機 fallback 明確完成後才變更 token，取消錯誤會保留當前憑證及串流。
   - [x] 2026-12-05 Chat Agent／Team 收到 `RunPaused` 時提供明確 Continue action，依 live OpenAPI 使用 urlencoded `input`、`session_id`、`stream=true`、`background=false`；僅續行當前 URL 對應的 exact paused run，可在串流期間 Stop。production build／部署完成，尚未送出 continue POST。
+  - [x] 2026-12-05 Agent／Team stream error 後若已收到 `event_index`，可由 Resume stream 明確 POST 到 run resume endpoint，帶入 `session_id` 與最後事件 index；重接可再次 Stop。沒有 cursor 不提供重接入口，不自動建立新 run。
   - [x] 2026-12-05 New Chat、Agent／Team 模式或元件切換、Session 切換會先取消 active run；刪除目前 Session 需要已收到 run ID 並確認取消成功。
   - [ ] 以具體工單／情境驗收 create、持久化、run-ID reload、stream 取消、PAUSED continue、背景斷線 resume 和明確新 submission；取得可用的 browser auth session 後檢視實際狀態畫面。
 

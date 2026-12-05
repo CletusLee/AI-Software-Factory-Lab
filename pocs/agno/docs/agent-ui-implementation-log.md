@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Agent／Team paused-run continue production image `6a02574f…`）
+## 最新接手點（2026-12-05；Agent／Team stream resume production image `652cf216…`）
+
+### 2026-12-05 Agent／Team interrupted-stream Resume
+
+- [x] **事件游標。** 每個 Agent／Team SSE chunk 若含 `event_index`，將 0-based index 存入 tab `sessionStorage`，key 依 endpoint、mode、component、session、run 區隔；沒有輸出 Token 或 run payload。完成／錯誤／取消後清除 cursor。
+- [x] **明確重接。** 僅在 stream error、已有 run/session ID 和可讀 cursor 時保留 Resume stream action；按下後以 urlencoded `last_event_index`／`session_id` 呼叫同一 Agent／Team run 的 resume endpoint。回補事件會追加至既有部分回答，並可再次 Stop；4xx 不會無限顯示 Retry。
+- [x] **建置／部署。** Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:652cf21656475aefa05ebff55bbd5c63366ff93e36d78304020e148ab9f598f9` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均 HTTP 200。沒有送出 run 或 resume POST。
+- [ ] **仍待驗收。** 沒有使用可控中斷 Agent／Team SSE stream，故 cursor event shape、resume catch-up、partial content 去重及 4xx UI 均未 live 驗證。Recovery context 僅存在目前 tab 的 React store，不在 refresh 後重建。
+
+## 前次接手點（2026-12-05；Agent／Team paused-run continue production image `6a02574f…`）
 
 ### 2026-12-05 Agent／Team paused-run Continue
 

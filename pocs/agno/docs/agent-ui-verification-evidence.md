@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Agent/Team interrupted-stream Resume
+
+- Chat records each received Agent/Team SSE `event_index` in tab `sessionStorage`, keyed by endpoint/component/session/run. After a stream error it offers Resume only when a run/session ID and stored cursor are available; clicking Resume POSTs the documented `last_event_index` and `session_id` to that same run's resume endpoint and appends catch-up content to the partial answer. Errors with non-retryable HTTP status clear the recovery cursor.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:652cf21656475aefa05ebff55bbd5c63366ff93e36d78304020e148ab9f598f9` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No run or resume POST was sent. The live `event_index` shape, resume catch-up, duplicate-content behavior, and 4xx screen remain unverified. Recovery state is tab-local and is not reconstructed after a page refresh.
+
 ### 2026-12-05 Agent/Team paused-run Continue
 
 - When Chat receives `RunPaused`, it retains the exact endpoint, component, mode, run, and session context and shows a Continue action only while that context still matches the current URL and selection. Optional composer text becomes the documented `input`; Agent/Team continuation uses urlencoded form data and streams SSE with `background=false`. The existing Stop action can cancel an active continuation.

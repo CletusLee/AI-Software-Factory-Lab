@@ -1261,10 +1261,10 @@ index 83fd325..24b990c 100644
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
-index 0bbf6af..954fdf4 100644
+index 0bbf6af..cf1bab5 100644
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,108 @@
+@@ -1,29 +1,118 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1316,6 +1316,11 @@ index 0bbf6af..954fdf4 100644
 +    api(
 +      agentOSUrl,
 +      `/agents/${encodeURIComponent(agentId)}/runs/${encodeURIComponent(runId)}/continue`
++    ),
++  ResumeAgentRun: (agentOSUrl: string, agentId: string, runId: string) =>
++    api(
++      agentOSUrl,
++      `/agents/${encodeURIComponent(agentId)}/runs/${encodeURIComponent(runId)}/resume`
 +    ),
 +  Status: (agentOSUrl: string) => api(agentOSUrl, '/health'),
 +  GetSessions: (agentOSUrl: string) => api(agentOSUrl, '/sessions'),
@@ -1387,6 +1392,11 @@ index 0bbf6af..954fdf4 100644
 +    api(
 +      agentOSUrl,
 +      `/teams/${encodeURIComponent(teamId)}/runs/${encodeURIComponent(runId)}/continue`
++    ),
++  ResumeTeamRun: (agentOSUrl: string, teamId: string, runId: string) =>
++    api(
++      agentOSUrl,
++      `/teams/${encodeURIComponent(teamId)}/runs/${encodeURIComponent(runId)}/resume`
 +    ),
    DeleteTeamSession: (agentOSUrl: string, teamId: string, sessionId: string) =>
 -    `${agentOSUrl}/v1//teams/${teamId}/sessions/${sessionId}`
@@ -2063,7 +2073,7 @@ index 5caf751..521f379 100644
        </div>
      </main>
 diff --git a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
-index 85272e7..4997c8d 100644
+index 85272e7..84df459 100644
 --- a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 +++ b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
 @@ -1,5 +1,5 @@
@@ -2073,7 +2083,7 @@ index 85272e7..4997c8d 100644
  import { toast } from 'sonner'
  import { TextArea } from '@/components/ui/textarea'
  import { Button } from '@/components/ui/button'
-@@ -7,23 +7,88 @@ import { useStore } from '@/store'
+@@ -7,23 +7,99 @@ import { useStore } from '@/store'
  import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  import { useQueryState } from 'nuqs'
  import Icon from '@/components/ui/icon'
@@ -2086,6 +2096,7 @@ index 85272e7..4997c8d 100644
 +  const {
 +    handleStreamResponse,
 +    continuePausedRun,
++    resumeInterruptedRun,
 +    stopRun,
 +    isStopping
 +  } = useAIChatStreamHandler()
@@ -2098,6 +2109,7 @@ index 85272e7..4997c8d 100644
 +  const fileInputRef = useRef<HTMLInputElement>(null)
    const isStreaming = useStore((state) => state.isStreaming)
 +  const pausedChatRun = useStore((state) => state.pausedChatRun)
++  const recoverableChatRun = useStore((state) => state.recoverableChatRun)
 +  const selectedEndpoint = useStore((state) => state.selectedEndpoint)
 +  const hasSelectedEntity = Boolean(selectedAgent || teamId)
 +  const currentMode = teamId ? 'team' : 'agent'
@@ -2110,6 +2122,15 @@ index 85272e7..4997c8d 100644
 +      pausedChatRun.endpoint === constructEndpointUrl(selectedEndpoint) &&
 +      pausedChatRun.mode === currentMode &&
 +      pausedChatRun.componentId === currentComponentId
++  )
++  const canResumeInterruptedRun = Boolean(
++    recoverableChatRun &&
++      recoverableChatRun.runId &&
++      recoverableChatRun.runId === runId &&
++      recoverableChatRun.sessionId === sessionId &&
++      recoverableChatRun.endpoint === constructEndpointUrl(selectedEndpoint) &&
++      recoverableChatRun.mode === currentMode &&
++      recoverableChatRun.componentId === currentComponentId
 +  )
 +
 +  const handleFileSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -2166,7 +2187,7 @@ index 85272e7..4997c8d 100644
      } catch (error) {
        toast.error(
          `Error in handleSubmit: ${
-@@ -33,37 +98,129 @@ const ChatInput = () => {
+@@ -33,37 +109,153 @@ const ChatInput = () => {
      }
    }
  
@@ -2180,6 +2201,19 @@ index 85272e7..4997c8d 100644
 +      setInputMessage(message)
 +      toast.error(
 +        `Unable to continue run: ${
++          error instanceof Error ? error.message : String(error)
++        }`
++      )
++    }
++  }
++
++  const handleResume = async () => {
++    if (!canResumeInterruptedRun) return
++    try {
++      await resumeInterruptedRun()
++    } catch (error) {
++      toast.error(
++        `Unable to resume run: ${
 +          error instanceof Error ? error.message : String(error)
 +        }`
 +      )
@@ -2301,6 +2335,17 @@ index 85272e7..4997c8d 100644
 +              className="rounded-xl px-3"
 +            >
 +              Continue run
++            </Button>
++          )}
++          {canResumeInterruptedRun && (
++            <Button
++              type="button"
++              onClick={handleResume}
++              disabled={isStopping}
++              variant="outline"
++              className="rounded-xl px-3"
++            >
++              Resume stream
 +            </Button>
 +          )}
 +          <Button
@@ -2446,10 +2491,10 @@ index f2fb13f..869e259 100644
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
 diff --git a/src/components/chat/ChatArea/Messages/MessageItem.tsx b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-index 62957ad..95ab4bb 100644
+index 62957ad..4ec8c56 100644
 --- a/src/components/chat/ChatArea/Messages/MessageItem.tsx
 +++ b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-@@ -10,23 +10,42 @@ import AgentThinkingLoader from './AgentThinkingLoader'
+@@ -10,23 +10,49 @@ import AgentThinkingLoader from './AgentThinkingLoader'
  
  interface MessageProps {
    message: ChatMessage
@@ -2473,6 +2518,7 @@ index 62957ad..95ab4bb 100644
 +    streamingErrorMessage,
 +    streamingActivityMessage,
 +    pausedChatRun,
++    recoverableChatRun,
 +    isStreaming
 +  } = useStore()
 +  const activityMessage =
@@ -2491,6 +2537,12 @@ index 62957ad..95ab4bb 100644
 -    )
 -  } else if (message.content) {
 +    ) : null
++  const recoverableNotice =
++    isLastMessage && !isStreaming && recoverableChatRun ? (
++      <p className="text-xs text-secondary">
++        The stream was interrupted. Resume it from the chat composer to continue receiving this run.
++      </p>
++    ) : null
 +  const streamingErrorNotice = message.streamingError ? (
 +    <p className="text-destructive">
 +      Oops! Something went wrong while streaming.{' '}
@@ -2506,38 +2558,50 @@ index 62957ad..95ab4bb 100644
      messageContent = (
        <div className="flex w-full flex-col gap-4">
          <MarkdownRenderer>{message.content}</MarkdownRenderer>
-@@ -39,13 +58,18 @@ const AgentMessage = ({ message }: MessageProps) => {
+@@ -39,13 +65,23 @@ const AgentMessage = ({ message }: MessageProps) => {
          {message.audio && message.audio.length > 0 && (
            <Audios audio={message.audio} />
          )}
 +        {activityIndicator}
 +        {pausedNotice}
++        {recoverableNotice}
 +        {streamingErrorNotice}
        </div>
      )
    } else if (message.response_audio) {
      if (!message.response_audio.transcript) {
        messageContent = (
-         <div className="mt-2 flex items-start">
+-        <div className="mt-2 flex items-start">
 -          <AgentThinkingLoader />
-+          {streamingErrorNotice ??
-+            pausedNotice ??
-+            activityIndicator ?? <AgentThinkingLoader />}
++        <div className="mt-2 flex flex-col items-start gap-2">
++          {streamingErrorNotice}
++          {pausedNotice}
++          {recoverableNotice}
++          {!streamingErrorNotice &&
++            !pausedNotice &&
++            !recoverableNotice &&
++            (activityIndicator ?? <AgentThinkingLoader />)}
          </div>
        )
      } else {
-@@ -57,13 +81,18 @@ const AgentMessage = ({ message }: MessageProps) => {
+@@ -57,13 +93,24 @@ const AgentMessage = ({ message }: MessageProps) => {
            {message.response_audio.content && message.response_audio && (
              <Audios audio={[message.response_audio]} />
            )}
 +          {activityIndicator}
 +          {pausedNotice}
++          {recoverableNotice}
 +          {streamingErrorNotice}
          </div>
        )
      }
 +  } else if (message.streamingError) {
-+    messageContent = streamingErrorNotice
++    messageContent = (
++      <div className="flex flex-col gap-2">
++        {streamingErrorNotice}
++        {recoverableNotice}
++      </div>
++    )
    } else {
      messageContent = (
        <div className="mt-2">
@@ -11717,7 +11781,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..ebae5b5 100644
+index cff3c9a..19d3982 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -11728,7 +11792,7 @@ index cff3c9a..ebae5b5 100644
  
  import useChatActions from '@/hooks/useChatActions'
  import { useStore } from '../store'
-@@ -11,22 +12,85 @@ import { ToolCall } from '@/types/os'
+@@ -11,22 +12,134 @@ import { ToolCall } from '@/types/os'
  import { useQueryState } from 'nuqs'
  import { getJsonMarkdown } from '@/lib/utils'
  
@@ -11740,10 +11804,59 @@ index cff3c9a..ebae5b5 100644
 +  sessionId: string | null
 +}
 +
++const getChatRunCursorKey = (run: ActiveChatRun) =>
++  `agent-ui:chat-run-cursor:${[
++    run.endpoint,
++    run.mode,
++    run.componentId ?? '',
++    run.sessionId ?? '',
++    run.runId ?? ''
++  ].map(encodeURIComponent).join(':')}`
++
++const saveChatRunCursor = (run: ActiveChatRun, eventIndex: number) => {
++  if (typeof window === 'undefined' || !run.runId || !run.sessionId) return
++  try {
++    window.sessionStorage.setItem(getChatRunCursorKey(run), String(eventIndex))
++  } catch {
++    // Resuming remains available only when the tab can store an event cursor.
++  }
++}
++
++const readChatRunCursor = (run: ActiveChatRun): number | undefined => {
++  if (typeof window === 'undefined' || !run.runId || !run.sessionId) return
++  try {
++    const stored = window.sessionStorage.getItem(getChatRunCursorKey(run))
++    if (stored === null) return
++    const eventIndex = Number(stored)
++    return Number.isInteger(eventIndex) && eventIndex >= 0
++      ? eventIndex
++      : undefined
++  } catch {
++    return
++  }
++}
++
++const clearChatRunCursor = (run: ActiveChatRun) => {
++  if (typeof window === 'undefined') return
++  try {
++    window.sessionStorage.removeItem(getChatRunCursorKey(run))
++  } catch {
++    // Ignore unavailable tab storage.
++  }
++}
++
++const canRecoverStreamError = (error: Error) => {
++  const status = Number(error.message.match(/AgentOS returned (\d{3})/)?.[1])
++  return !status || status >= 500
++}
++
  const useAIChatStreamHandler = () => {
 +  const isStopping = useStore((state) => state.isStoppingRun)
 +  const setActiveChatRun = useStore((state) => state.setActiveChatRun)
 +  const setPausedChatRun = useStore((state) => state.setPausedChatRun)
++  const setRecoverableChatRun = useStore(
++    (state) => state.setRecoverableChatRun
++  )
 +  const setIsStopping = useStore((state) => state.setIsStoppingRun)
    const setMessages = useStore((state) => state.setMessages)
    const { addMessage, focusChatInput } = useChatActions()
@@ -11814,7 +11927,7 @@ index cff3c9a..ebae5b5 100644
    const updateMessagesWithErrorState = useCallback(() => {
      setMessages((prevMessages) => {
        const newMessages = [...prevMessages]
-@@ -99,9 +163,264 @@ const useAIChatStreamHandler = () => {
+@@ -99,9 +212,528 @@ const useAIChatStreamHandler = () => {
      [processToolCall]
    )
  
@@ -11849,6 +11962,7 @@ index cff3c9a..ebae5b5 100644
 +      let activeRun = pausedRun
 +      let lastContent = ''
 +      setPausedChatRun(null)
++      setRecoverableChatRun(null)
 +      setStreamingErrorMessage('')
 +      setStreamingActivityMessage('')
 +      setActiveChatRun(activeRun)
@@ -11904,6 +12018,9 @@ index cff3c9a..ebae5b5 100644
 +              activeRun = { ...activeRun, sessionId: chunk.session_id }
 +              setActiveChatRun(activeRun)
 +              setSessionId(chunk.session_id)
++            }
++            if (typeof chunk.event_index === 'number') {
++              saveChatRunCursor(activeRun, chunk.event_index)
 +            }
 +
 +            if (
@@ -11967,12 +12084,14 @@ index cff3c9a..ebae5b5 100644
 +              })
 +            } else if (chunk.event === RunEvent.RunPaused) {
 +              setPausedChatRun(activeRun)
++              setRecoverableChatRun(null)
 +              setStreamingActivityMessage('')
 +            } else if (
 +              chunk.event === RunEvent.RunError ||
 +              chunk.event === RunEvent.TeamRunError
 +            ) {
 +              setPausedChatRun(activeRun)
++              setRecoverableChatRun(null)
 +              updateMessagesWithErrorState()
 +              setStreamingErrorMessage(
 +                typeof chunk.content === 'string'
@@ -11993,6 +12112,8 @@ index cff3c9a..ebae5b5 100644
 +              chunk.event === RunEvent.TeamRunCompleted
 +            ) {
 +              setPausedChatRun(null)
++              setRecoverableChatRun(null)
++              clearChatRunCursor(activeRun)
 +              setStreamingActivityMessage('')
 +              setMessages((prevMessages) => {
 +                const next = [...prevMessages]
@@ -12017,7 +12138,11 @@ index cff3c9a..ebae5b5 100644
 +            }
 +          },
 +          onError: (error) => {
-+            setPausedChatRun(pausedRun)
++            const canResume =
++              canRecoverStreamError(error) &&
++              readChatRunCursor(activeRun) !== undefined
++            setPausedChatRun(canResume ? null : pausedRun)
++            setRecoverableChatRun(canResume ? activeRun : null)
 +            updateMessagesWithErrorState()
 +            setStreamingErrorMessage(error.message)
 +            setStreamingActivityMessage('')
@@ -12041,6 +12166,7 @@ index cff3c9a..ebae5b5 100644
 +      selectedEndpoint,
 +      sessionId,
 +      setPausedChatRun,
++      setRecoverableChatRun,
 +      setStreamingErrorMessage,
 +      setStreamingActivityMessage,
 +      setActiveChatRun,
@@ -12058,6 +12184,256 @@ index cff3c9a..ebae5b5 100644
 +    ]
 +  )
 +
++  const resumeInterruptedRun = useCallback(async () => {
++    const resumableRun = useStore.getState().recoverableChatRun
++    const resumeRunId = resumableRun?.runId
++    const resumeComponentId = resumableRun?.componentId
++    const currentComponentId = mode === 'team' ? teamId : agentId
++    const lastEventIndex = resumableRun
++      ? readChatRunCursor(resumableRun)
++      : undefined
++    if (
++      !resumableRun ||
++      !resumeRunId ||
++      !resumeComponentId ||
++      lastEventIndex === undefined ||
++      resumableRun.endpoint !== constructEndpointUrl(selectedEndpoint) ||
++      resumableRun.mode !== mode ||
++      resumableRun.componentId !== currentComponentId ||
++      resumableRun.sessionId !== sessionId
++    ) {
++      throw new Error('The interrupted run cannot be resumed from this chat.')
++    }
++
++    const streamController = new AbortController()
++    const formBody = new URLSearchParams({
++      last_event_index: String(lastEventIndex),
++      session_id: resumableRun.sessionId ?? ''
++    })
++    let activeRun = resumableRun
++    const lastAgentMessage = [...useStore.getState().messages]
++      .reverse()
++      .find((message) => message.role === 'agent')
++    let lastContent = lastAgentMessage?.content ?? ''
++
++    setRecoverableChatRun(null)
++    setStreamingErrorMessage('')
++    setStreamingActivityMessage('')
++    setActiveChatRun(activeRun)
++    setStreamController(streamController)
++    setIsStreaming(true)
++
++    try {
++      const apiUrl =
++        mode === 'team'
++          ? APIRoutes.ResumeTeamRun(
++              activeRun.endpoint,
++              resumeComponentId,
++              resumeRunId
++            )
++          : APIRoutes.ResumeAgentRun(
++              activeRun.endpoint,
++              resumeComponentId,
++              resumeRunId
++            )
++      const headers: Record<string, string> = {
++        'Content-Type': 'application/x-www-form-urlencoded',
++        Accept: 'text/event-stream'
++      }
++      if (authToken) headers.Authorization = `Bearer ${authToken}`
++
++      await streamResponse({
++        apiUrl,
++        headers,
++        requestBody: formBody,
++        signal: streamController.signal,
++        onChunk: (chunk: RunResponse) => {
++          if (chunk.run_id) {
++            activeRun = { ...activeRun, runId: chunk.run_id }
++            setActiveChatRun(activeRun)
++            setRunId(chunk.run_id)
++          }
++          if (chunk.session_id) {
++            activeRun = { ...activeRun, sessionId: chunk.session_id }
++            setActiveChatRun(activeRun)
++            setSessionId(chunk.session_id)
++          }
++          if (typeof chunk.event_index === 'number') {
++            saveChatRunCursor(activeRun, chunk.event_index)
++          }
++
++          if (
++            chunk.event === RunEvent.ToolCallStarted ||
++            chunk.event === RunEvent.TeamToolCallStarted ||
++            chunk.event === RunEvent.ToolCallCompleted ||
++            chunk.event === RunEvent.TeamToolCallCompleted
++          ) {
++            setMessages((prevMessages) => {
++              const next = [...prevMessages]
++              const last = next[next.length - 1]
++              if (last?.role === 'agent') {
++                last.tool_calls = processChunkToolCalls(chunk, last.tool_calls)
++              }
++              return next
++            })
++          } else if (
++            chunk.event === RunEvent.RunContent ||
++            chunk.event === RunEvent.TeamRunContent
++          ) {
++            setStreamingActivityMessage('')
++            setMessages((prevMessages) => {
++              const next = [...prevMessages]
++              const last = next[next.length - 1]
++              if (last?.role !== 'agent') return next
++              if (typeof chunk.content === 'string') {
++                const isCumulative = chunk.content.startsWith(lastContent)
++                const delta = isCumulative
++                  ? chunk.content.slice(lastContent.length)
++                  : chunk.content
++                last.content += delta
++                lastContent = isCumulative
++                  ? chunk.content
++                  : `${lastContent}${chunk.content}`
++              } else if (chunk.content !== null && chunk.content !== undefined) {
++                const jsonBlock = getJsonMarkdown(chunk.content)
++                last.content += jsonBlock
++                lastContent += jsonBlock
++              }
++              last.tool_calls = processChunkToolCalls(chunk, last.tool_calls)
++              last.images = chunk.images ?? last.images
++              last.videos = chunk.videos ?? last.videos
++              last.audio = chunk.audio ?? last.audio
++              last.response_audio = chunk.response_audio ?? last.response_audio
++              if (chunk.extra_data?.reasoning_steps) {
++                last.extra_data = {
++                  ...last.extra_data,
++                  reasoning_steps: chunk.extra_data.reasoning_steps
++                }
++              }
++              if (chunk.extra_data?.references) {
++                last.extra_data = {
++                  ...last.extra_data,
++                  references: chunk.extra_data.references
++                }
++              }
++              return next
++            })
++          } else if (
++            chunk.event === RunEvent.UpdatingMemory ||
++            chunk.event === RunEvent.MemoryUpdateStarted ||
++            chunk.event === RunEvent.MemoryUpdateCompleted ||
++            chunk.event === RunEvent.TeamMemoryUpdateStarted ||
++            chunk.event === RunEvent.TeamMemoryUpdateCompleted
++          ) {
++            const activityByEvent: Partial<Record<RunEvent, string>> = {
++              [RunEvent.UpdatingMemory]: 'Updating memory…',
++              [RunEvent.MemoryUpdateStarted]: 'Saving memory…',
++              [RunEvent.MemoryUpdateCompleted]: 'Memory updated',
++              [RunEvent.TeamMemoryUpdateStarted]: 'Updating team memory…',
++              [RunEvent.TeamMemoryUpdateCompleted]: 'Team memory updated'
++            }
++            setStreamingActivityMessage(activityByEvent[chunk.event] ?? '')
++          } else if (chunk.event === RunEvent.RunPaused) {
++            setPausedChatRun(activeRun)
++            setRecoverableChatRun(null)
++            setStreamingActivityMessage('')
++          } else if (
++            chunk.event === RunEvent.RunError ||
++            chunk.event === RunEvent.TeamRunError ||
++            chunk.event === RunEvent.RunCancelled ||
++            chunk.event === RunEvent.TeamRunCancelled
++          ) {
++            setPausedChatRun(null)
++            setRecoverableChatRun(null)
++            clearChatRunCursor(activeRun)
++            updateMessagesWithErrorState()
++            setStreamingErrorMessage(
++              typeof chunk.content === 'string'
++                ? chunk.content
++                : chunk.event === RunEvent.RunCancelled ||
++                    chunk.event === RunEvent.TeamRunCancelled
++                  ? 'Run cancelled'
++                  : 'Error during run'
++            )
++            setStreamingActivityMessage('')
++          } else if (
++            chunk.event === RunEvent.RunCompleted ||
++            chunk.event === RunEvent.TeamRunCompleted
++          ) {
++            setPausedChatRun(null)
++            setRecoverableChatRun(null)
++            clearChatRunCursor(activeRun)
++            setStreamingActivityMessage('')
++            setMessages((prevMessages) => {
++              const next = [...prevMessages]
++              const last = next[next.length - 1]
++              if (last?.role === 'agent') {
++                const finalContent =
++                  typeof chunk.content === 'string'
++                    ? chunk.content
++                    : chunk.content == null
++                      ? ''
++                      : getJsonMarkdown(chunk.content)
++                last.content = finalContent.startsWith(last.content)
++                  ? finalContent
++                  : `${last.content}${
++                      finalContent.startsWith(lastContent)
++                        ? finalContent.slice(lastContent.length)
++                        : finalContent
++                    }`
++                last.tool_calls = processChunkToolCalls(chunk, last.tool_calls)
++                last.images = chunk.images ?? last.images
++                last.videos = chunk.videos ?? last.videos
++                last.response_audio = chunk.response_audio ?? last.response_audio
++              }
++              return next
++            })
++          }
++        },
++        onError: (error) => {
++          updateMessagesWithErrorState()
++          setStreamingErrorMessage(error.message)
++          const canResume =
++            canRecoverStreamError(error) &&
++            readChatRunCursor(activeRun) !== undefined
++          setRecoverableChatRun(canResume ? activeRun : null)
++          if (!canResume) clearChatRunCursor(activeRun)
++          setStreamingActivityMessage('')
++        },
++        onComplete: () => {}
++      })
++    } finally {
++      if (useStore.getState().streamController === streamController) {
++        setActiveChatRun(null)
++        setStreamController(null)
++        focusChatInput()
++        setIsStreaming(false)
++        setStreamingActivityMessage('')
++      }
++    }
++  }, [
++    mode,
++    teamId,
++    agentId,
++    selectedEndpoint,
++    sessionId,
++    authToken,
++    setRecoverableChatRun,
++    setStreamingErrorMessage,
++    setStreamingActivityMessage,
++    setActiveChatRun,
++    setStreamController,
++    setIsStreaming,
++    setRunId,
++    setSessionId,
++    streamResponse,
++    setMessages,
++    processChunkToolCalls,
++    setPausedChatRun,
++    updateMessagesWithErrorState,
++    focusChatInput
++  ])
++
    const handleStreamResponse = useCallback(
      async (input: string | FormData) => {
 +      useStore.getState().streamController?.abort()
@@ -12067,6 +12443,7 @@ index cff3c9a..ebae5b5 100644
        setIsStreaming(true)
 +      setStreamingActivityMessage('')
 +      setPausedChatRun(null)
++      setRecoverableChatRun(null)
 +      const endpointUrl = constructEndpointUrl(selectedEndpoint)
 +      let activeRun: ActiveChatRun = {
 +        endpoint: endpointUrl,
@@ -12079,7 +12456,7 @@ index cff3c9a..ebae5b5 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -140,8 +459,6 @@ const useAIChatStreamHandler = () => {
+@@ -140,8 +772,6 @@ const useAIChatStreamHandler = () => {
        let lastContent = ''
        let newSessionId = sessionId
        try {
@@ -12088,7 +12465,7 @@ index cff3c9a..ebae5b5 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -156,7 +473,10 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +786,10 @@ const useAIChatStreamHandler = () => {
          if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
@@ -12099,7 +12476,7 @@ index cff3c9a..ebae5b5 100644
            return
          }
  
-@@ -173,7 +493,13 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +806,20 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
@@ -12110,10 +12487,17 @@ index cff3c9a..ebae5b5 100644
 +              setActiveChatRun(activeRun)
 +              setRunId(chunk.run_id)
 +            }
++            if (chunk.session_id) {
++              activeRun = { ...activeRun, sessionId: chunk.session_id }
++              setActiveChatRun(activeRun)
++            }
++            if (typeof chunk.event_index === 'number') {
++              saveChatRunCursor(activeRun, chunk.event_index)
++            }
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +507,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +827,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -12125,7 +12509,7 @@ index cff3c9a..ebae5b5 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -222,6 +553,7 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +873,7 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.RunContent ||
                chunk.event === RunEvent.TeamRunContent
              ) {
@@ -12133,7 +12517,7 @@ index cff3c9a..ebae5b5 100644
                setMessages((prevMessages) => {
                  const newMessages = [...prevMessages]
                  const lastMessage = newMessages[newMessages.length - 1]
-@@ -325,12 +657,16 @@ const useAIChatStreamHandler = () => {
+@@ -325,12 +977,18 @@ const useAIChatStreamHandler = () => {
              } else if (
                chunk.event === RunEvent.RunError ||
                chunk.event === RunEvent.TeamRunError ||
@@ -12143,6 +12527,8 @@ index cff3c9a..ebae5b5 100644
              ) {
 +              setStreamingActivityMessage('')
 +              setPausedChatRun(null)
++              setRecoverableChatRun(null)
++              clearChatRunCursor(activeRun)
                updateMessagesWithErrorState()
                const errorContent =
                  (chunk.content as string) ||
@@ -12152,7 +12538,7 @@ index cff3c9a..ebae5b5 100644
                    ? 'Run cancelled'
                    : 'Error during run')
                setStreamingErrorMessage(errorContent)
-@@ -344,14 +680,30 @@ const useAIChatStreamHandler = () => {
+@@ -344,14 +1002,33 @@ const useAIChatStreamHandler = () => {
                }
              } else if (
                chunk.event === RunEvent.UpdatingMemory ||
@@ -12175,32 +12561,54 @@ index cff3c9a..ebae5b5 100644
 +            ) {
 +              setStreamingActivityMessage('')
 +              setPausedChatRun(activeRun.runId ? activeRun : null)
++              setRecoverableChatRun(null)
              } else if (
                chunk.event === RunEvent.RunCompleted ||
                chunk.event === RunEvent.TeamRunCompleted
              ) {
 +              setStreamingActivityMessage('')
 +              setPausedChatRun(null)
++              setRecoverableChatRun(null)
++              clearChatRunCursor(activeRun)
                setMessages((prevMessages) => {
                  const newMessages = prevMessages.map((message, index) => {
                    if (
-@@ -396,6 +748,7 @@ const useAIChatStreamHandler = () => {
+@@ -396,8 +1073,14 @@ const useAIChatStreamHandler = () => {
              }
            },
            onError: (error) => {
 +            setStreamingActivityMessage('')
              updateMessagesWithErrorState()
              setStreamingErrorMessage(error.message)
++            const canResume =
++              canRecoverStreamError(error) &&
++              readChatRunCursor(activeRun) !== undefined
++            setRecoverableChatRun(canResume ? activeRun : null)
++            if (!canResume) clearChatRunCursor(activeRun)
              if (newSessionId) {
-@@ -410,6 +763,7 @@ const useAIChatStreamHandler = () => {
+               setSessionsData(
+                 (prevSessionsData) =>
+@@ -410,10 +1093,16 @@ const useAIChatStreamHandler = () => {
            onComplete: () => {}
          })
        } catch (error) {
 +        setStreamingActivityMessage('')
          updateMessagesWithErrorState()
-         setStreamingErrorMessage(
-           error instanceof Error ? error.message : String(error)
-@@ -423,8 +777,13 @@ const useAIChatStreamHandler = () => {
+-        setStreamingErrorMessage(
+-          error instanceof Error ? error.message : String(error)
+-        )
++        const streamError =
++          error instanceof Error ? error : new Error(String(error))
++        setStreamingErrorMessage(streamError.message)
++        const canResume =
++          canRecoverStreamError(streamError) &&
++          readChatRunCursor(activeRun) !== undefined
++        setRecoverableChatRun(canResume ? activeRun : null)
++        if (!canResume) clearChatRunCursor(activeRun)
+         if (newSessionId) {
+           setSessionsData(
+             (prevSessionsData) =>
+@@ -423,8 +1112,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
@@ -12216,12 +12624,13 @@ index cff3c9a..ebae5b5 100644
        }
      },
      [
-@@ -438,16 +797,21 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +1132,28 @@ const useAIChatStreamHandler = () => {
        teamId,
        mode,
        setStreamingErrorMessage,
 +      setStreamingActivityMessage,
 +      setPausedChatRun,
++      setRecoverableChatRun,
        setIsStreaming,
 +      setStreamController,
 +      setActiveChatRun,
@@ -12235,7 +12644,13 @@ index cff3c9a..ebae5b5 100644
    )
  
 -  return { handleStreamResponse }
-+  return { handleStreamResponse, continuePausedRun, stopRun, isStopping }
++  return {
++    handleStreamResponse,
++    continuePausedRun,
++    resumeInterruptedRun,
++    stopRun,
++    isStopping
++  }
  }
  
  export default useAIChatStreamHandler
@@ -12605,7 +13020,7 @@ index 947eaf0..5e9d2bb 100644
  
  export default useSessionLoader
 diff --git a/src/store.ts b/src/store.ts
-index 4cb1b8b..d18cb64 100644
+index 4cb1b8b..7c0f03e 100644
 --- a/src/store.ts
 +++ b/src/store.ts
 @@ -8,13 +8,25 @@ import {
@@ -12636,7 +13051,7 @@ index 4cb1b8b..d18cb64 100644
    endpoints: {
      endpoint: string
      id__endpoint: string
-@@ -27,6 +39,14 @@ interface Store {
+@@ -27,6 +39,16 @@ interface Store {
    ) => void
    isStreaming: boolean
    setIsStreaming: (isStreaming: boolean) => void
@@ -12646,12 +13061,14 @@ index 4cb1b8b..d18cb64 100644
 +  setActiveChatRun: (activeChatRun: ActiveChatRun | null) => void
 +  pausedChatRun: ActiveChatRun | null
 +  setPausedChatRun: (pausedChatRun: ActiveChatRun | null) => void
++  recoverableChatRun: ActiveChatRun | null
++  setRecoverableChatRun: (recoverableChatRun: ActiveChatRun | null) => void
 +  isStoppingRun: boolean
 +  setIsStoppingRun: (isStoppingRun: boolean) => void
    isEndpointActive: boolean
    setIsEndpointActive: (isActive: boolean) => void
    isEndpointLoading: boolean
-@@ -39,6 +59,7 @@ interface Store {
+@@ -39,6 +61,7 @@ interface Store {
    selectedEndpoint: string
    setSelectedEndpoint: (selectedEndpoint: string) => void
    authToken: string
@@ -12659,7 +13076,7 @@ index 4cb1b8b..d18cb64 100644
    setAuthToken: (authToken: string) => void
    agents: AgentDetails[]
    setAgents: (agents: AgentDetails[]) => void
-@@ -56,6 +77,8 @@ interface Store {
+@@ -56,6 +79,8 @@ interface Store {
    ) => void
    isSessionsLoading: boolean
    setIsSessionsLoading: (isSessionsLoading: boolean) => void
@@ -12668,7 +13085,7 @@ index 4cb1b8b..d18cb64 100644
  }
  
  export const useStore = create<Store>()(
-@@ -68,10 +91,21 @@ export const useStore = create<Store>()(
+@@ -68,10 +93,24 @@ export const useStore = create<Store>()(
        streamingErrorMessage: '',
        setStreamingErrorMessage: (streamingErrorMessage) =>
          set(() => ({ streamingErrorMessage })),
@@ -12685,12 +13102,15 @@ index 4cb1b8b..d18cb64 100644
 +      setActiveChatRun: (activeChatRun) => set(() => ({ activeChatRun })),
 +      pausedChatRun: null,
 +      setPausedChatRun: (pausedChatRun) => set(() => ({ pausedChatRun })),
++      recoverableChatRun: null,
++      setRecoverableChatRun: (recoverableChatRun) =>
++        set(() => ({ recoverableChatRun })),
 +      isStoppingRun: false,
 +      setIsStoppingRun: (isStoppingRun) => set(() => ({ isStoppingRun })),
        isEndpointActive: false,
        setIsEndpointActive: (isActive) =>
          set(() => ({ isEndpointActive: isActive })),
-@@ -89,7 +123,32 @@ export const useStore = create<Store>()(
+@@ -89,7 +128,33 @@ export const useStore = create<Store>()(
        setSelectedEndpoint: (selectedEndpoint) =>
          set(() => ({ selectedEndpoint })),
        authToken: '',
@@ -12709,6 +13129,7 @@ index 4cb1b8b..d18cb64 100644
 +            streamController: null,
 +            activeChatRun: null,
 +            pausedChatRun: null,
++            recoverableChatRun: null,
 +            isStoppingRun: false,
 +            streamingErrorMessage: '',
 +            streamingActivityMessage: '',
@@ -12724,7 +13145,7 @@ index 4cb1b8b..d18cb64 100644
        agents: [],
        setAgents: (agents) => set({ agents }),
        teams: [],
-@@ -108,7 +167,9 @@ export const useStore = create<Store>()(
+@@ -108,7 +173,9 @@ export const useStore = create<Store>()(
          })),
        isSessionsLoading: false,
        setIsSessionsLoading: (isSessionsLoading) =>
@@ -12736,10 +13157,26 @@ index 4cb1b8b..d18cb64 100644
      {
        name: 'endpoint-storage',
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..d2d92e4 100644
+index bd29c3a..8df90fe 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
-@@ -234,6 +234,7 @@ export type WorkflowStepType =
+@@ -137,6 +137,7 @@ export interface RunResponseContent {
+   metrics?: object
+   model?: string
+   run_id?: string
++  event_index?: number
+   agent_id?: string
+   session_id?: string
+   tool?: ToolCall
+@@ -159,6 +160,7 @@ export interface RunResponse {
+   metrics?: object
+   model?: string
+   run_id?: string
++  event_index?: number
+   agent_id?: string
+   session_id?: string
+   tool?: ToolCall
+@@ -234,6 +236,7 @@ export type WorkflowStepType =
    | 'executor'
    | 'condition'
    | 'parallel'
@@ -12747,7 +13184,7 @@ index bd29c3a..d2d92e4 100644
  
  export interface WorkflowStepDefinition {
    name: string
-@@ -251,20 +252,102 @@ export interface WorkflowSummary {
+@@ -251,20 +254,102 @@ export interface WorkflowSummary {
  
  export interface WorkflowDefinition extends WorkflowSummary {
    steps: WorkflowStepDefinition[]
@@ -12851,7 +13288,7 @@ index bd29c3a..d2d92e4 100644
  export interface FactoryAgentDefinition {
    id: string
    name: string
-@@ -297,6 +380,7 @@ export interface FactoryTeamDefinition {
+@@ -297,6 +382,7 @@ export interface FactoryTeamDefinition {
  export interface RuntimeTool {
    name?: string
    description?: string
@@ -12859,7 +13296,7 @@ index bd29c3a..d2d92e4 100644
  }
  
  export interface RuntimeToolCollection {
-@@ -358,6 +442,46 @@ export interface SessionEntry {
+@@ -358,6 +444,46 @@ export interface SessionEntry {
    session_name: string
    created_at: number
    updated_at?: number
@@ -12906,7 +13343,7 @@ index bd29c3a..d2d92e4 100644
  }
  
  export interface Pagination {
-@@ -365,13 +489,184 @@ export interface Pagination {
+@@ -365,13 +491,184 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number
