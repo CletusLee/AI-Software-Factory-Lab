@@ -25,6 +25,10 @@
 | `GET /openapi.json` | 200 | OpenAPI 3.1.0; 95 paths, 136 HTTP operations, and 164 component schemas, including the local Factory extensions. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
 
+## 3.2.1 Agent/Team paused-run continuation contract (2026-12-05)
+
+A read-only GET of the live OpenAPI confirms `POST /agents/{agent_id}/runs/{run_id}/continue` and the corresponding Team route accept `application/x-www-form-urlencoded`. The UI sends only `stream=true`, `background=false`, optional `session_id`, and optional user-entered `input`; omitted fields such as Agent tool results and Team requirements are not invented. With `stream=true`, the documented 200 response is SSE. OpenAPI also documents 403 for a pending admin approval and 409 when a continuation is already queued or executing. The UI only exposes Continue after receiving `RunPaused` and matching the exact current endpoint/component/session/run context. No continue POST was sent; request handling and error states remain implementation-only.
+
 ## 3.2.1 live work-item extension refresh (2026-12-05)
 
 The refreshed OpenAPI inventory adds `GET /factory/work-items` with operation ID `factory_work_items_factory_work_items_get`, no parameters or request body, an inline response, and no operation-level `security` declaration. Through the deployed Agent UI proxy, an authorized GET returned 200 with two local work items (`INVENTORY-101`, `PAY-482`) and four scenario IDs (`fail`, `ready`, `stale`, `timeout`); a request without Authorization returned 401. The response is limited to IDs, titles, problem summaries, acceptance criteria, and scenario summaries.

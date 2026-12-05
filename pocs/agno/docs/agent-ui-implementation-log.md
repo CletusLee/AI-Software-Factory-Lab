@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Chat memory activity production image `10312f9e…`）
+## 最新接手點（2026-12-05；Agent／Team paused-run continue production image `6a02574f…`）
+
+### 2026-12-05 Agent／Team paused-run Continue
+
+- [x] **Paused-run context。** 收到 AgentOS `RunPaused` 時保留 exact endpoint、mode、component ID、run ID 與 session ID；Chat 顯示 paused notice。Continue 只有在目前 URL／選取 context 與全部欄位相同時才顯示，避免切換 Agent、Team、session、run 或 endpoint 後續錯 run。
+- [x] **明確續行。** 使用者按 Continue 後，可將 composer 文字當作 API `input`；Agent／Team endpoint 以 urlencoded `input`、`session_id`、`stream=true`、`background=false` 回傳 SSE，續行中仍可走既有 Stop/cancel。沒有自動 continue；未送出 continue POST。
+- [x] **OpenAPI／build／deploy。** Live OpenAPI GET 確認四個 Agent／Team continue／resume 路由；Continue request schemas 支援 optional `input` 與 `session_id`，200 可回 SSE，403 可能代表待審核，409 代表 continuation 已排入或正在執行。本次只實作 Continue，未送 POST。Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:6a02574fb7b22617ff4e3410cf435aa03f1532ee229c6bae571f0ec6184d0c83` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。
+- [ ] **仍待驗收。** 沒有 paused Agent／Team run 可供驗證 RunPaused event、按 Continue 後輸入／SSE、Stop 與 403／409 錯誤畫面；沒有啟動任何 run 或送出 POST。Agent／Team background resume 尚未實作。
+
+## 前次接手點（2026-12-05；Chat memory activity production image `10312f9e…`）
 
 ### 2026-12-05 Agent／Team memory activity from SSE
 

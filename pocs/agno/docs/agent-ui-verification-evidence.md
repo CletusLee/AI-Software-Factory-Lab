@@ -9,6 +9,13 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Agent/Team paused-run Continue
+
+- When Chat receives `RunPaused`, it retains the exact endpoint, component, mode, run, and session context and shows a Continue action only while that context still matches the current URL and selection. Optional composer text becomes the documented `input`; Agent/Team continuation uses urlencoded form data and streams SSE with `background=false`. The existing Stop action can cancel an active continuation.
+- A read-only live OpenAPI GET confirmed Agent/Team continue operations accept optional `input` and `session_id`, return SSE when requested, and may return 403 for pending admin approval or 409 when a continuation is already queued/running.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:6a02574fb7b22617ff4e3410cf435aa03f1532ee229c6bae571f0ec6184d0c83` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No Agent/Team run or continue POST was sent; the paused event, continuation stream, Stop, and 403/409 browser states remain unverified. Background run resume is not implemented.
+
 ### 2026-12-05 Agent/Team memory update activity
 
 - AgentOS memory SSE events (`UpdatingMemory`, Agent memory update started/completed, and Team memory update started/completed) now show an activity label beside the latest Agent response. Chat clears it on content, run completion/error/cancellation, stream failure, and auth reset.
