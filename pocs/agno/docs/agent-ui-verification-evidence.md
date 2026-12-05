@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Chat stream HTTP error response handling
+
+- Non-2xx Chat stream responses now preserve HTTP status/status text and parse JSON `detail`, `message`, or `error`; when the body is plain text, its contents are shown instead of a JSON parser exception. Displayed detail is capped at 500 characters.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:5def4d760c7562bacbc03f68ff68b5df0860a92c0a5428ebfb81f4e4c495bbc0` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No run POST or injected stream error response was used, so JSON/plain-text 4xx/5xx rendering still needs a controlled live probe.
+
 ### 2026-12-05 partial Chat response on stream errors
 
 - When an Agent message has received content before a stream error, the Chat renderer now keeps the partial text, audio transcript, and multimedia visible with the error notice. An empty errored message shows the error rather than an indefinite thinking loader.

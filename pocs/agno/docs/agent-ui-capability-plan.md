@@ -10,6 +10,7 @@
 - [x] 2026-12-05 更換或清除 AgentOS Token 前也先取消 active run；取消失敗會保留舊 Token 和串流，取消成功才清除 endpoint-bound 對話狀態。production build 與部署完成，live cancel 尚待用明確 run 驗收。
 - [x] 2026-12-05 開始 New Chat、切換 Agent／Team mode 或 component、載入其他 Session 前都會先取消目前 run；取消失敗時保留原對話／選取。Session 載入成功後才提交 URL 與選取狀態；刪除執行中的 Session 前需有可用 run ID 並成功取消。
 - [x] 2026-12-05 SSE 發生網路／stream error 時，Chat 會在錯誤提示旁繼續呈現已收到的文字、音訊轉錄及多媒體；中斷前內容不再被錯誤畫面隱藏。production build／部署完成，沒有發出 run。
+- [x] 2026-12-05 Chat 對 stream POST 的非 2xx 回應可讀取 JSON detail／message／error 或純文字 body，錯誤提示保留 AgentOS HTTP status，避免把 proxy 純文字 body 誤報為 JSON parse error。production build／部署完成，尚未注入錯誤 response。
 - [x] 2026-12-05 Continuous Improvement 已保存 Workflow run 可由 Runs 的「View workflow path」直達 Graph；URL 保留 workflow、db、session 與 run 識別。現有 run 的 6 個唯一 step results 均映射為 COMPLETED，Browser Back 回復原 Runs 的 session／run 詳情。
 - [x] 2026-12-05 單一 configured DB 的唯讀 Workflow run census：29 sessions／29 runs，全數 top-level `COMPLETED`；66 step results 中 65 個 `success=true`，1 個 PAY-482 Improvement 的 Observability result `success=false` 且有 error。API 使用 `success`／`error`／`is_paused` 表示 step 結果，非通用 `status` 欄位；未執行模型／Workflow。詳見 [API 契約](agentos-api-contract.md#2026-12-05-workflow-saved-run-metadata-census)。
 - [x] 2026-12-05 Workflow Graph 的 saved-run banner 已部署結果摘要：依目前 definition 的全部節點計數，分列唯一映射、completed、error、paused、recorded、no result 與 ambiguous，並顯示 API 回傳的 step-result 筆數。選取節點時，Inspector 顯示唯一匹配 result 的 status、error、executor 與 step-run ID（欄位有回傳時）；無匹配或名稱歧義時說明原因。Runs 詳情另彙總 step outcomes，run-level status 與 step-level failures 可同頁檢視。
@@ -93,6 +94,7 @@
   - [x] 2026-12-05 更新或清除 Token 前沿用同一 active run cancellation；取消失敗時不套用新憑證。未送 run/cancel POST。
   - [x] 2026-12-05 New Chat、元件／mode 選擇和 Session 載入／刪除共用 cancellation gate，避免未完成的 SSE 將後續 chunk 寫入已切換的對話；Session GET 失敗不會提交新 URL 選取。
   - [x] 2026-12-05 Agent 訊息中斷時仍呈現已收到的部分回答與 multimedia/transcript，並附上串流錯誤提示。
+  - [x] 2026-12-05 stream POST 錯誤支援 JSON 與純文字 response body，保留 HTTP 狀態碼並限制呈現長度。
   - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、cancel response、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。

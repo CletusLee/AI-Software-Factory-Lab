@@ -2,7 +2,15 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；partial Chat response production image `2474bd72…`）
+## 最新接手點（2026-12-05；stream error parsing production image `5def4d76…`）
+
+### 2026-12-05 Chat stream HTTP error parsing production image `5def4d76…`
+
+- [x] **非 2xx response。** Chat stream reader 讀取 response text，優先採 JSON `detail`／`message`／`error`，否則採 response body 純文字，並把 HTTP status／status text 一起顯示；錯誤詳情最多 500 字元。包含 proxy／gateway 回傳 HTML 或 plain text 的情況，不再只顯示 JSON parser exception。
+- [x] **建置／部署。** Docker patch check/apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:5def4d760c7562bacbc03f68ff68b5df0860a92c0a5428ebfb81f4e4c495bbc0` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均回 HTTP 200。未送出 run POST。
+- [ ] **仍待驗收。** 本次沒有 fixture 注入 JSON／純文字 stream 4xx/5xx；訊息組合與實際 error body 顯示仍待受控 stream probe。
+
+## 前次接手點（2026-12-05；partial Chat response production image `2474bd72…`）
 
 ### 2026-12-05 interrupted Chat response rendering production image `2474bd72…`
 

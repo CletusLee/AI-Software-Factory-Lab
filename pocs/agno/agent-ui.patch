@@ -11302,7 +11302,7 @@ index 0000000..47c2dfa
 +
 +export default WorkflowRunLauncher
 diff --git a/src/hooks/useAIResponseStream.tsx b/src/hooks/useAIResponseStream.tsx
-index c4390e7..04b2b30 100644
+index c4390e7..2245e22 100644
 --- a/src/hooks/useAIResponseStream.tsx
 +++ b/src/hooks/useAIResponseStream.tsx
 @@ -181,6 +181,7 @@ export default function useAIResponseStream() {
@@ -11321,7 +11321,7 @@ index c4390e7..04b2b30 100644
          onChunk,
          onError,
          onComplete
-@@ -210,7 +212,8 @@ export default function useAIResponseStream() {
+@@ -210,12 +212,43 @@ export default function useAIResponseStream() {
            body:
              requestBody instanceof FormData
                ? requestBody
@@ -11331,14 +11331,59 @@ index c4390e7..04b2b30 100644
          })
  
          if (!response.ok) {
-@@ -242,6 +245,7 @@ export default function useAIResponseStream() {
+-          const errorData = await response.json()
+-          throw errorData
++          const responseText = (await response.text()).trim()
++          let detail = responseText
++
++          if (responseText) {
++            try {
++              const payload: unknown = JSON.parse(responseText)
++              if (typeof payload === 'object' && payload !== null) {
++                const errorPayload = payload as Record<string, unknown>
++                const value =
++                  errorPayload.detail ??
++                  errorPayload.message ??
++                  errorPayload.error
++                if (value !== undefined) {
++                  detail =
++                    typeof value === 'string' ? value : JSON.stringify(value)
++                }
++              } else if (typeof payload === 'string') {
++                detail = payload
++              }
++            } catch {
++              // Proxies and gateways may return plain text instead of JSON.
++            }
++          }
++
++          const statusText = response.statusText
++            ? ` ${response.statusText}`
++            : ''
++          throw new Error(
++            `AgentOS returned ${response.status}${statusText}${
++              detail ? `: ${detail.slice(0, 500)}` : ''
++            }`
++          )
+         }
+         if (!response.body) {
+           throw new Error('No response body')
+@@ -242,7 +275,14 @@ export default function useAIResponseStream() {
          }
          await processStream()
        } catch (error) {
+-        if (typeof error === 'object' && error !== null && 'detail' in error) {
 +        if (signal?.aborted) return
-         if (typeof error === 'object' && error !== null && 'detail' in error) {
++        if (error instanceof Error) {
++          onError(error)
++        } else if (
++          typeof error === 'object' &&
++          error !== null &&
++          'detail' in error
++        ) {
            onError(new Error(String(error.detail)))
          } else {
+           onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
 index cff3c9a..9e3e075 100644
 --- a/src/hooks/useAIStreamHandler.tsx
