@@ -6233,10 +6233,10 @@ index 0000000..fe92abb
 +export default Overview
 diff --git a/src/components/runs/RunExplorer.tsx b/src/components/runs/RunExplorer.tsx
 new file mode 100755
-index 0000000..31e5c27
+index 0000000..26a0ec2
 --- /dev/null
 +++ b/src/components/runs/RunExplorer.tsx
-@@ -0,0 +1,1290 @@
+@@ -0,0 +1,1314 @@
 +'use client'
 +
 +import { useEffect, useState } from 'react'
@@ -6383,6 +6383,30 @@ index 0000000..31e5c27
 +  if (step.success === true) return 'COMPLETED'
 +  if (step.success === false) return 'FAILED'
 +  return 'RECORDED'
++}
++
++const STEP_OUTCOME_ORDER = [
++  'COMPLETED',
++  'FAILED',
++  'PAUSED',
++  'STOPPED',
++  'RECORDED'
++]
++
++const summarizeStepOutcomes = (steps?: WorkflowStepResult[] | null) => {
++  if (!steps?.length) return 'No results'
++
++  const counts = new Map<string, number>()
++  steps.forEach((step) => {
++    const status = stepStatus(step)
++    counts.set(status, (counts.get(status) || 0) + 1)
++  })
++
++  const outcomes = STEP_OUTCOME_ORDER.flatMap((status) => {
++    const count = counts.get(status)
++    return count ? [`${count} ${status.toLocaleLowerCase()}`] : []
++  })
++  return `${steps.length} total · ${outcomes.join(' · ')}`
 +}
 +
 +const RunExplorer = () => {
@@ -6864,7 +6888,7 @@ index 0000000..31e5c27
 +  const runSummary = runDetails
 +    ? componentType === 'workflow'
 +      ? [
-+          ['Step results', countValue(runDetails.step_results)],
++          ['Step outcomes', summarizeStepOutcomes(runDetails.step_results)],
 +          ['Executor runs', countValue(runDetails.step_executor_runs)],
 +          ['Events', countValue(runDetails.events)],
 +          [

@@ -2,11 +2,12 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；production image `754f8972…`）
+## 最新接手點（2026-12-05；production image `16741870…`）
 
 - [x] **Workflow Graph saved-run 摘要。** 選取 saved run 後，banner 依目前 Workflow definition 的所有節點彙整唯一映射數、COMPLETED、ERROR、PAUSED、RECORDED、無匹配結果與 AMBIGUOUS，並列出 API 回傳的 saved step-result 總數。未匹配可能是未走到的分支或目前定義中不存在的節點，不代表失敗。只沿用既有 `step_results` 與名稱映射規則，沒有改 AgentOS API 契約。
 - [x] **Workflow Graph per-step run details。** 選取節點後 Inspector 顯示唯一匹配的 saved result status；若有回傳則列出 error、executor、step-run ID。Ambiguous／無匹配結果保留說明，不猜測。沒有把完整 step content/input/output 展開，也沒有更動 API。
-- [x] **建置與部署。** Docker `git apply --check`／apply、Next production compile、lint/typecheck 與 static generation 通過；image `sha256:754f897283aca18b597a94b0e82835b4b0ccfca2bd1bfb24876d60aa340b52ff` 已部署，只替換 Agent UI container。等待 Next 啟動完成後 `/` 與 `/api/agentos/health` 均回 HTTP 200；fixture／dev orphan containers 保留。未新增或執行測試。
+- [x] **Runs step-outcome summary。** Workflow Runs 詳情的摘要卡由單純 step-result 筆數改為總數加各 outcome 數量（completed／failed／paused／stopped／recorded），可直接對照 run-level status；沒有呼叫寫入 endpoint。
+- [x] **建置與部署。** Docker `git apply --check`／apply、Next production compile、lint/typecheck 與 static generation 通過；image `sha256:1674187091e652d4cc2a62f6df0ab7feb2e82b23a2de6f8584649207a29e8512` 已部署，只替換 Agent UI container。等待 Next 啟動完成後 `/` 與 `/api/agentos/health` 均回 HTTP 200；fixture／dev orphan containers 保留。未新增或執行測試。
 - [ ] **Partial/error Graph 瀏覽器驗收。** 真實 census 有 top-level COMPLETED 但一個 step `success=false` 的 saved run；本次 in-app browser 沒有 Token，且 loopback 臨時橋接 port 無法由 browser 連線，故沒有宣稱已驗 banner 實際呈現。Token 未寫入文件、URL 或工具輸出；之後可在授權 UI session 驗收。
 
 ## 前次接手點（2026-12-05；production image `c67ae828…`）

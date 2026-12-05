@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Runs step-outcome summary deployment
+
+- Workflow Runs 詳情摘要卡顯示 saved step results 的總數與 outcome 分布：completed、failed、paused、stopped、recorded；無結果時顯示 `No results`。此資料獨立於上方 run-level badge，用來凸顯 top-level `COMPLETED` 仍可能包含 failed step。
+- Docker patch apply、Next production build（含 lint/type checks 與 static generation）成功。Image `sha256:1674187091e652d4cc2a62f6df0ab7feb2e82b23a2de6f8584649207a29e8512` 只替換 `factory-agent-ui`；Next ready 後 `/` 與 `/api/agentos/health` 均回 HTTP 200。未新增或執行測試。
+- 本次沒有 browser auth session，因此未取得 Runs 詳情畫面證據。依既有 census 的失敗 step 樣本可核對資料契約，但此新摘要在瀏覽器中的呈現仍待驗。
+
 ### 2026-12-05 saved-run step inspector deployment
 
 - Workflow Graph step inspector now shows the uniquely matched saved result status and, when returned, `error`, `executor_name`, `executor_type`, and `step_run_id`. Ambiguous and unmatched results explain why no result is shown; unmatched is not presented as a failure.
