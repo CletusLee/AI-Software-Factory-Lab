@@ -1,7 +1,5 @@
 diff --git a/src/api/os.ts b/src/api/os.ts
-old mode 100644
-new mode 100755
-index 83fd325..d9cd902
+index 83fd325..24b990c 100644
 --- a/src/api/os.ts
 +++ b/src/api/os.ts
 @@ -1,14 +1,33 @@
@@ -829,7 +827,7 @@ index 83fd325..d9cd902
 +      throw new Error('Run date filters must contain valid date and time values.')
 +    }
 +    return String(Math.floor(milliseconds / 1000))
-   }
++  }
 +  const queryParams = new URLSearchParams({ type })
 +  if (dbId) queryParams.set('db_id', dbId)
 +  if (filters.createdAfter) queryParams.set('created_after', toUnixSeconds(filters.createdAfter))
@@ -843,7 +841,7 @@ index 83fd325..d9cd902
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
-+  }
+   }
 +
 +  return response.json()
 +}
@@ -938,7 +936,7 @@ index 83fd325..d9cd902
      return []
    }
  }
-@@ -251,14 +1044,206 @@ export const getWorkflowsAPI = async (
+@@ -251,14 +1044,248 @@ export const getWorkflowsAPI = async (
    return response.json()
  }
  
@@ -1050,6 +1048,48 @@ index 83fd325..d9cd902
 +  })
 +}
 +
++const postRunCancellation = (
++  endpoint: string,
++  sessionId?: string,
++  authToken?: string
++): Promise<Response> => {
++  const url = new URL(
++    endpoint,
++    typeof window === 'undefined' ? 'http://localhost' : window.location.origin
++  )
++  if (sessionId) url.searchParams.set('session_id', sessionId)
++  return fetch(url.toString(), {
++    method: 'POST',
++    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined
++  })
++}
++
++export const cancelAgentRunAPI = (
++  endpoint: string,
++  agentId: string,
++  runId: string,
++  sessionId?: string,
++  authToken?: string
++): Promise<Response> =>
++  postRunCancellation(
++    APIRoutes.CancelAgentRun(endpoint, agentId, runId),
++    sessionId,
++    authToken
++  )
++
++export const cancelTeamRunAPI = (
++  endpoint: string,
++  teamId: string,
++  runId: string,
++  sessionId?: string,
++  authToken?: string
++): Promise<Response> =>
++  postRunCancellation(
++    APIRoutes.CancelTeamRun(endpoint, teamId, runId),
++    sessionId,
++    authToken
++  )
++
 +export const resumeWorkflowRunAPI = (
 +  endpoint: string,
 +  workflowId: string,
@@ -1147,7 +1187,7 @@ index 83fd325..d9cd902
      {
        method: 'GET',
        headers: createHeaders(authToken),
-@@ -274,7 +1259,8 @@ export const getWorkflowDefinitionAPI = async (
+@@ -274,7 +1301,8 @@ export const getWorkflowDefinitionAPI = async (
      )
    }
  
@@ -1157,7 +1197,7 @@ index 83fd325..d9cd902
  }
  
  export const getFactoryRevisionAPI = async (
-@@ -295,6 +1281,62 @@ export const getFactoryRevisionAPI = async (
+@@ -295,6 +1323,62 @@ export const getFactoryRevisionAPI = async (
    return response.json()
  }
  
@@ -1221,12 +1261,10 @@ index 83fd325..d9cd902
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
-old mode 100644
-new mode 100755
-index 0bbf6af..386d9dc
+index 0bbf6af..849188c 100644
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,88 @@
+@@ -1,29 +1,98 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1269,6 +1307,11 @@ index 0bbf6af..386d9dc
 -  GetSessions: (agentOSUrl: string) => `${agentOSUrl}/sessions`,
 +    api(agentOSUrl, `/factory/agents/${encodeURIComponent(agentId)}`),
 +  AgentRun: (agentOSUrl: string) => api(agentOSUrl, '/agents/{agent_id}/runs'),
++  CancelAgentRun: (agentOSUrl: string, agentId: string, runId: string) =>
++    api(
++      agentOSUrl,
++      `/agents/${encodeURIComponent(agentId)}/runs/${encodeURIComponent(runId)}/cancel`
++    ),
 +  Status: (agentOSUrl: string) => api(agentOSUrl, '/health'),
 +  GetSessions: (agentOSUrl: string) => api(agentOSUrl, '/sessions'),
 +  GetMemories: (agentOSUrl: string) => api(agentOSUrl, '/memories'),
@@ -1330,12 +1373,17 @@ index 0bbf6af..386d9dc
    TeamRun: (agentOSUrl: string, teamId: string) =>
 -    `${agentOSUrl}/teams/${teamId}/runs`,
 +    api(agentOSUrl, `/teams/${teamId}/runs`),
++  CancelTeamRun: (agentOSUrl: string, teamId: string, runId: string) =>
++    api(
++      agentOSUrl,
++      `/teams/${encodeURIComponent(teamId)}/runs/${encodeURIComponent(runId)}/cancel`
++    ),
    DeleteTeamSession: (agentOSUrl: string, teamId: string, sessionId: string) =>
 -    `${agentOSUrl}/v1//teams/${teamId}/sessions/${sessionId}`
 +    api(agentOSUrl, `/v1//teams/${teamId}/sessions/${sessionId}`)
  }
 diff --git a/src/app/api/agentos/[...path]/route.ts b/src/app/api/agentos/[...path]/route.ts
-new file mode 100755
+new file mode 100644
 index 0000000..15cf8dc
 --- /dev/null
 +++ b/src/app/api/agentos/[...path]/route.ts
@@ -2004,10 +2052,81 @@ index 5caf751..521f379 100644
          <ChatInput />
        </div>
      </main>
+diff --git a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
+index 85272e7..d550ee1 100644
+--- a/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
++++ b/src/components/chat/ChatArea/ChatInput/ChatInput.tsx
+@@ -11,11 +11,29 @@ import Icon from '@/components/ui/icon'
+ const ChatInput = () => {
+   const { chatInputRef } = useStore()
+ 
+-  const { handleStreamResponse } = useAIChatStreamHandler()
++  const { handleStreamResponse, stopRun, isStopping } = useAIChatStreamHandler()
+   const [selectedAgent] = useQueryState('agent')
+   const [teamId] = useQueryState('team')
+   const [inputMessage, setInputMessage] = useState('')
+   const isStreaming = useStore((state) => state.isStreaming)
++  const handleStop = async () => {
++    try {
++      const result = await stopRun()
++      if (result === 'cancelled') {
++        toast.success('Run cancelled')
++      } else if (result === 'local-only') {
++        toast.warning(
++          'Chat stream stopped locally. The AgentOS run may still be running because its run ID was not received.'
++        )
++      }
++    } catch (error) {
++      toast.error(
++        `Unable to cancel run: ${
++          error instanceof Error ? error.message : String(error)
++        }`
++      )
++    }
++  }
+   const handleSubmit = async () => {
+     if (!inputMessage.trim()) return
+ 
+@@ -54,16 +72,27 @@ const ChatInput = () => {
+         disabled={!(selectedAgent || teamId)}
+         ref={chatInputRef}
+       />
+-      <Button
+-        onClick={handleSubmit}
+-        disabled={
+-          !(selectedAgent || teamId) || !inputMessage.trim() || isStreaming
+-        }
+-        size="icon"
+-        className="rounded-xl bg-primary p-5 text-primaryAccent"
+-      >
+-        <Icon type="send" color="primaryAccent" />
+-      </Button>
++      {isStreaming ? (
++        <Button
++          onClick={handleStop}
++          disabled={isStopping}
++          variant="destructive"
++          className="rounded-xl px-4"
++        >
++          {isStopping ? 'Stopping…' : 'Stop'}
++        </Button>
++      ) : (
++        <Button
++          onClick={handleSubmit}
++          disabled={
++            !(selectedAgent || teamId) || !inputMessage.trim() || isStopping
++          }
++          size="icon"
++          className="rounded-xl bg-primary p-5 text-primaryAccent"
++        >
++          <Icon type="send" color="primaryAccent" />
++        </Button>
++      )}
+     </div>
+   )
+ }
 diff --git a/src/components/chat/ChatArea/MessageArea.tsx b/src/components/chat/ChatArea/MessageArea.tsx
-old mode 100644
-new mode 100755
-index 59671b8..9120858
+index 59671b8..9120858 100644
 --- a/src/components/chat/ChatArea/MessageArea.tsx
 +++ b/src/components/chat/ChatArea/MessageArea.tsx
 @@ -1,22 +1,53 @@
@@ -2169,9 +2288,7 @@ index 79152b1..eb44784 100644
    const handleSave = () => {
      const cleanToken = tokenValue.trim()
 diff --git a/src/components/chat/Sidebar/EntitySelector.tsx b/src/components/chat/Sidebar/EntitySelector.tsx
-old mode 100644
-new mode 100755
-index 80f3970..f3db215
+index 80f3970..f3db215 100644
 --- a/src/components/chat/Sidebar/EntitySelector.tsx
 +++ b/src/components/chat/Sidebar/EntitySelector.tsx
 @@ -27,6 +27,7 @@ export function EntitySelector() {
@@ -2271,9 +2388,7 @@ index a8d798c..425eecc 100644
        </div>
      </div>
 diff --git a/src/components/chat/Sidebar/Sessions/SessionItem.tsx b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
-old mode 100644
-new mode 100755
-index d64989e..76f7843
+index d64989e..76f7843 100644
 --- a/src/components/chat/Sidebar/Sessions/SessionItem.tsx
 +++ b/src/components/chat/Sidebar/Sessions/SessionItem.tsx
 @@ -27,6 +27,7 @@ const SessionItem = ({
@@ -2369,13 +2484,14 @@ index 88421f7..3d1f616 100644
            <div className="flex flex-col gap-y-1 pr-1">
              {sessionsData?.map((entry, idx) => (
 diff --git a/src/components/chat/Sidebar/Sidebar.tsx b/src/components/chat/Sidebar/Sidebar.tsx
-old mode 100644
-new mode 100755
-index 4968cbc..53f8372
+index 4968cbc..c15d338 100644
 --- a/src/components/chat/Sidebar/Sidebar.tsx
 +++ b/src/components/chat/Sidebar/Sidebar.tsx
-@@ -5,17 +5,17 @@ import { EntitySelector } from '@/components/chat/Sidebar/EntitySelector'
+@@ -3,19 +3,20 @@ import { Button } from '@/components/ui/button'
+ import { ModeSelector } from '@/components/chat/Sidebar/ModeSelector'
+ import { EntitySelector } from '@/components/chat/Sidebar/EntitySelector'
  import useChatActions from '@/hooks/useChatActions'
++import useAIChatStreamHandler from '@/hooks/useAIStreamHandler'
  import { useStore } from '@/store'
  import { motion, AnimatePresence } from 'framer-motion'
 -import { useState, useEffect } from 'react'
@@ -2395,7 +2511,7 @@ index 4968cbc..53f8372
  
  const ENDPOINT_PLACEHOLDER = 'NO ENDPOINT ADDED'
  const SidebarHeader = () => (
-@@ -43,6 +43,67 @@ const NewChatButton = ({
+@@ -43,6 +44,67 @@ const NewChatButton = ({
    </Button>
  )
  
@@ -2463,7 +2579,7 @@ index 4968cbc..53f8372
  const ModelDisplay = ({ model }: { model: string }) => (
    <div className="flex h-9 w-full items-center gap-3 rounded-xl border border-primary/15 bg-accent p-3 text-xs font-medium uppercase text-muted">
      {(() => {
-@@ -58,9 +119,21 @@ const Endpoint = () => {
+@@ -58,18 +120,30 @@ const Endpoint = () => {
      selectedEndpoint,
      isEndpointActive,
      setSelectedEndpoint,
@@ -2485,8 +2601,9 @@ index 4968cbc..53f8372
 +    activeView
    } = useStore()
    const { initialize } = useChatActions()
++  const { stopRun, isStopping } = useAIChatStreamHandler()
    const [isEditing, setIsEditing] = useState(false)
-@@ -68,8 +141,7 @@ const Endpoint = () => {
+   const [endpointValue, setEndpointValue] = useState('')
    const [isMounted, setIsMounted] = useState(false)
    const [isHovering, setIsHovering] = useState(false)
    const [isRotating, setIsRotating] = useState(false)
@@ -2496,11 +2613,36 @@ index 4968cbc..53f8372
  
    useEffect(() => {
      setEndpointValue(selectedEndpoint)
-@@ -85,14 +157,26 @@ const Endpoint = () => {
+@@ -80,19 +154,51 @@ const Endpoint = () => {
+     isActive ? 'bg-positive' : 'bg-destructive'
+ 
+   const handleSave = async () => {
++    if (isStopping) return
+     if (!isValidUrl(endpointValue)) {
+       toast.error('Please enter a valid URL')
        return
      }
      const cleanEndpoint = endpointValue.replace(/\/$/, '').trim()
 +    if (cleanEndpoint !== selectedEndpoint) {
++      if (streamController) {
++        try {
++          const result = await stopRun()
++          if (result === 'local-only') {
++            toast.warning(
++              'Chat stream stopped locally. The AgentOS run may still be running because its run ID was not received.'
++            )
++          } else if (result === 'cancelled') {
++            toast.success('Run cancelled before changing AgentOS endpoint')
++          }
++        } catch (error) {
++          toast.error(
++            `Unable to cancel the active run: ${
++              error instanceof Error ? error.message : String(error)
++            }`
++          )
++          return
++        }
++      }
 +      streamController?.abort()
 +      setStreamController(null)
 +      setIsStreaming(false)
@@ -2528,7 +2670,15 @@ index 4968cbc..53f8372
    }
  
    const handleCancel = () => {
-@@ -186,6 +270,7 @@ const Endpoint = () => {
+@@ -132,6 +238,7 @@ const Endpoint = () => {
+             variant="ghost"
+             size="icon"
+             onClick={handleSave}
++            disabled={isStopping}
+             className="hover:cursor-pointer hover:bg-transparent"
+           >
+             <Icon type="save" size="xs" />
+@@ -186,6 +293,7 @@ const Endpoint = () => {
              variant="ghost"
              size="icon"
              onClick={handleRefresh}
@@ -2536,7 +2686,7 @@ index 4968cbc..53f8372
              className="hover:cursor-pointer hover:bg-transparent"
            >
              <motion.div
-@@ -202,35 +287,118 @@ const Endpoint = () => {
+@@ -202,35 +310,118 @@ const Endpoint = () => {
    )
  }
  
@@ -2667,7 +2817,7 @@ index 4968cbc..53f8372
  
    const handleNewChat = () => {
      clearChat()
-@@ -238,13 +406,23 @@ const Sidebar = ({
+@@ -238,13 +429,23 @@ const Sidebar = ({
    }
  
    return (
@@ -2697,7 +2847,7 @@ index 4968cbc..53f8372
          onClick={() => setIsCollapsed(!isCollapsed)}
          className="absolute right-2 top-2 z-10 p-1"
          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-@@ -257,7 +435,41 @@ const Sidebar = ({
+@@ -257,7 +458,41 @@ const Sidebar = ({
            className={`transform ${isCollapsed ? 'rotate-180' : 'rotate-0'}`}
          />
        </motion.button>
@@ -2739,7 +2889,7 @@ index 4968cbc..53f8372
          className="w-60 space-y-5"
          initial={{ opacity: 0, x: -20 }}
          animate={{ opacity: isCollapsed ? 0 : 1, x: isCollapsed ? -20 : 0 }}
-@@ -274,7 +486,16 @@ const Sidebar = ({
+@@ -274,7 +509,16 @@ const Sidebar = ({
          >
            <Button
              variant="ghost"
@@ -2757,7 +2907,7 @@ index 4968cbc..53f8372
              aria-pressed={activeView === 'chat'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'chat' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -283,7 +504,7 @@ const Sidebar = ({
+@@ -283,7 +527,7 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -2766,7 +2916,7 @@ index 4968cbc..53f8372
              aria-pressed={activeView === 'workflows'}
              className={`h-9 rounded-xl text-xs uppercase ${activeView === 'workflows' ? 'bg-accent text-primary' : 'text-muted'}`}
            >
-@@ -292,25 +513,70 @@ const Sidebar = ({
+@@ -292,25 +536,70 @@ const Sidebar = ({
            </Button>
            <Button
              variant="ghost"
@@ -2840,7 +2990,7 @@ index 4968cbc..53f8372
              {isEndpointActive && activeView === 'chat' && (
                <>
                  <motion.div
-@@ -335,7 +601,7 @@ const Sidebar = ({
+@@ -335,7 +624,7 @@ const Sidebar = ({
                      <>
                        <ModeSelector />
                        <EntitySelector />
@@ -2849,7 +2999,7 @@ index 4968cbc..53f8372
                          <ModelDisplay model={selectedModel} />
                        )}
                      </>
-@@ -347,7 +613,8 @@ const Sidebar = ({
+@@ -347,7 +636,8 @@ const Sidebar = ({
            </>
          )}
        </motion.div>
@@ -6501,7 +6651,7 @@ index 0000000..fe92abb
 +
 +export default Overview
 diff --git a/src/components/runs/RunExplorer.tsx b/src/components/runs/RunExplorer.tsx
-new file mode 100755
+new file mode 100644
 index 0000000..26a0ec2
 --- /dev/null
 +++ b/src/components/runs/RunExplorer.tsx
@@ -8623,9 +8773,7 @@ index 0000000..fd51fd0
 +
 +export default SystemExplorer
 diff --git a/src/components/workflows/WorkflowExplorer.tsx b/src/components/workflows/WorkflowExplorer.tsx
-old mode 100644
-new mode 100755
-index 0101ef9..19b8dc6
+index 0101ef9..19b8dc6 100644
 --- a/src/components/workflows/WorkflowExplorer.tsx
 +++ b/src/components/workflows/WorkflowExplorer.tsx
 @@ -1,6 +1,7 @@
@@ -9923,7 +10071,7 @@ index 0101ef9..19b8dc6
                </div>
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
 diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
-new file mode 100755
+new file mode 100644
 index 0000000..47c2dfa
 --- /dev/null
 +++ b/src/components/workflows/WorkflowRunLauncher.tsx
@@ -10911,12 +11059,35 @@ index c4390e7..04b2b30 100644
            onError(new Error(String(error.detail)))
          } else {
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-old mode 100644
-new mode 100755
-index cff3c9a..ef6ea35
+index cff3c9a..9e3e075 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
-@@ -17,6 +17,7 @@ const useAIChatStreamHandler = () => {
+@@ -1,6 +1,7 @@
+ import { useCallback } from 'react'
+ 
+ import { APIRoutes } from '@/api/routes'
++import { cancelAgentRunAPI, cancelTeamRunAPI } from '@/api/os'
+ 
+ import useChatActions from '@/hooks/useChatActions'
+ import { useStore } from '../store'
+@@ -11,12 +12,24 @@ import { ToolCall } from '@/types/os'
+ import { useQueryState } from 'nuqs'
+ import { getJsonMarkdown } from '@/lib/utils'
+ 
++type ActiveChatRun = {
++  endpoint: string
++  mode: 'agent' | 'team'
++  componentId: string | null
++  runId: string | null
++  sessionId: string | null
++}
++
+ const useAIChatStreamHandler = () => {
++  const isStopping = useStore((state) => state.isStoppingRun)
++  const setActiveChatRun = useStore((state) => state.setActiveChatRun)
++  const setIsStopping = useStore((state) => state.setIsStoppingRun)
+   const setMessages = useStore((state) => state.setMessages)
+   const { addMessage, focusChatInput } = useChatActions()
    const [agentId] = useQueryState('agent')
    const [teamId] = useQueryState('team')
    const [sessionId, setSessionId] = useQueryState('session')
@@ -10924,7 +11095,7 @@ index cff3c9a..ef6ea35
    const selectedEndpoint = useStore((state) => state.selectedEndpoint)
    const authToken = useStore((state) => state.authToken)
    const mode = useStore((state) => state.mode)
-@@ -24,6 +25,7 @@ const useAIChatStreamHandler = () => {
+@@ -24,9 +37,56 @@ const useAIChatStreamHandler = () => {
      (state) => state.setStreamingErrorMessage
    )
    const setIsStreaming = useStore((state) => state.setIsStreaming)
@@ -10932,7 +11103,56 @@ index cff3c9a..ef6ea35
    const setSessionsData = useStore((state) => state.setSessionsData)
    const { streamResponse } = useAIResponseStream()
  
-@@ -101,6 +103,10 @@ const useAIChatStreamHandler = () => {
++  const stopRun = useCallback(async () => {
++    const state = useStore.getState()
++    if (state.isStoppingRun) return 'inactive' as const
++
++    const controller = state.streamController
++    if (!controller) return 'inactive' as const
++
++    setIsStopping(true)
++    try {
++      const activeRun = useStore.getState().activeChatRun
++      if (!activeRun?.runId || !activeRun.componentId) {
++        controller.abort()
++        return 'local-only' as const
++      }
++
++      const response =
++        activeRun.mode === 'team'
++          ? await cancelTeamRunAPI(
++              activeRun.endpoint,
++              activeRun.componentId,
++              activeRun.runId,
++              activeRun.sessionId ?? undefined,
++              state.authToken
++            )
++          : await cancelAgentRunAPI(
++              activeRun.endpoint,
++              activeRun.componentId,
++              activeRun.runId,
++              activeRun.sessionId ?? undefined,
++              state.authToken
++            )
++
++      if (!response.ok) {
++        const detail = (await response.text()).trim()
++        throw new Error(
++          `AgentOS returned ${response.status}${detail ? `: ${detail}` : ''}`
++        )
++      }
++
++      controller.abort()
++      return 'cancelled' as const
++    } finally {
++      setIsStopping(false)
++    }
++  }, [setIsStopping])
++
+   const updateMessagesWithErrorState = useCallback(() => {
+     setMessages((prevMessages) => {
+       const newMessages = [...prevMessages]
+@@ -101,7 +161,20 @@ const useAIChatStreamHandler = () => {
  
    const handleStreamResponse = useCallback(
      async (input: string | FormData) => {
@@ -10941,33 +11161,70 @@ index cff3c9a..ef6ea35
 +      const streamController = new AbortController()
 +      setStreamController(streamController)
        setIsStreaming(true)
++      const endpointUrl = constructEndpointUrl(selectedEndpoint)
++      let activeRun: ActiveChatRun = {
++        endpoint: endpointUrl,
++        mode,
++        componentId: mode === 'team' ? teamId : agentId,
++        runId: null,
++        sessionId
++      }
++      setActiveChatRun(activeRun)
  
        const formData = input instanceof FormData ? input : new FormData()
-@@ -157,6 +163,7 @@ const useAIChatStreamHandler = () => {
+       if (typeof input === 'string') {
+@@ -140,8 +213,6 @@ const useAIChatStreamHandler = () => {
+       let lastContent = ''
+       let newSessionId = sessionId
+       try {
+-        const endpointUrl = constructEndpointUrl(selectedEndpoint)
+-
+         let RunUrl: string | null = null
+ 
+         if (mode === 'team' && teamId) {
+@@ -157,6 +228,8 @@ const useAIChatStreamHandler = () => {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
            setIsStreaming(false)
 +          setStreamController(null)
++          setActiveChatRun(null)
            return
          }
  
-@@ -173,7 +180,9 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +246,13 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
 +          signal: streamController.signal,
            onChunk: (chunk: RunResponse) => {
-+            if (chunk.run_id) setRunId(chunk.run_id)
++            if (chunk.run_id) {
++              activeRun = { ...activeRun, runId: chunk.run_id }
++              setActiveChatRun(activeRun)
++              setRunId(chunk.run_id)
++            }
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -423,8 +432,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +260,11 @@ const useAIChatStreamHandler = () => {
+               chunk.event === RunEvent.TeamReasoningStarted
+             ) {
+               newSessionId = chunk.session_id as string
++              activeRun = {
++                ...activeRun,
++                sessionId: chunk.session_id as string
++              }
++              setActiveChatRun(activeRun)
+               setSessionId(chunk.session_id as string)
+               if (
+                 (!sessionId || sessionId !== chunk.session_id) &&
+@@ -423,8 +507,12 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
 -        focusChatInput()
 -        setIsStreaming(false)
 +        if (useStore.getState().streamController === streamController) {
++          setActiveChatRun(null)
 +          setStreamController(null)
 +          focusChatInput()
 +          setIsStreaming(false)
@@ -10975,11 +11232,12 @@ index cff3c9a..ef6ea35
        }
      },
      [
-@@ -439,10 +451,12 @@ const useAIChatStreamHandler = () => {
+@@ -439,15 +527,18 @@ const useAIChatStreamHandler = () => {
        mode,
        setStreamingErrorMessage,
        setIsStreaming,
 +      setStreamController,
++      setActiveChatRun,
        focusChatInput,
        setSessionsData,
        sessionId,
@@ -10988,10 +11246,14 @@ index cff3c9a..ef6ea35
        processChunkToolCalls
      ]
    )
+ 
+-  return { handleStreamResponse }
++  return { handleStreamResponse, stopRun, isStopping }
+ }
+ 
+ export default useAIChatStreamHandler
 diff --git a/src/hooks/useChatActions.ts b/src/hooks/useChatActions.ts
-old mode 100644
-new mode 100755
-index ae7d8a8..3523dcd
+index ae7d8a8..3523dcd 100644
 --- a/src/hooks/useChatActions.ts
 +++ b/src/hooks/useChatActions.ts
 @@ -1,4 +1,4 @@
@@ -11232,12 +11494,21 @@ index 947eaf0..1dbf788 100644
  
    const getSession = useCallback(
 diff --git a/src/store.ts b/src/store.ts
-index 4cb1b8b..724c9ae 100644
+index 4cb1b8b..335f43e 100644
 --- a/src/store.ts
 +++ b/src/store.ts
-@@ -9,8 +9,10 @@ import {
+@@ -8,9 +8,19 @@ import {
+   type ChatMessage
  } from '@/types/os'
  
++type ActiveChatRun = {
++  endpoint: string
++  mode: 'agent' | 'team'
++  componentId: string | null
++  runId: string | null
++  sessionId: string | null
++}
++
  interface Store {
 -  activeView: 'chat' | 'workflows' | 'agents'
 -  setActiveView: (view: 'chat' | 'workflows' | 'agents') => void
@@ -11248,16 +11519,20 @@ index 4cb1b8b..724c9ae 100644
    hydrated: boolean
    setHydrated: () => void
    streamingErrorMessage: string
-@@ -27,6 +29,8 @@ interface Store {
+@@ -27,6 +37,12 @@ interface Store {
    ) => void
    isStreaming: boolean
    setIsStreaming: (isStreaming: boolean) => void
 +  streamController: AbortController | null
 +  setStreamController: (controller: AbortController | null) => void
++  activeChatRun: ActiveChatRun | null
++  setActiveChatRun: (activeChatRun: ActiveChatRun | null) => void
++  isStoppingRun: boolean
++  setIsStoppingRun: (isStoppingRun: boolean) => void
    isEndpointActive: boolean
    setIsEndpointActive: (isActive: boolean) => void
    isEndpointLoading: boolean
-@@ -39,6 +43,7 @@ interface Store {
+@@ -39,6 +55,7 @@ interface Store {
    selectedEndpoint: string
    setSelectedEndpoint: (selectedEndpoint: string) => void
    authToken: string
@@ -11265,7 +11540,7 @@ index 4cb1b8b..724c9ae 100644
    setAuthToken: (authToken: string) => void
    agents: AgentDetails[]
    setAgents: (agents: AgentDetails[]) => void
-@@ -56,6 +61,8 @@ interface Store {
+@@ -56,6 +73,8 @@ interface Store {
    ) => void
    isSessionsLoading: boolean
    setIsSessionsLoading: (isSessionsLoading: boolean) => void
@@ -11274,16 +11549,20 @@ index 4cb1b8b..724c9ae 100644
  }
  
  export const useStore = create<Store>()(
-@@ -72,6 +79,8 @@ export const useStore = create<Store>()(
+@@ -72,6 +91,12 @@ export const useStore = create<Store>()(
        setEndpoints: (endpoints) => set(() => ({ endpoints })),
        isStreaming: false,
        setIsStreaming: (isStreaming) => set(() => ({ isStreaming })),
 +      streamController: null,
 +      setStreamController: (streamController) => set(() => ({ streamController })),
++      activeChatRun: null,
++      setActiveChatRun: (activeChatRun) => set(() => ({ activeChatRun })),
++      isStoppingRun: false,
++      setIsStoppingRun: (isStoppingRun) => set(() => ({ isStoppingRun })),
        isEndpointActive: false,
        setIsEndpointActive: (isActive) =>
          set(() => ({ isEndpointActive: isActive })),
-@@ -89,7 +98,28 @@ export const useStore = create<Store>()(
+@@ -89,7 +114,30 @@ export const useStore = create<Store>()(
        setSelectedEndpoint: (selectedEndpoint) =>
          set(() => ({ selectedEndpoint })),
        authToken: '',
@@ -11300,6 +11579,8 @@ index 4cb1b8b..724c9ae 100644
 +            isEndpointActive: false,
 +            isStreaming: false,
 +            streamController: null,
++            activeChatRun: null,
++            isStoppingRun: false,
 +            streamingErrorMessage: '',
 +            messages: [],
 +            agents: [],
@@ -11313,7 +11594,7 @@ index 4cb1b8b..724c9ae 100644
        agents: [],
        setAgents: (agents) => set({ agents }),
        teams: [],
-@@ -108,7 +138,9 @@ export const useStore = create<Store>()(
+@@ -108,7 +156,9 @@ export const useStore = create<Store>()(
          })),
        isSessionsLoading: false,
        setIsSessionsLoading: (isSessionsLoading) =>

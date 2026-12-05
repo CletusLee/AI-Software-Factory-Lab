@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Chat Agent／Team run cancellation deployment
+
+- Streaming Chat now offers Stop. If AgentOS has sent a run ID, the UI calls the matching Agent or Team cancellation endpoint with the known session ID and only aborts the local SSE after a successful response. If no run ID has arrived yet, it stops the local stream and warns that AgentOS may continue running. Changing AgentOS endpoint uses the same cancellation path and keeps the current endpoint if cancellation fails.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:88233cae507b9e4371d70be6dece08424d6a8075da55ca4fe3e5d978a0cde3c8` is deployed. After startup, Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No run or cancel POST was sent. Live cancellation behavior and browser-authenticated visual verification remain open; F02/F08 are not complete.
+
 ### 2026-12-05 Chat run link deployment
 
 - Chat SSE handler now records any returned `run_id` in chat URL state. When the run and session are known, the chat message area links to Runs with the exact Agent/Team type, component ID, current DB, session ID and run ID. New Chat and entity/session switches clear a stale run ID; abort handling leaves already received content and an identified run URL intact.
