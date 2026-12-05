@@ -1,6 +1,6 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-04（台灣時間；最新驗收列於下方）
+日期：2026-12-05（台灣時間；最新驗收列於下方）
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
@@ -8,6 +8,21 @@
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。使用者已明確授權可由我直接從本機 `.env` 複製 OS_SECURITY_KEY 到本機 Agent UI；Token 只在瀏覽器記憶體內使用、欄位遮罩，不輸出到聊天、文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
 
 ## Agno 3.2.1 UI verification
+
+### 2026-12-05 saved-run outcome summary deployment
+
+- Workflow Graph 的「Recorded execution」banner 現會列出目前 definition 節點總數與唯一映射數，並分列 completed、errors、paused、recorded、no matching result、ambiguous；另顯示 AgentOS 回傳的 `step_results` 筆數。計數包含巢狀 true／false／parallel 步驟，映射仍以唯一 step name 為準。說明文字指出未匹配可能是未走到的分支或不同 revision 的節點，不代表失敗。
+- `pnpm run lint` 無 ESLint warnings／errors，`pnpm run typecheck` 通過，`pnpm run build` 成功。Docker `git apply --check`／apply 和 Next production build 通過；Agent UI image `sha256:c67ae8287d57b2f02e237246efc3ac7167bc66ca658f0fa0253fe3b6763185e5` 已部署。只替換 `factory-agent-ui`，未重啟其他服務。`http://127.0.0.1:3000/` 與 `/api/agentos/health` 均回 HTTP 200。
+- 真實資料 census 已確認 29 個 Workflow runs 內有一個 top-level `COMPLETED`、但 `Observability` step `success=false` 且帶 error。這次沒有取得該 run 的 Graph 瀏覽器呈現證據：in-app browser 的 Token 欄為空，臨時 loopback 橋接 port 無法由 browser 連線；頁面因此回 401。Token 未留在 URL、文件或畫面證據。這不影響成功部署，但 error／partial banner 的視覺驗收仍待完成。
+- 沒有新增或執行測試，沒有執行 Agent、Workflow 或模型，也沒有寫入 AgentOS 資料。
+
+### 2026-12-05 saved Workflow run Graph deep link
+
+- Docker Compose `up -d --wait --no-build` health wait 通過；只重建／替換 Agent UI。Pinned fork patch 通過 `git apply --check`／apply、Next production compile、lint、TypeScript 與 static generation。部署 image：`sha256:18d0989b84e6eaa7d4e7a49be1e18bb341971eb12735a7c25f9fc0da43e1de8a`；既有 fixture／dev orphan containers 保留。
+- ChatGPT in-app browser 開啟既有 Continuous Improvement Workflow 的 saved run detail，點 `View workflow path` 後進入 Graph。URL 帶 `view=workflows`、`factory_kind=workflow`、`factory_id`、`db_id`、`session_id`、`run_id`。載入指定 run 的唯讀詳情後，6 個 step results 都映射到唯一名稱的 Graph nodes，6/6 顯示 COMPLETED；banner 顯示 run ID／status，並說明歷史 definition revision 未由 AgentOS 回傳、圖上是目前 revision `bdcc8db58b2161b3`。
+- Browser Back 還原原 Runs URL；資料載入後同一 Session、Run 與 `View workflow path` 按鈕都恢復。Forward 再回相同 Graph URL。此驗收證明單一既有 run 的導覽與唯一 step mapping；重複名稱、其他 Workflow／分支資料與歷史 definition 未驗。
+- reload 保留 Graph 深連結 query，但 UI 的記憶體 token 清除；重新輸入後 browser request 回 401。把同一 `.env` key 用於 Agent UI same-origin proxy 的唯讀 `GET /api/agentos/agents` 回 200；AgentOS 容器 `OS_SECURITY_KEY` 對唯讀 `GET /agents` 也回 200，因此服務／proxy 接受該 key，瀏覽器重新輸入流程仍待查。沒有執行模型或 Workflow，未寫入 AgentOS 資料；未將 token 寫入文件或截圖。
+- Browser 畫面在工具輸出中檢視，沒有受支援的 screenshot repo export API，因此未新增 screenshot 檔。
 
 ### 2026-12-04 Compact sidebar keyboard verification
 

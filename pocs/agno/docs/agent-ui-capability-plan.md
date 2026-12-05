@@ -4,6 +4,13 @@
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
+## 2026-12-05 進度補記
+
+- [x] 2026-12-05 Continuous Improvement 已保存 Workflow run 可由 Runs 的「View workflow path」直達 Graph；URL 保留 workflow、db、session 與 run 識別。現有 run 的 6 個唯一 step results 均映射為 COMPLETED，Browser Back 回復原 Runs 的 session／run 詳情。
+- [x] 2026-12-05 單一 configured DB 的唯讀 Workflow run census：29 sessions／29 runs，全數 top-level `COMPLETED`；66 step results 中 65 個 `success=true`，1 個 PAY-482 Improvement 的 Observability result `success=false` 且有 error。API 使用 `success`／`error`／`is_paused` 表示 step 結果，非通用 `status` 欄位；未執行模型／Workflow。詳見 [API 契約](agentos-api-contract.md#2026-12-05-workflow-saved-run-metadata-census)。
+- [x] 2026-12-05 Workflow Graph 的 saved-run banner 已部署結果摘要：依目前 definition 的全部節點計數，分列唯一映射、completed、error、paused、recorded、no result 與 ambiguous，並顯示 API 回傳的 step-result 筆數。
+- [ ] AgentOS 未在 saved-run response 提供歷史 Workflow definition revision；Graph 明示顯示目前 revision。重複 step name 可能無法唯一映射，其他 workflow／分支映射及 partial/error saved run 的瀏覽器呈現仍待驗。
+
 ## 2026-12-04 進度補記
 
 - [x] Chat 375px welcome 頁在前一個 production checkpoint `sha256:286b644d55124052fcfdde3deead606ade6c44e5115de50992cd76847f21b303` 驗過：viewport／document／body 寬度均為 375px，welcome heading 沒有裁切或溢位。最新 image `sha256:5d7ec519…` 再以鍵盤進入 Chat，側欄會正確收合。
@@ -37,6 +44,7 @@
 - [x] 在窄版維持單一主要任務。側欄可收合，清單可退回，詳情改抽屜或全頁。用**分支容器可用寬度**決定平行節點的欄數，寬度不足時改直排；true/false 與執行順序仍有文字標籤。關閉後回到同一節點、捲動位置與鍵盤焦點。
 - [ ] 實作共通導覽。深連結帶工作區代號、view、元件 type/id、db_id、session type/id、run_id 與頁籤等該頁必要欄位，工作區代號由本機已設定的 endpoint 對照。過期 ID 顯示找不到並提供返回入口。測舊 Chat 書籤、新 run 直達、重整及返回原節點。URL 只存可分享的識別與篩選。
   - [x] 最新 Sidebar patch 已為 overview、chat、workflows、agents、tools、runs、data、observability、system 定義 query allowlist；從 Runs 切 Overview／System，或 System 切 Tools，切換後與資料 hydration 完成後都會清除不屬於目的頁的舊 filters。此項只完成 view query state 正規化；workspace endpoint 對照、所有深連結欄位／舊書籤及不存在 ID 的整體回歸仍待驗。
+  - [x] 2026-12-05 從 Runs 的 Workflow run 詳情以「View workflow path」前往 Graph，URL 保留 Workflow ID、`db_id`、`session_id`、`run_id`；Browser Back 還原同一筆 Runs session／run 詳情，Forward 回到相同 Graph 深連結。其他頁型與舊書籤尚未因此全部驗完。
 
 以「查看設計，再找一次實際執行」為例，桌面與窄版採下列排列。清單只在選取元件時占用空間。
 
@@ -98,7 +106,8 @@
   - [x] 2026-11-22 ChatGPT in-app browser 以 375×844 隔離 fixture 驗 Graph 的 3 個平行子節點單欄直向排列；每張卡寬 272px、X 座標相同，`innerWidth`／document／body 寬度皆為 375px，無水平溢位。unknown step labels 仍正常顯示。這證明窄版欄數行為，不代表 Continuous Improvement production definition。
   - [x] Tree／Graph inspector 的只鍵盤啟動：Tab 聚焦節點後按 Enter 開啟 dialog；焦點先落在 Close，Tab／Shift+Tab 循環停留在 dialog，Escape 關閉並返回觸發節點。Close 按鈕返回焦點也已驗。
   - [x] 2026-11-23 隔離 synthetic fixture 以 bind-mounted UI source 快速切換 Workflow 的 Alpha Agent → Beta Agent → Gamma Team 詳情；各次均載入目前元件名稱、ID 及 runtime／Factory definition，Team 畫面沒有殘留兩個 Agent IDs 或詳情。Workflow `ComponentDetails` 現依 `${kind}:${id}` 設 React key，避免 effect 更新前沿用舊元件 state。此為隔離合成資料的 UI regression 驗收，不代表 production definition 或歷史 run mapping 已驗。
-  - [ ] Continuous Improvement production Graph 與歷史 run revision／highlighting 尚未完成驗收。
+  - [x] 2026-12-05 production Continuous Improvement Graph 與現有 saved run 已驗：唯一 step name 的 6/6 結果顯示 COMPLETED；Runs → Graph 深連結及 Browser Back／Forward 還原已驗。
+  - [ ] AgentOS 未回傳歷史 Workflow definition revision，畫面標示目前 revision；重複 step name 的結果映射不唯一，其他 workflow／分支 run 尚未驗。
 
 - [x] **F06 Tools、Skills、Models**　元件內按工具名稱查看用途、參數 schema 與來源，Skill 可看說明、instructions 與使用它的 Agent，模型可看 ID、provider、可公開參數。支援從目錄反查元件。
 

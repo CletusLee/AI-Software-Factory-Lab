@@ -2100,7 +2100,9 @@ index 88421f7..3d1f616 100644
            <div className="flex flex-col gap-y-1 pr-1">
              {sessionsData?.map((entry, idx) => (
 diff --git a/src/components/chat/Sidebar/Sidebar.tsx b/src/components/chat/Sidebar/Sidebar.tsx
-index 4968cbc..07618f7 100644
+old mode 100644
+new mode 100755
+index 4968cbc..98f6cc7
 --- a/src/components/chat/Sidebar/Sidebar.tsx
 +++ b/src/components/chat/Sidebar/Sidebar.tsx
 @@ -5,17 +5,17 @@ import { EntitySelector } from '@/components/chat/Sidebar/EntitySelector'
@@ -2161,7 +2163,7 @@ index 4968cbc..07618f7 100644
 +const VIEW_QUERY_ALLOWLIST: Record<WorkspaceView, readonly RouteQueryKey[]> = {
 +  overview: ['overview_db'],
 +  chat: ['agent', 'team', 'session'],
-+  workflows: ['factory_kind', 'factory_id'],
++  workflows: ['factory_kind', 'factory_id', 'db_id', 'session_id', 'run_id'],
 +  agents: ['factory_kind', 'factory_id', 'factory_return_team'],
 +  tools: ['catalog', 'factory_kind', 'factory_id'],
 +  runs: ['db_id', 'session_type', 'component_id', 'runs_page', 'runs_created_after', 'runs_created_before', 'runs_status', 'session_id', 'run_id'],
@@ -6230,17 +6232,17 @@ index 0000000..fe92abb
 +
 +export default Overview
 diff --git a/src/components/runs/RunExplorer.tsx b/src/components/runs/RunExplorer.tsx
-new file mode 100644
-index 0000000..1a1a268
+new file mode 100755
+index 0000000..31e5c27
 --- /dev/null
 +++ b/src/components/runs/RunExplorer.tsx
-@@ -0,0 +1,1255 @@
+@@ -0,0 +1,1290 @@
 +'use client'
 +
 +import { useEffect, useState } from 'react'
 +import type { FormEvent } from 'react'
-+import { Activity, AlertCircle, ChevronLeft, ChevronRight, Clock3, History, RefreshCw } from 'lucide-react'
-+import { parseAsInteger, parseAsString, useQueryState } from 'nuqs'
++import { Activity, AlertCircle, ChevronLeft, ChevronRight, Clock3, History, RefreshCw, Workflow as WorkflowIcon } from 'lucide-react'
++import { parseAsInteger, parseAsString, useQueryState, useQueryStates } from 'nuqs'
 +
 +import {
 +  getAllSessionsAPI,
@@ -6411,6 +6413,17 @@ index 0000000..1a1a268
 +  const [, setTraceSessionQuery] = useQueryState('trace_session_id')
 +  const [, setTraceStatusQuery] = useQueryState('trace_status')
 +  const [, setTraceIdQuery] = useQueryState('trace_id')
++  const [, setWorkflowRunQuery] = useQueryStates(
++    {
++      view: parseAsString,
++      factory_kind: parseAsString,
++      factory_id: parseAsString,
++      db_id: parseAsString,
++      session_id: parseAsString,
++      run_id: parseAsString
++    },
++    { history: 'push' }
++  )
 +  const [components, setComponents] = useState<SessionComponentOption[]>([])
 +  const [sessionDatabaseIds, setSessionDatabaseIds] = useState<string[]>([])
 +  const [sessions, setSessions] = useState<SessionEntry[]>([])
@@ -6834,6 +6847,19 @@ index 0000000..1a1a268
 +    void setTraceSessionQuery(null)
 +    void setTraceStatusQuery(null)
 +    void setTraceIdQuery(null)
++  }
++  const openWorkflowRun = (runId: string) => {
++    if (componentType !== 'workflow' || !selectedComponentId || !selectedSessionId) {
++      return
++    }
++    void setWorkflowRunQuery({
++      view: 'workflows',
++      factory_kind: 'workflow',
++      factory_id: selectedComponentId,
++      db_id: dbId,
++      session_id: selectedSessionId,
++      run_id: runId
++    }).then(() => setActiveView('workflows'))
 +  }
 +  const runSummary = runDetails
 +    ? componentType === 'workflow'
@@ -7324,15 +7350,26 @@ index 0000000..1a1a268
 +                            <StatusBadge status={runDetails.status} />
 +                          </div>
 +
-+                          <Button
-+                            type="button"
-+                            variant="outline"
-+                            size="sm"
-+                            className="mt-4"
-+                            onClick={() => openRunTraces(runDetails.run_id)}
-+                          >
-+                            <Activity className="size-3.5" /> View traces for this run
-+                          </Button>
++                          <div className="mt-4 flex flex-wrap gap-2">
++                            <Button
++                              type="button"
++                              variant="outline"
++                              size="sm"
++                              onClick={() => openRunTraces(runDetails.run_id)}
++                            >
++                              <Activity className="size-3.5" /> View traces for this run
++                            </Button>
++                            {componentType === 'workflow' && (
++                              <Button
++                                type="button"
++                                variant="outline"
++                                size="sm"
++                                onClick={() => openWorkflowRun(runDetails.run_id)}
++                              >
++                                <WorkflowIcon className="size-3.5" /> View workflow path
++                              </Button>
++                            )}
++                          </div>
 +
 +                          <div className="mt-4 grid grid-cols-2 gap-2 2xl:grid-cols-4">
 +                            {runSummary.map(([label, value]) => (
@@ -8293,46 +8330,88 @@ index 0000000..fd51fd0
 +
 +export default SystemExplorer
 diff --git a/src/components/workflows/WorkflowExplorer.tsx b/src/components/workflows/WorkflowExplorer.tsx
-index 0101ef9..1414e72 100644
+old mode 100644
+new mode 100755
+index 0101ef9..db4c2a4
 --- a/src/components/workflows/WorkflowExplorer.tsx
 +++ b/src/components/workflows/WorkflowExplorer.tsx
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,7 @@
  'use client'
  
 -import { useEffect, useState } from 'react'
 +import { useCallback, useEffect, useRef, useState } from 'react'
++import { useQueryState } from 'nuqs'
  import {
    AlertCircle,
    Bot,
-@@ -17,8 +17,9 @@ import {
+@@ -17,15 +18,19 @@ import {
  import { Button } from '@/components/ui/button'
  import ComponentDetails from '@/components/factory/ComponentDetails'
  import {
 +  getFactoryWorkflowDefinitionAPI,
    getFactoryRevisionAPI,
 -  getWorkflowDefinitionAPI,
++  getSessionRunAPI,
 +  getWorkflowRuntimeDetailsAPI,
    getWorkflowsAPI
  } from '@/api/os'
  import { useStore } from '@/store'
-@@ -34,9 +35,15 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
+ import {
+   WorkflowDefinition,
+   WorkflowStepDefinition,
++  WorkflowStepResult,
+   WorkflowStepType,
++  SessionRunRecord,
+   WorkflowSummary
+ } from '@/types/os'
+ 
+@@ -34,7 +39,44 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
    team: 'Team',
    executor: 'Python function',
    condition: 'Condition',
 -  parallel: 'Parallel group'
 +  parallel: 'Parallel group',
 +  runtime_step: 'AgentOS step'
- }
- 
++}
++
 +const stepTypeLabel = (type: string) =>
 +  Object.prototype.hasOwnProperty.call(STEP_TYPE_LABELS, type)
 +    ? STEP_TYPE_LABELS[type as WorkflowStepType]
 +    : `Unsupported step (${type || 'unknown'})`
 +
++const normalizeStepName = (name: string) => name.trim().toLocaleLowerCase()
++
++const getRecordedStepStatus = (step: WorkflowStepResult) => {
++  if (step.is_paused) return 'PAUSED'
++  if (step.success === false || step.error) return 'ERROR'
++  if (step.success === true) return 'COMPLETED'
++  return 'RECORDED'
++}
++
++const getStepRunStatus = (
++  stepName: string,
++  definitionNameCounts: Map<string, number>,
++  runResults: WorkflowStepResult[]
++) => {
++  const normalizedName = normalizeStepName(stepName)
++  const matches = runResults.filter(
++    (result) => normalizeStepName(result.step_name || '') === normalizedName
++  )
++  if ((definitionNameCounts.get(normalizedName) || 0) !== 1 || matches.length > 1) {
++    return 'AMBIGUOUS'
++  }
++  return matches[0] ? getRecordedStepStatus(matches[0]) : 'NOT RECORDED'
++}
++
++const runStatusClassName = (status: string) => {
++  if (status === 'COMPLETED') return 'border-positive/25 bg-positive/10 text-positive'
++  if (status === 'ERROR') return 'border-destructive/25 bg-destructive/10 text-destructive'
++  if (status === 'PAUSED') return 'border-warning/25 bg-warning/10 text-warning'
++  return 'border-primary/10 bg-background text-muted'
+ }
+ 
  const EXECUTOR_DESCRIPTIONS: Record<string, string> = {
-   evidence_gate: 'Checks the work item and required evidence before planning.',
-   is_ready: 'Selects the ready or blocked path using the evidence gate result.',
-@@ -84,6 +91,144 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
+@@ -84,16 +126,156 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
    return { count, agents: agents.size, teams: teams.size }
  }
  
@@ -8477,7 +8556,20 @@ index 0101ef9..1414e72 100644
  const StepCard = ({
    step,
    path,
-@@ -109,7 +254,7 @@ const StepCard = ({
+   selected,
+-  onSelect
++  onSelect,
++  runStatus
+ }: {
+   step: WorkflowStepDefinition
+   path: string
+   selected: boolean
+   onSelect: (step: WorkflowStepDefinition, path: string) => void
++  runStatus?: string
+ }) => (
+   <button
+     type="button"
+@@ -109,9 +291,14 @@ const StepCard = ({
          {step.name}
        </span>
        <span className="mt-1 block whitespace-normal text-xs leading-5 text-muted [overflow-wrap:anywhere]">
@@ -8485,8 +8577,63 @@ index 0101ef9..1414e72 100644
 +        {stepTypeLabel(step.type)}
          {step.ref ? ` · ${step.ref}` : ''}
        </span>
++      {runStatus && (
++        <span className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold tracking-wide ${runStatusClassName(runStatus)}`}>
++          {runStatus === 'NOT RECORDED' ? 'No result matched' : runStatus === 'AMBIGUOUS' ? 'Ambiguous result' : runStatus}
++        </span>
++      )}
      </span>
-@@ -223,16 +368,216 @@ const WorkflowSteps = ({
+   </button>
+ )
+@@ -120,12 +307,14 @@ const WorkflowSteps = ({
+   steps,
+   prefix,
+   selectedPath,
+-  onSelect
++  onSelect,
++  getRunStatus
+ }: {
+   steps: WorkflowStepDefinition[]
+   prefix: string
+   selectedPath: string
+   onSelect: (step: WorkflowStepDefinition, path: string) => void
++  getRunStatus?: (step: WorkflowStepDefinition) => string
+ }) => (
+   <div className="space-y-3">
+     {steps.map((step, index) => {
+@@ -140,6 +329,7 @@ const WorkflowSteps = ({
+             path={path}
+             selected={selectedPath === path}
+             onSelect={onSelect}
++            runStatus={getRunStatus?.(step)}
+           />
+ 
+           {step.type === 'condition' && (
+@@ -160,6 +350,7 @@ const WorkflowSteps = ({
+                     prefix={`${path}.then`}
+                     selectedPath={selectedPath}
+                     onSelect={onSelect}
++                    getRunStatus={getRunStatus}
+                   />
+                 ) : (
+                   <p className="text-xs text-muted">No steps in this branch.</p>
+@@ -175,6 +366,7 @@ const WorkflowSteps = ({
+                     prefix={`${path}.else`}
+                     selectedPath={selectedPath}
+                     onSelect={onSelect}
++                    getRunStatus={getRunStatus}
+                   />
+                 ) : (
+                   <p className="text-xs text-muted">No steps in this branch.</p>
+@@ -204,6 +396,7 @@ const WorkflowSteps = ({
+                       path={childPath}
+                       selected={selectedPath === childPath}
+                       onSelect={onSelect}
++                      runStatus={getRunStatus?.(child)}
+                     />
+                   )
+                 })}
+@@ -223,16 +416,231 @@ const WorkflowSteps = ({
    </div>
  )
  
@@ -8505,12 +8652,14 @@ index 0101ef9..1414e72 100644
 +  prefix,
 +  selectedPath,
 +  onSelect,
++  getRunStatus,
 +  sequenceConnectors = true
 +}: {
 +  steps: WorkflowStepDefinition[]
 +  prefix: string
 +  selectedPath: string
 +  onSelect: (step: WorkflowStepDefinition, path: string) => void
++  getRunStatus?: (step: WorkflowStepDefinition) => string
 +  sequenceConnectors?: boolean
 +}) => (
 +  <div role="group" aria-label="Workflow graph sequence" className="min-w-0">
@@ -8527,6 +8676,7 @@ index 0101ef9..1414e72 100644
 +              path={path}
 +              selected={selectedPath === path}
 +              onSelect={onSelect}
++              runStatus={getRunStatus?.(step)}
 +            />
 +          </div>
 +
@@ -8552,6 +8702,7 @@ index 0101ef9..1414e72 100644
 +                    prefix={`${path}.then`}
 +                    selectedPath={selectedPath}
 +                    onSelect={onSelect}
++                    getRunStatus={getRunStatus}
 +                  />
 +                ) : (
 +                  <p className="text-xs text-muted">No steps in this branch.</p>
@@ -8571,6 +8722,7 @@ index 0101ef9..1414e72 100644
 +                    prefix={`${path}.else`}
 +                    selectedPath={selectedPath}
 +                    onSelect={onSelect}
++                    getRunStatus={getRunStatus}
 +                  />
 +                ) : (
 +                  <p className="text-xs text-muted">No steps in this branch.</p>
@@ -8601,6 +8753,7 @@ index 0101ef9..1414e72 100644
 +                    prefix={`${path}.parallel`}
 +                    selectedPath={selectedPath}
 +                    onSelect={onSelect}
++                    getRunStatus={getRunStatus}
 +                    sequenceConnectors={false}
 +                  />
 +                </div>
@@ -8690,9 +8843,18 @@ index 0101ef9..1414e72 100644
 +
  const WorkflowExplorer = () => {
    const { selectedEndpoint, authToken, isEndpointActive } = useStore()
++  const [factoryKindQuery, setFactoryKindQuery] = useQueryState('factory_kind')
++  const [factoryIdQuery, setFactoryIdQuery] = useQueryState('factory_id')
++  const [dbId] = useQueryState('db_id')
++  const [sessionIdQuery, setSessionIdQuery] = useQueryState('session_id')
++  const [runIdQuery, setRunIdQuery] = useQueryState('run_id')
    const [workflows, setWorkflows] = useState<WorkflowSummary[]>([])
    const [selectedWorkflowId, setSelectedWorkflowId] = useState('')
    const [definition, setDefinition] = useState<WorkflowDefinition | null>(null)
++  const [selectedRun, setSelectedRun] = useState<SessionRunRecord | null>(null)
++  const [runLoading, setRunLoading] = useState(false)
++  const [runError, setRunError] = useState('')
++  const [runRefreshKey, setRunRefreshKey] = useState(0)
    const [revision, setRevision] = useState('')
 +  const [revisionError, setRevisionError] = useState('')
    const [listLoading, setListLoading] = useState(true)
@@ -8703,11 +8865,13 @@ index 0101ef9..1414e72 100644
    const [selectedStep, setSelectedStep] =
      useState<WorkflowStepDefinition | null>(null)
    const [selectedPath, setSelectedPath] = useState('')
-@@ -243,12 +588,81 @@ const WorkflowExplorer = () => {
+@@ -243,12 +651,83 @@ const WorkflowExplorer = () => {
    } | null>(null)
    const [detailsOpen, setDetailsOpen] = useState(false)
    const [refreshKey, setRefreshKey] = useState(0)
-+  const [workflowView, setWorkflowView] = useState<'tree' | 'graph'>('tree')
++  const [workflowView, setWorkflowView] = useState<'tree' | 'graph'>(
++    runIdQuery ? 'graph' : 'tree'
++  )
 +  const [isWideViewport, setIsWideViewport] = useState(false)
 +  const detailsPanelRef = useRef<HTMLElement>(null)
 +  const closeDetailsButtonRef = useRef<HTMLButtonElement>(null)
@@ -8785,7 +8949,7 @@ index 0101ef9..1414e72 100644
      setListError('')
      setListLoading(true)
      setSelectedWorkflowId('')
-@@ -258,14 +672,32 @@ const WorkflowExplorer = () => {
+@@ -258,14 +737,32 @@ const WorkflowExplorer = () => {
        return () => controller.abort()
      }
  
@@ -8823,7 +8987,21 @@ index 0101ef9..1414e72 100644
        })
        .catch((error: unknown) => {
          if (!controller.signal.aborted) {
-@@ -294,26 +726,71 @@ const WorkflowExplorer = () => {
+@@ -281,6 +778,13 @@ const WorkflowExplorer = () => {
+     return () => controller.abort()
+   }, [selectedEndpoint, authToken, isEndpointActive, refreshKey])
+ 
++  useEffect(() => {
++    if (factoryKindQuery !== 'workflow' || !factoryIdQuery) return
++    if (selectedWorkflowId !== factoryIdQuery) {
++      setSelectedWorkflowId(factoryIdQuery)
++    }
++  }, [factoryKindQuery, factoryIdQuery, selectedWorkflowId])
++
+   useEffect(() => {
+     if (!selectedWorkflowId || !isEndpointActive) {
+       setDefinition(null)
+@@ -294,26 +798,71 @@ const WorkflowExplorer = () => {
      setSelectedComponent(null)
      setDetailsOpen(false)
      setDefinitionError('')
@@ -8904,9 +9082,86 @@ index 0101ef9..1414e72 100644
          }
        })
        .finally(() => {
-@@ -330,6 +807,13 @@ const WorkflowExplorer = () => {
+@@ -329,7 +878,90 @@ const WorkflowExplorer = () => {
+     refreshKey
    ])
  
++  useEffect(() => {
++    if (
++      factoryKindQuery !== 'workflow' ||
++      !factoryIdQuery ||
++      factoryIdQuery !== selectedWorkflowId ||
++      !sessionIdQuery ||
++      !runIdQuery ||
++      !isEndpointActive
++    ) {
++      setSelectedRun(null)
++      setRunError('')
++      setRunLoading(false)
++      return
++    }
++
++    const controller = new AbortController()
++    setSelectedRun(null)
++    setRunError('')
++    setRunLoading(true)
++    getSessionRunAPI(
++      selectedEndpoint,
++      'workflow',
++      sessionIdQuery,
++      runIdQuery,
++      dbId || undefined,
++      authToken,
++      controller.signal
++    )
++      .then((run) => {
++        if (controller.signal.aborted) return
++        if (run.workflow_id && run.workflow_id !== selectedWorkflowId) {
++          setRunError('This saved run belongs to a different workflow.')
++          return
++        }
++        setSelectedRun(run)
++      })
++      .catch((error: unknown) => {
++        if (!controller.signal.aborted) {
++          setRunError(
++            error instanceof Error
++              ? error.message
++              : 'Unable to load the selected workflow run.'
++          )
++        }
++      })
++      .finally(() => {
++        if (!controller.signal.aborted) setRunLoading(false)
++      })
++
++    return () => controller.abort()
++  }, [
++    selectedEndpoint,
++    authToken,
++    dbId,
++    isEndpointActive,
++    factoryKindQuery,
++    factoryIdQuery,
++    sessionIdQuery,
++    runIdQuery,
++    selectedWorkflowId,
++    runRefreshKey
++  ])
++
++  const clearRunOverlay = () => {
++    void setSessionIdQuery(null)
++    void setRunIdQuery(null)
++  }
++
++  const handleSelectWorkflow = (workflowId: string) => {
++    setSelectedWorkflowId(workflowId)
++    void setFactoryKindQuery('workflow')
++    void setFactoryIdQuery(workflowId)
++    void setSessionIdQuery(null)
++    void setRunIdQuery(null)
++  }
++
    const handleSelectStep = (step: WorkflowStepDefinition, path: string) => {
 +    const activeElement = document.activeElement
 +    if (
@@ -8918,10 +9173,60 @@ index 0101ef9..1414e72 100644
      setSelectedStep(step)
      setSelectedPath(path)
      setDetailsOpen(true)
-@@ -345,6 +829,10 @@ const WorkflowExplorer = () => {
+@@ -345,6 +977,60 @@ const WorkflowExplorer = () => {
    )
    const selectedReference = selectedStep?.ref || 'No executor reference'
    const counts = definition ? workflowCounts(definition.steps) : null
++  const definitionNameCounts = new Map<string, number>()
++  if (definition) {
++    const collectStepNames = (steps: WorkflowStepDefinition[]) => {
++      steps.forEach((step) => {
++        const name = normalizeStepName(step.name)
++        definitionNameCounts.set(name, (definitionNameCounts.get(name) || 0) + 1)
++        collectStepNames(step.steps || [])
++        collectStepNames(step.else_steps || [])
++      })
++    }
++    collectStepNames(definition.steps)
++  }
++  const getSelectedRunStepStatus = (step: WorkflowStepDefinition) =>
++    selectedRun
++      ? getStepRunStatus(
++          step.name,
++          definitionNameCounts,
++          selectedRun.step_results || []
++        )
++      : ''
++  const selectedRunStepSummary = selectedRun
++    ? (() => {
++        const summary = {
++          total: 0,
++          completed: 0,
++          errors: 0,
++          paused: 0,
++          recorded: 0,
++          missing: 0,
++          ambiguous: 0
++        }
++        const collectStepStatuses = (steps: WorkflowStepDefinition[]) => {
++          steps.forEach((step) => {
++            summary.total += 1
++            const status = getSelectedRunStepStatus(step)
++            if (status === 'COMPLETED') summary.completed += 1
++            else if (status === 'ERROR') summary.errors += 1
++            else if (status === 'PAUSED') summary.paused += 1
++            else if (status === 'RECORDED') summary.recorded += 1
++            else if (status === 'AMBIGUOUS') summary.ambiguous += 1
++            else summary.missing += 1
++
++            collectStepStatuses(step.steps || [])
++            collectStepStatuses(step.else_steps || [])
++          })
++        }
++        collectStepStatuses(definition?.steps || [])
++        return summary
++      })()
++    : null
 +  const selectedRelationships =
 +    definition && selectedPath
 +      ? findStepRelationships(definition.steps, selectedPath)
@@ -8929,7 +9234,7 @@ index 0101ef9..1414e72 100644
  
    const branchItems = (
      label: string,
-@@ -375,7 +863,7 @@ const WorkflowExplorer = () => {
+@@ -375,7 +1061,7 @@ const WorkflowExplorer = () => {
                    {step.name}
                  </span>
                  <span className="mt-1 block whitespace-normal text-[10px] leading-4 text-muted [overflow-wrap:anywhere]">
@@ -8938,7 +9243,7 @@ index 0101ef9..1414e72 100644
                    {step.ref ? ` · ${step.ref}` : ''}
                  </span>
                </span>
-@@ -406,6 +894,11 @@ const WorkflowExplorer = () => {
+@@ -406,6 +1092,11 @@ const WorkflowExplorer = () => {
                Definition {revision}
              </span>
            )}
@@ -8950,7 +9255,16 @@ index 0101ef9..1414e72 100644
            <Button
              variant="outline"
              size="sm"
-@@ -481,6 +974,11 @@ const WorkflowExplorer = () => {
+@@ -448,7 +1139,7 @@ const WorkflowExplorer = () => {
+                 <button
+                   key={workflow.id}
+                   type="button"
+-                  onClick={() => setSelectedWorkflowId(workflow.id)}
++                  onClick={() => handleSelectWorkflow(workflow.id)}
+                   aria-pressed={selectedWorkflowId === workflow.id}
+                   className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedWorkflowId === workflow.id ? 'border-primary/40 bg-accent' : 'border-primary/10 bg-background hover:bg-accent/60'}`}
+                 >
+@@ -481,6 +1172,69 @@ const WorkflowExplorer = () => {
              </div>
            ) : definition ? (
              <div className="mx-auto w-full max-w-5xl">
@@ -8959,10 +9273,68 @@ index 0101ef9..1414e72 100644
 +                  {definitionNotice}
 +                </div>
 +              )}
++              {sessionIdQuery && runIdQuery && (
++                <section
++                  aria-label="Selected workflow run"
++                  className="mb-4 rounded-xl border border-primary/15 bg-accent p-3"
++                >
++                  <div className="flex flex-wrap items-start justify-between gap-3">
++                    <div className="min-w-0">
++                      <div className="text-[10px] font-medium uppercase tracking-wide text-muted">
++                        Recorded execution
++                      </div>
++                      {runLoading ? (
++                        <p className="mt-1 text-xs text-muted">Loading saved run…</p>
++                      ) : runError ? (
++                        <p role="alert" className="mt-1 break-words text-xs text-destructive">
++                          {runError}
++                        </p>
++                      ) : selectedRun ? (
++                        <>
++                          <p className="mt-1 break-all font-mono text-[11px] text-primary">
++                            {selectedRun.run_id} · {selectedRun.status || 'Status not returned'}
++                          </p>
++                          <p className="mt-1 text-xs leading-5 text-muted">
++                            Historical definition revision was not returned by AgentOS. This graph uses current revision {definition.revision || 'not available'}.
++                          </p>
++                          <p className="mt-1 text-[10px] leading-4 text-muted">
++                            Markers match saved results by unique step name. No match can mean an untaken branch or a step absent from the current definition; it does not imply failure.
++                          </p>
++                          {selectedRunStepSummary && (
++                            <p className="mt-2 text-xs leading-5 text-primary">
++                              Current graph: {selectedRunStepSummary.total - selectedRunStepSummary.missing - selectedRunStepSummary.ambiguous}/{selectedRunStepSummary.total} steps mapped · {selectedRunStepSummary.completed} completed · {selectedRunStepSummary.errors} errors · {selectedRunStepSummary.paused} paused · {selectedRunStepSummary.recorded} recorded · {selectedRunStepSummary.missing} with no matching result · {selectedRunStepSummary.ambiguous} ambiguous. AgentOS returned {selectedRun.step_results?.length || 0} saved step results.
++                            </p>
++                          )}
++                        </>
++                      ) : null}
++                    </div>
++                    <div className="flex shrink-0 gap-2">
++                      {runError && (
++                        <Button
++                          type="button"
++                          size="sm"
++                          variant="outline"
++                          onClick={() => setRunRefreshKey((current) => current + 1)}
++                        >
++                          Retry run
++                        </Button>
++                      )}
++                      <Button
++                        type="button"
++                        size="sm"
++                        variant="ghost"
++                        onClick={clearRunOverlay}
++                      >
++                        Clear run overlay
++                      </Button>
++                    </div>
++                  </div>
++                </section>
++              )}
                <div className="mb-7">
                  <h2 className="text-xl font-medium text-primary">
                    {definition.name || selectedSummary?.name || definition.id}
-@@ -494,17 +992,63 @@ const WorkflowExplorer = () => {
+@@ -494,17 +1248,65 @@ const WorkflowExplorer = () => {
                      <span>{counts.count} steps</span>
                      <span>{counts.agents} agents</span>
                      <span>{counts.teams} teams</span>
@@ -9021,6 +9393,7 @@ index 0101ef9..1414e72 100644
 +                    prefix="root"
 +                    selectedPath={selectedPath}
 +                    onSelect={handleSelectStep}
++                    getRunStatus={selectedRun ? getSelectedRunStepStatus : undefined}
 +                  />
 +                ) : (
 +                  <WorkflowGraph
@@ -9028,12 +9401,13 @@ index 0101ef9..1414e72 100644
 +                    prefix="root"
 +                    selectedPath={selectedPath}
 +                    onSelect={handleSelectStep}
++                    getRunStatus={selectedRun ? getSelectedRunStepStatus : undefined}
 +                  />
 +                )
                ) : (
                  <p className="rounded-xl border border-primary/10 bg-accent p-4 text-sm text-muted">
                    This workflow has no steps.
-@@ -526,29 +1070,46 @@ const WorkflowExplorer = () => {
+@@ -526,29 +1328,46 @@ const WorkflowExplorer = () => {
            <button
              type="button"
              aria-label="Close step details"
@@ -9083,7 +9457,7 @@ index 0101ef9..1414e72 100644
                kind={selectedComponent.kind}
                id={selectedComponent.id}
                onSelectAgent={(agentId) =>
-@@ -581,7 +1142,7 @@ const WorkflowExplorer = () => {
+@@ -581,7 +1400,7 @@ const WorkflowExplorer = () => {
                    <h3 className="text-sm font-medium">{selectedStep.name}</h3>
                  </div>
                  <p className="mt-2 pl-6 text-xs text-muted">

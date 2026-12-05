@@ -2,7 +2,22 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-04；production image `5d7ec519…`）
+## 最新接手點（2026-12-05；production image `c67ae828…`）
+
+- [x] **Workflow Graph saved-run 摘要。** 選取 saved run 後，banner 依目前 Workflow definition 的所有節點彙整唯一映射數、COMPLETED、ERROR、PAUSED、RECORDED、無匹配結果與 AMBIGUOUS，並列出 API 回傳的 saved step-result 總數。未匹配可能是未走到的分支或目前定義中不存在的節點，不代表失敗。只沿用既有 `step_results` 與名稱映射規則，沒有改 AgentOS API 契約。
+- [x] **建置與部署。** Agent UI lint 無警告／錯誤、TypeScript check 通過、Next production build 成功；Docker image `sha256:c67ae8287d57b2f02e237246efc3ac7167bc66ca658f0fa0253fe3b6763185e5` 已部署，只替換 Agent UI container。`/` 與 `/api/agentos/health` 都回 HTTP 200；fixture／dev orphan containers 保留。未新增或執行測試。
+- [ ] **Partial/error Graph 瀏覽器驗收。** 真實 census 有 top-level COMPLETED 但一個 step `success=false` 的 saved run；本次 in-app browser 沒有 Token，且 loopback 臨時橋接 port 無法由 browser 連線，故沒有宣稱已驗 banner 實際呈現。Token 未寫入文件、URL 或工具輸出；之後可在授權 UI session 驗收。
+
+## 前次接手點（2026-12-05；production image `18d0989b…`）
+
+- [x] **Docker 啟動與 production build。** Docker CLI 執行 `docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build`，Compose health wait 通過；只 build／替換 `agent-ui`。固定 fork patch 的 `git apply --check`／apply、Next production compile、lint、TypeScript 與 static generation 通過。image 為 `sha256:18d0989b84e6eaa7d4e7a49be1e18bb341971eb12735a7c25f9fc0da43e1de8a`。原有 fixture／dev orphan containers 保留。
+- [x] **Saved Workflow run → Graph。** Runs 的 Workflow run 詳情新增 `View workflow path`，以 Workflow ID、`db_id`、`session_id`、`run_id` 開啟 Graph，並以 `GET /sessions/{session_id}/runs/{run_id}?type=workflow&db_id=...` 讀取指定 saved run。既有 Continuous Improvement run 顯示 6 個 step results／6 個 Graph nodes 為 COMPLETED；只對唯一 step name 標記，無法唯一對應者會明示 ambiguous／no match。Run ID、status 及 revision 提示一併顯示。
+- [x] **瀏覽器歷史還原。** Browser Back 從 Graph 回到原 Runs URL，重新載入同一 Session／Run 選取及 detail；Forward 回 Graph 深連結。Graph URL reload 保留識別 query。畫面說明 AgentOS 沒回傳歷史 Workflow revision，因此顯示目前 definition revision，不假稱是 run 當時版本。
+- [x] **現有 Workflow run metadata census。** 唯讀查詢單一 configured DB 的 29 個 Workflow sessions／runs：全部 29 個 run status 為 COMPLETED，66 個 step results 中 65 個 `success=true`，1 個 PAY-482 Improvement 的 Observability step `success=false` 且帶 error；step response 以 `success`／`error`／`is_paused` 表達結果。這補充了 Graph status mapping 的真實資料形狀，未驗 Browser Graph 的 partial／error 畫面。未保存 run ID、input/output 或 error text；未執行 Workflow／模型。細節見 [API 契約](agentos-api-contract.md#2026-12-05-workflow-saved-run-metadata-census)。
+- [x] **唯讀驗收與授權狀態。** 本輪只檢視既有資料，沒有執行模型、Workflow 或寫入資料。依使用者授權從 `.env` 取 key 供本機 UI 操作；reload 後 UI 記憶體 token 清除，重新輸入後 browser 收到 401。把同一 `.env` key 用於 Agent UI same-origin proxy 的唯讀 `GET /api/agentos/agents` 回 200，AgentOS 容器內唯讀 `GET /agents` 也回 200；因此服務／proxy 可接受 key，瀏覽器重新輸入流程仍待查。文件不含憑證。
+- [ ] **仍未完成。** 歷史 Workflow revision／重複 step name 對應、其他 Workflow／分支 mapping；真實 Knowledge／Memory／Learning／Trace／Eval records、管理端點 503 的必要配置、正向 Run-to-Trace／Langfuse correlation、非空 compaction、真實 stream abort／request-log 隔離、125% zoom、完整跨頁鍵盤稽核及 screenshot repo 匯出仍待解；不以空集合或合成 fixtures 代替。
+
+## 前次接手點（2026-12-04；production image `5d7ec519…`）
 
 - [x] **Docker 啟動與 image 部署。** Docker CLI 以 `docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build` 啟動 POC 全服務，Compose health wait 通過；首頁與 `/api/agentos/health` 回 200。AgentOS 維持 3.2.1，Agno DB healthy。之後只建置並替換 Agent UI，最新 image ID 為 `sha256:5d7ec519e3d28b77a1fa2de9040bc0948ba417f88c4b4225cbaf643483119ff1`；沒有執行 `--remove-orphans`，fixture／dev orphan containers 保留。
 - [x] **Chat 空狀態修正。** `SessionBlankState` 只有在所選 Agent／Team 確實存在、資料庫已選、endpoint 可用且讀取成功為空時才顯示 `No Session found`。未選元件顯示選取提示；未選 DB 會提示選擇資料庫；錯誤保留錯誤原因與 Retry。以 375px browser 驗到未選 Agent 時只顯示 `Select an agent to see the history.`。
