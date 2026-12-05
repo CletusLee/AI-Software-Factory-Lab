@@ -2250,6 +2250,70 @@ index f2fb13f..869e259 100644
          >
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
+diff --git a/src/components/chat/ChatArea/Messages/MessageItem.tsx b/src/components/chat/ChatArea/Messages/MessageItem.tsx
+index 62957ad..6ba9e5f 100644
+--- a/src/components/chat/ChatArea/Messages/MessageItem.tsx
++++ b/src/components/chat/ChatArea/Messages/MessageItem.tsx
+@@ -14,19 +14,18 @@ interface MessageProps {
+ 
+ const AgentMessage = ({ message }: MessageProps) => {
+   const { streamingErrorMessage } = useStore()
++  const streamingErrorNotice = message.streamingError ? (
++    <p className="text-destructive">
++      Oops! Something went wrong while streaming.{' '}
++      {streamingErrorMessage ? (
++        <>{streamingErrorMessage}</>
++      ) : (
++        'Please try refreshing the page or try again later.'
++      )}
++    </p>
++  ) : null
+   let messageContent
+-  if (message.streamingError) {
+-    messageContent = (
+-      <p className="text-destructive">
+-        Oops! Something went wrong while streaming.{' '}
+-        {streamingErrorMessage ? (
+-          <>{streamingErrorMessage}</>
+-        ) : (
+-          'Please try refreshing the page or try again later.'
+-        )}
+-      </p>
+-    )
+-  } else if (message.content) {
++  if (message.content) {
+     messageContent = (
+       <div className="flex w-full flex-col gap-4">
+         <MarkdownRenderer>{message.content}</MarkdownRenderer>
+@@ -39,13 +38,14 @@ const AgentMessage = ({ message }: MessageProps) => {
+         {message.audio && message.audio.length > 0 && (
+           <Audios audio={message.audio} />
+         )}
++        {streamingErrorNotice}
+       </div>
+     )
+   } else if (message.response_audio) {
+     if (!message.response_audio.transcript) {
+       messageContent = (
+         <div className="mt-2 flex items-start">
+-          <AgentThinkingLoader />
++          {streamingErrorNotice ?? <AgentThinkingLoader />}
+         </div>
+       )
+     } else {
+@@ -57,9 +57,12 @@ const AgentMessage = ({ message }: MessageProps) => {
+           {message.response_audio.content && message.response_audio && (
+             <Audios audio={[message.response_audio]} />
+           )}
++          {streamingErrorNotice}
+         </div>
+       )
+     }
++  } else if (message.streamingError) {
++    messageContent = streamingErrorNotice
+   } else {
+     messageContent = (
+       <div className="mt-2">
 diff --git a/src/components/chat/Sidebar/AuthToken.tsx b/src/components/chat/Sidebar/AuthToken.tsx
 index 79152b1..803bf57 100644
 --- a/src/components/chat/Sidebar/AuthToken.tsx

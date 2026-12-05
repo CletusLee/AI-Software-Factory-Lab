@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 partial Chat response on stream errors
+
+- When an Agent message has received content before a stream error, the Chat renderer now keeps the partial text, audio transcript, and multimedia visible with the error notice. An empty errored message shows the error rather than an indefinite thinking loader.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:2474bd72da93090ccf9becb9bededb2eb3c27844b1fa9e6d0b3e124f6d64eddf` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No Agent/Team stream was started or interrupted, so the combined partial-content/error state still needs live browser verification.
+
 ### 2026-12-05 Chat context-transition cancellation deployment
 
 - New Chat, switching Agent/Team mode or component, and opening another Session now stop the active run first. Failed cancellation keeps the existing chat context. Session selection and URL update only after its GET succeeds; a failed read keeps the current conversation and displays an error. Deleting the active Session requires a known run ID and successful cancellation before its delete request is sent.
