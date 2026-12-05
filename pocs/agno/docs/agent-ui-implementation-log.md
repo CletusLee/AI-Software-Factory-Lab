@@ -2,12 +2,13 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Workflow run controls production image `06e00ef8…`）
+## 最新接手點（2026-12-05；Workflow run controls production image `cf45b1b9…`）
 
 - [x] **Workflow run launcher。** Workflow 頁新增明確的 Run once 表單，欄位依 3.2.1 schema 支援 message、stream、可選 foreground/background、session_id、user_id、version 與 JSON factory_input。背景執行需資料庫，預設關閉；stream 預設開啟以取得事件與 run ID。
-- [x] **Workflow 控制與重整還原。** 以已回傳的 run/session ID 提供 stream 中 Cancel、PAUSED 時 Continue、連線結果未確認或已保存 run 正在執行時 Resume。run ID 到手即寫入現有 `session_id`／`run_id` query；重整不會自動再送出，會直接載入指定 run，使用者可明確重連或跳至 Graph。雙擊由同步 submit lock 防護；HTTP 4xx 視為拒絕，5xx／斷線標示結果未確認且不自動重送。
+- [x] **Workflow 控制與重整還原。** 以已回傳的 run/session ID 提供 stream 中 Cancel、PAUSED 時 Continue、連線結果未確認或已保存 run 正在執行時 Resume。run ID 到手即寫入現有 `session_id`／`run_id` query；重整不會自動再送出，會直接載入指定 run。最後收到的 SSE `event_index` 暫存於 per-tab sessionStorage，resume 以 `last_event_index` 從該位置續接；使用者可明確重連或跳至 Graph。雙擊由同步 submit lock 防護；HTTP 4xx 視為拒絕，5xx／斷線標示結果未確認且不自動重送。
 - [x] **API contract。** POST create／continue／resume 使用 OpenAPI 指定的 `application/x-www-form-urlencoded`，cancel 不帶 body 並以可選 `session_id` query 定位。Factory input 原樣限為 JSON object 字串；continue requirements 必須是 JSON object array。沒有加入 AgentOS 未宣告的 `db_id` 或 idempotency 欄位。
-- [x] **建置與部署。** `git apply --check`、Next production compile、lint／TypeScript 與 static generation 通過；image `sha256:06e00ef8ac0c9bf7ae78575b54c2f24205c478869f24e87cff81b80c42b48b1e` 已部署，只替換 Agent UI。啟動後 `/` 與 `/api/agentos/health` 回 HTTP 200；沒有清除 orphan containers。
+- [x] **表單輸入語意。** 工單／情境放在必填 `message`；AgentOS 將 `factory_input` 定義為動態 workflow construction 的 JSON 參數，表單已分開標示，避免把兩者混為同一個 input contract。
+- [x] **建置與部署。** `git apply --check`、Next production compile、lint／TypeScript 與 static generation 通過；image `sha256:cf45b1b98668b3df55c23fa9a967b14d9039c0cd0d3336a677d3fcb1f8dea762` 已部署，只替換 Agent UI。啟動後 `/` 與 `/api/agentos/health` 回 HTTP 200；沒有清除 orphan containers。
 - [ ] **真實 run 與畫面驗收仍待做。** 本次只唯讀取得 OpenAPI schema，沒有送出 create／cancel／continue／resume POST，也沒有啟動 Workflow、模型或測試工單。新控制面板尚未有已授權工作項目的實際 response/event 和 browser visual evidence；F08 保持未完成。
 
 ## 前次接手點（2026-12-05；production image `16741870…`）

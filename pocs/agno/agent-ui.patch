@@ -9794,10 +9794,10 @@ index 0101ef9..0e2b298
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
 diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
 new file mode 100755
-index 0000000..87f3e05
+index 0000000..25a3b25
 --- /dev/null
 +++ b/src/components/workflows/WorkflowRunLauncher.tsx
-@@ -0,0 +1,741 @@
+@@ -0,0 +1,821 @@
 +'use client'
 +
 +import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -9827,6 +9827,13 @@ index 0000000..87f3e05
 +  sessionId: string
 +  status: string
 +  events: string[]
++  lastEventIndex: number
++}
++
++type RunContext = {
++  runId: string
++  sessionId: string
++  lastEventIndex: number
 +}
 +
 +type RunPhase =
@@ -9844,7 +9851,8 @@ index 0000000..87f3e05
 +  runId: '',
 +  sessionId: '',
 +  status: '',
-+  events: []
++  events: [],
++  lastEventIndex: -1
 +}
 +
 +const initialRunPhase = (status?: string): RunPhase =>
@@ -9857,6 +9865,12 @@ index 0000000..87f3e05
 +
 +const stringField = (value: unknown, key: string) =>
 +  isRecord(value) && typeof value[key] === 'string' ? value[key] as string : ''
++
++const integerField = (value: unknown, key: string) =>
++  isRecord(value) && Number.isSafeInteger(value[key]) ? value[key] as number : undefined
++
++const eventCursorKey = (workflowId: string, sessionId: string, runId: string) =>
++  `agno:workflow-event-index:${encodeURIComponent(workflowId)}:${encodeURIComponent(sessionId)}:${encodeURIComponent(runId)}`
 +
 +const eventStatus = (eventName: string) => {
 +  if (/error|failed/i.test(eventName)) return 'ERROR'
@@ -9909,13 +9923,19 @@ index 0000000..87f3e05
 +          runId: initialRun.runId,
 +          sessionId: initialRun.sessionId,
 +          status: initialRun.status || 'Saved run',
-+          events: []
++          events: [],
++          lastEventIndex: -1
 +        }
 +      : EMPTY_RECEIPT
 +  )
 +  const [error, setError] = useState('')
 +  const [formError, setFormError] = useState('')
 +  const submitLock = useRef(Boolean(initialRun))
++  const runContextRef = useRef<RunContext>({
++    runId: initialRun?.runId || '',
++    sessionId: initialRun?.sessionId || '',
++    lastEventIndex: -1
++  })
 +  const operationLock = useRef(false)
 +  const cancelLock = useRef(false)
 +  const busy =
@@ -9948,6 +9968,25 @@ index 0000000..87f3e05
 +    onRunIdentified
 +  ])
 +
++  useEffect(() => {
++    const { runId, sessionId } = runContextRef.current
++    if (!runId || !sessionId) return
++    try {
++      const stored = window.sessionStorage.getItem(eventCursorKey(workflowId, sessionId, runId))
++      const restoredIndex = stored === null ? undefined : Number(stored)
++      if (
++        restoredIndex !== undefined &&
++        Number.isSafeInteger(restoredIndex) &&
++        restoredIndex > runContextRef.current.lastEventIndex
++      ) {
++        runContextRef.current.lastEventIndex = restoredIndex
++        setReceipt((current) => ({ ...current, lastEventIndex: restoredIndex }))
++      }
++    } catch {
++      // Keep reconnect available when session storage is blocked.
++    }
++  }, [workflowId, initialRun?.runId, initialRun?.sessionId])
++
 +  const applyRunPayload = (payload: unknown, eventName = '') => {
 +    const outer = isRecord(payload) ? payload : {}
 +    const data = isRecord(outer.data) ? outer.data : outer
@@ -9956,12 +9995,35 @@ index 0000000..87f3e05
 +    const nextSessionId = stringField(run, 'session_id') || stringField(run, 'sessionId')
 +    const nextStatus = stringField(run, 'status') || eventStatus(eventName)
 +    const eventLabel = eventName || 'message'
++    const eventIndex = integerField(data, 'event_index') ?? integerField(outer, 'event_index')
++    const previousContext = runContextRef.current
++    const runContext: RunContext = {
++      runId: nextRunId || previousContext.runId,
++      sessionId: nextSessionId || previousContext.sessionId || sessionId.trim(),
++      lastEventIndex:
++        eventIndex === undefined
++          ? previousContext.lastEventIndex
++          : Math.max(previousContext.lastEventIndex, eventIndex)
++    }
++    runContextRef.current = runContext
++
++    if (runContext.runId && runContext.sessionId && runContext.lastEventIndex >= 0) {
++      try {
++        window.sessionStorage.setItem(
++          eventCursorKey(workflowId, runContext.sessionId, runContext.runId),
++          String(runContext.lastEventIndex)
++        )
++      } catch {
++        // The in-memory cursor still supports resume until this page closes.
++      }
++    }
 +
 +    setReceipt((current) => ({
-+      runId: nextRunId || current.runId,
-+      sessionId: nextSessionId || current.sessionId,
++      runId: runContext.runId || current.runId,
++      sessionId: runContext.sessionId || current.sessionId,
 +      status: nextStatus || current.status,
-+      events: [...current.events, eventLabel].slice(-8)
++      events: [...current.events, eventLabel].slice(-8),
++      lastEventIndex: runContext.lastEventIndex
 +    }))
 +
 +    const errorMessage = stringField(data, 'error')
@@ -10117,7 +10179,13 @@ index 0000000..87f3e05
 +        endpoint,
 +        workflowId,
 +        receipt.runId,
-+        { sessionId: receipt.sessionId },
++        {
++          sessionId: receipt.sessionId,
++          lastEventIndex:
++            runContextRef.current.lastEventIndex >= 0
++              ? runContextRef.current.lastEventIndex
++              : undefined
++        },
 +        authToken
 +      )
 +      await applyOperationResponse(response)
@@ -10178,6 +10246,7 @@ index 0000000..87f3e05
 +  const resetForAnotherSubmission = () => {
 +    submitLock.current = false
 +    operationLock.current = false
++    runContextRef.current = { runId: '', sessionId: '', lastEventIndex: -1 }
 +    setPhase('idle')
 +    setReceipt(EMPTY_RECEIPT)
 +    setError('')
@@ -10221,6 +10290,11 @@ index 0000000..87f3e05
 +    }
 +
 +    submitLock.current = true
++    runContextRef.current = {
++      runId: '',
++      sessionId: sessionId.trim(),
++      lastEventIndex: -1
++    }
 +    setPhase('submitting')
 +    setReceipt({ ...EMPTY_RECEIPT, sessionId: sessionId.trim() })
 +    try {
@@ -10318,8 +10392,11 @@ index 0000000..87f3e05
 +              disabled={!formEditable}
 +              rows={3}
 +              className="mt-1 block w-full rounded-xl border border-primary/15 bg-background p-3 text-sm font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-+              placeholder="Describe the work for this workflow."
++              placeholder="Describe the work item, scenario, and task for this workflow."
 +            />
++            <span className="mt-1 block font-normal leading-5 text-muted">
++              Include the work item and scenario in this message.
++            </span>
 +          </label>
 +
 +          <div className="grid gap-3 md:grid-cols-2">
@@ -10349,7 +10426,7 @@ index 0000000..87f3e05
 +
 +          <details className="rounded-xl border border-primary/10 bg-background p-3">
 +            <summary className="cursor-pointer text-xs font-medium text-primary">
-+              Optional workflow version and factory input
++              Optional workflow version and factory parameters
 +            </summary>
 +            <div className="mt-3 grid gap-3 md:grid-cols-2">
 +              <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-version">
@@ -10366,7 +10443,7 @@ index 0000000..87f3e05
 +                />
 +              </label>
 +              <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-factory-input">
-+                Factory input (JSON object)
++                Factory construction input (JSON object)
 +                <textarea
 +                  id="workflow-run-factory-input"
 +                  value={factoryInput}
@@ -10374,8 +10451,11 @@ index 0000000..87f3e05
 +                  disabled={!formEditable}
 +                  rows={3}
 +                  className="mt-1 block w-full rounded-xl border border-primary/15 bg-background p-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-+                  placeholder={'{"work_item":"...","scenario":"..."}'}
++                  placeholder={'{"parameter":"value"}'}
 +                />
++                <span className="mt-1 block font-normal leading-5 text-muted">
++                  Sent as factory_input for dynamic workflow construction. Put task and scenario context in Message.
++                </span>
 +              </label>
 +            </div>
 +          </details>
