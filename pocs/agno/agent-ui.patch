@@ -1,5 +1,7 @@
 diff --git a/src/api/os.ts b/src/api/os.ts
-index 83fd325..51ee4c6 100644
+old mode 100644
+new mode 100755
+index 83fd325..d69ac2e
 --- a/src/api/os.ts
 +++ b/src/api/os.ts
 @@ -1,14 +1,33 @@
@@ -37,6 +39,15 @@ index 83fd325..51ee4c6 100644
    TeamDetails,
    TeamRuntimeDetails,
    WorkflowDefinition,
+@@ -17,7 +36,7 @@ import {
+ 
+ // Helper function to create headers with optional auth token
+ const createHeaders = (authToken?: string): HeadersInit => {
+-  const headers: HeadersInit = {
++  const headers: Record<string, string> = {
+     'Content-Type': 'application/json'
+   }
+ 
 @@ -105,13 +124,15 @@ export const getFactoryTeamDefinitionAPI = (
  
  export const getAgentsAPI = async (
@@ -927,18 +938,138 @@ index 83fd325..51ee4c6 100644
      return []
    }
  }
-@@ -251,14 +1044,82 @@ export const getWorkflowsAPI = async (
+@@ -251,14 +1044,201 @@ export const getWorkflowsAPI = async (
    return response.json()
  }
  
 -export const getWorkflowDefinitionAPI = async (
-+export const getWorkflowRuntimeDetailsAPI = async (
++export type WorkflowRunSubmission = {
++  message: string
++  stream: boolean
++  background: boolean
++  sessionId?: string
++  userId?: string
++  version?: number
++  factoryInput?: string
++}
++
++export type WorkflowRunContinuation = {
++  stepRequirements?: string
++  sessionId?: string
++  userId?: string
++  stream: boolean
++  background: boolean
++  factoryInput?: string
++}
++
++export type WorkflowRunResume = {
++  sessionId?: string
++  lastEventIndex?: number
++}
++
++const formBody = (values: Record<string, string | undefined>) => {
++  const body = new URLSearchParams()
++  Object.entries(values).forEach(([key, value]) => {
++    if (value !== undefined) body.set(key, value)
++  })
++  return body
++}
++
++const workflowRunHeaders = (authToken: string | undefined, stream: boolean) => {
++  const headers: Record<string, string> = {
++    'Content-Type': 'application/x-www-form-urlencoded',
++    Accept: stream ? 'text/event-stream' : 'application/json'
++  }
++  if (authToken) headers['Authorization'] = `Bearer ${authToken}`
++  return headers
++}
++
++export const createWorkflowRunAPI = (
 +  endpoint: string,
 +  workflowId: string,
-+  authToken?: string,
-+  signal?: AbortSignal
-+): Promise<WorkflowDefinition> => {
-+  const response = await fetch(
++  input: WorkflowRunSubmission,
++  authToken?: string
++): Promise<Response> => {
++  const body = formBody({
++    message: input.message,
++    stream: String(input.stream),
++    background: String(input.background),
++    session_id: input.sessionId,
++    user_id: input.userId,
++    version: input.version === undefined ? undefined : String(input.version),
++    factory_input: input.factoryInput
++  })
++
++  return fetch(APIRoutes.CreateWorkflowRun(endpoint, workflowId), {
++    method: 'POST',
++    headers: workflowRunHeaders(authToken, input.stream),
++    body
++  })
++}
++
++export const continueWorkflowRunAPI = (
++  endpoint: string,
++  workflowId: string,
++  runId: string,
++  input: WorkflowRunContinuation,
++  authToken?: string
++): Promise<Response> =>
++  fetch(APIRoutes.ContinueWorkflowRun(endpoint, workflowId, runId), {
++    method: 'POST',
++    headers: workflowRunHeaders(authToken, input.stream),
++    body: formBody({
++      step_requirements: input.stepRequirements,
++      session_id: input.sessionId,
++      user_id: input.userId,
++      stream: String(input.stream),
++      background: String(input.background),
++      factory_input: input.factoryInput
++    })
++  })
++
++export const cancelWorkflowRunAPI = (
++  endpoint: string,
++  workflowId: string,
++  runId: string,
++  sessionId?: string,
++  authToken?: string
++): Promise<Response> => {
++  const url = new URL(
++    APIRoutes.CancelWorkflowRun(endpoint, workflowId, runId),
++    typeof window === 'undefined' ? 'http://localhost' : window.location.origin
++  )
++  if (sessionId) url.searchParams.set('session_id', sessionId)
++  return fetch(url.toString(), {
++    method: 'POST',
++    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined
++  })
++}
++
++export const resumeWorkflowRunAPI = (
++  endpoint: string,
++  workflowId: string,
++  runId: string,
++  input: WorkflowRunResume,
++  authToken?: string
++): Promise<Response> =>
++  fetch(APIRoutes.ResumeWorkflowRun(endpoint, workflowId, runId), {
++    method: 'POST',
++    headers: workflowRunHeaders(authToken, true),
++    body: formBody({
++      session_id: input.sessionId,
++      last_event_index:
++        input.lastEventIndex === undefined ? undefined : String(input.lastEventIndex)
++    })
++  })
++
++export const getWorkflowRuntimeDetailsAPI = async (
+   endpoint: string,
+   workflowId: string,
+   authToken?: string,
+   signal?: AbortSignal
+ ): Promise<WorkflowDefinition> => {
+   const response = await fetch(
+-    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
 +    APIRoutes.GetWorkflowDetails(endpoint, workflowId),
 +    {
 +      method: 'GET',
@@ -1001,18 +1132,17 @@ index 83fd325..51ee4c6 100644
 +}
 +
 +export const getFactoryWorkflowDefinitionAPI = async (
-   endpoint: string,
-   workflowId: string,
-   authToken?: string,
-   signal?: AbortSignal
- ): Promise<WorkflowDefinition> => {
-   const response = await fetch(
--    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
++  endpoint: string,
++  workflowId: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<WorkflowDefinition> => {
++  const response = await fetch(
 +    APIRoutes.GetFactoryWorkflowDefinition(endpoint, workflowId),
      {
        method: 'GET',
        headers: createHeaders(authToken),
-@@ -274,7 +1135,8 @@ export const getWorkflowDefinitionAPI = async (
+@@ -274,7 +1254,8 @@ export const getWorkflowDefinitionAPI = async (
      )
    }
  
@@ -1022,7 +1152,7 @@ index 83fd325..51ee4c6 100644
  }
  
  export const getFactoryRevisionAPI = async (
-@@ -295,6 +1157,33 @@ export const getFactoryRevisionAPI = async (
+@@ -295,6 +1276,33 @@ export const getFactoryRevisionAPI = async (
    return response.json()
  }
  
@@ -1057,10 +1187,12 @@ index 83fd325..51ee4c6 100644
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
-index 0bbf6af..abd9b02 100644
+old mode 100644
+new mode 100755
+index 0bbf6af..d3489ab
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,79 @@
+@@ -1,29 +1,87 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1147,6 +1279,14 @@ index 0bbf6af..abd9b02 100644
 +  GetWorkflows: (agentOSUrl: string) => api(agentOSUrl, '/workflows'),
 +  GetWorkflowDetails: (agentOSUrl: string, workflowId: string) =>
 +    api(agentOSUrl, `/workflows/${encodeURIComponent(workflowId)}`),
++  CreateWorkflowRun: (agentOSUrl: string, workflowId: string) =>
++    api(agentOSUrl, `/workflows/${encodeURIComponent(workflowId)}/runs`),
++  ContinueWorkflowRun: (agentOSUrl: string, workflowId: string, runId: string) =>
++    api(agentOSUrl, `/workflows/${encodeURIComponent(workflowId)}/runs/${encodeURIComponent(runId)}/continue`),
++  CancelWorkflowRun: (agentOSUrl: string, workflowId: string, runId: string) =>
++    api(agentOSUrl, `/workflows/${encodeURIComponent(workflowId)}/runs/${encodeURIComponent(runId)}/cancel`),
++  ResumeWorkflowRun: (agentOSUrl: string, workflowId: string, runId: string) =>
++    api(agentOSUrl, `/workflows/${encodeURIComponent(workflowId)}/runs/${encodeURIComponent(runId)}/resume`),
 +  GetFactoryWorkflowDefinition: (agentOSUrl: string, workflowId: string) =>
 +    api(agentOSUrl, `/factory/workflows/${encodeURIComponent(workflowId)}`),
 +  GetFactoryRevision: (agentOSUrl: string) => api(agentOSUrl, '/factory/revision'),
@@ -8356,7 +8496,7 @@ index 0000000..fd51fd0
 diff --git a/src/components/workflows/WorkflowExplorer.tsx b/src/components/workflows/WorkflowExplorer.tsx
 old mode 100644
 new mode 100755
-index 0101ef9..757c27d
+index 0101ef9..0e2b298
 --- a/src/components/workflows/WorkflowExplorer.tsx
 +++ b/src/components/workflows/WorkflowExplorer.tsx
 @@ -1,6 +1,7 @@
@@ -8368,9 +8508,19 @@ index 0101ef9..757c27d
  import {
    AlertCircle,
    Bot,
-@@ -17,15 +18,19 @@ import {
+@@ -9,6 +10,7 @@ import {
+   GitBranch,
+   Layers,
+   LoaderCircle,
++  Play,
+   RefreshCw,
+   Users,
+   Workflow as WorkflowIcon
+@@ -16,16 +18,21 @@ import {
+ 
  import { Button } from '@/components/ui/button'
  import ComponentDetails from '@/components/factory/ComponentDetails'
++import WorkflowRunLauncher from '@/components/workflows/WorkflowRunLauncher'
  import {
 +  getFactoryWorkflowDefinitionAPI,
    getFactoryRevisionAPI,
@@ -8389,7 +8539,7 @@ index 0101ef9..757c27d
    WorkflowSummary
  } from '@/types/os'
  
-@@ -34,7 +39,53 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
+@@ -34,7 +41,53 @@ const STEP_TYPE_LABELS: Record<WorkflowStepType, string> = {
    team: 'Team',
    executor: 'Python function',
    condition: 'Condition',
@@ -8444,7 +8594,7 @@ index 0101ef9..757c27d
  }
  
  const EXECUTOR_DESCRIPTIONS: Record<string, string> = {
-@@ -84,16 +135,156 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
+@@ -84,16 +137,156 @@ const workflowCounts = (steps: WorkflowStepDefinition[]) => {
    return { count, agents: agents.size, teams: teams.size }
  }
  
@@ -8602,7 +8752,7 @@ index 0101ef9..757c27d
  }) => (
    <button
      type="button"
-@@ -109,9 +300,14 @@ const StepCard = ({
+@@ -109,9 +302,14 @@ const StepCard = ({
          {step.name}
        </span>
        <span className="mt-1 block whitespace-normal text-xs leading-5 text-muted [overflow-wrap:anywhere]">
@@ -8618,7 +8768,7 @@ index 0101ef9..757c27d
      </span>
    </button>
  )
-@@ -120,12 +316,14 @@ const WorkflowSteps = ({
+@@ -120,12 +318,14 @@ const WorkflowSteps = ({
    steps,
    prefix,
    selectedPath,
@@ -8634,7 +8784,7 @@ index 0101ef9..757c27d
  }) => (
    <div className="space-y-3">
      {steps.map((step, index) => {
-@@ -140,6 +338,7 @@ const WorkflowSteps = ({
+@@ -140,6 +340,7 @@ const WorkflowSteps = ({
              path={path}
              selected={selectedPath === path}
              onSelect={onSelect}
@@ -8642,7 +8792,7 @@ index 0101ef9..757c27d
            />
  
            {step.type === 'condition' && (
-@@ -160,6 +359,7 @@ const WorkflowSteps = ({
+@@ -160,6 +361,7 @@ const WorkflowSteps = ({
                      prefix={`${path}.then`}
                      selectedPath={selectedPath}
                      onSelect={onSelect}
@@ -8650,7 +8800,7 @@ index 0101ef9..757c27d
                    />
                  ) : (
                    <p className="text-xs text-muted">No steps in this branch.</p>
-@@ -175,6 +375,7 @@ const WorkflowSteps = ({
+@@ -175,6 +377,7 @@ const WorkflowSteps = ({
                      prefix={`${path}.else`}
                      selectedPath={selectedPath}
                      onSelect={onSelect}
@@ -8658,7 +8808,7 @@ index 0101ef9..757c27d
                    />
                  ) : (
                    <p className="text-xs text-muted">No steps in this branch.</p>
-@@ -204,6 +405,7 @@ const WorkflowSteps = ({
+@@ -204,6 +407,7 @@ const WorkflowSteps = ({
                        path={childPath}
                        selected={selectedPath === childPath}
                        onSelect={onSelect}
@@ -8666,7 +8816,7 @@ index 0101ef9..757c27d
                      />
                    )
                  })}
-@@ -223,16 +425,231 @@ const WorkflowSteps = ({
+@@ -223,16 +427,231 @@ const WorkflowSteps = ({
    </div>
  )
  
@@ -8898,9 +9048,11 @@ index 0101ef9..757c27d
    const [selectedStep, setSelectedStep] =
      useState<WorkflowStepDefinition | null>(null)
    const [selectedPath, setSelectedPath] = useState('')
-@@ -243,12 +660,83 @@ const WorkflowExplorer = () => {
+@@ -242,13 +661,85 @@ const WorkflowExplorer = () => {
+     returnTo?: { kind: 'team'; id: string }
    } | null>(null)
    const [detailsOpen, setDetailsOpen] = useState(false)
++  const [runLauncherOpen, setRunLauncherOpen] = useState(false)
    const [refreshKey, setRefreshKey] = useState(0)
 +  const [workflowView, setWorkflowView] = useState<'tree' | 'graph'>(
 +    runIdQuery ? 'graph' : 'tree'
@@ -8982,7 +9134,7 @@ index 0101ef9..757c27d
      setListError('')
      setListLoading(true)
      setSelectedWorkflowId('')
-@@ -258,14 +746,32 @@ const WorkflowExplorer = () => {
+@@ -258,14 +749,32 @@ const WorkflowExplorer = () => {
        return () => controller.abort()
      }
  
@@ -9020,7 +9172,7 @@ index 0101ef9..757c27d
        })
        .catch((error: unknown) => {
          if (!controller.signal.aborted) {
-@@ -281,6 +787,13 @@ const WorkflowExplorer = () => {
+@@ -281,6 +790,13 @@ const WorkflowExplorer = () => {
      return () => controller.abort()
    }, [selectedEndpoint, authToken, isEndpointActive, refreshKey])
  
@@ -9034,7 +9186,7 @@ index 0101ef9..757c27d
    useEffect(() => {
      if (!selectedWorkflowId || !isEndpointActive) {
        setDefinition(null)
-@@ -294,26 +807,71 @@ const WorkflowExplorer = () => {
+@@ -294,26 +810,71 @@ const WorkflowExplorer = () => {
      setSelectedComponent(null)
      setDetailsOpen(false)
      setDefinitionError('')
@@ -9115,7 +9267,7 @@ index 0101ef9..757c27d
          }
        })
        .finally(() => {
-@@ -329,7 +887,90 @@ const WorkflowExplorer = () => {
+@@ -329,7 +890,108 @@ const WorkflowExplorer = () => {
      refreshKey
    ])
  
@@ -9187,7 +9339,25 @@ index 0101ef9..757c27d
 +    void setRunIdQuery(null)
 +  }
 +
++  const handleRunIdentified = useCallback(
++    ({ runId, sessionId }: { runId: string; sessionId: string }) => {
++      void setSessionIdQuery(sessionId)
++      void setRunIdQuery(runId)
++    },
++    [setSessionIdQuery, setRunIdQuery]
++  )
++
++  const handleViewRun = useCallback(
++    ({ runId, sessionId }: { runId: string; sessionId: string }) => {
++      handleRunIdentified({ runId, sessionId })
++      setWorkflowView('graph')
++      setRunLauncherOpen(false)
++    },
++    [handleRunIdentified]
++  )
++
 +  const handleSelectWorkflow = (workflowId: string) => {
++    setRunLauncherOpen(false)
 +    setSelectedWorkflowId(workflowId)
 +    void setFactoryKindQuery('workflow')
 +    void setFactoryIdQuery(workflowId)
@@ -9206,7 +9376,7 @@ index 0101ef9..757c27d
      setSelectedStep(step)
      setSelectedPath(path)
      setDetailsOpen(true)
-@@ -345,6 +986,68 @@ const WorkflowExplorer = () => {
+@@ -345,6 +1007,68 @@ const WorkflowExplorer = () => {
    )
    const selectedReference = selectedStep?.ref || 'No executor reference'
    const counts = definition ? workflowCounts(definition.steps) : null
@@ -9275,7 +9445,7 @@ index 0101ef9..757c27d
  
    const branchItems = (
      label: string,
-@@ -375,7 +1078,7 @@ const WorkflowExplorer = () => {
+@@ -375,7 +1099,7 @@ const WorkflowExplorer = () => {
                    {step.name}
                  </span>
                  <span className="mt-1 block whitespace-normal text-[10px] leading-4 text-muted [overflow-wrap:anywhere]">
@@ -9284,7 +9454,7 @@ index 0101ef9..757c27d
                    {step.ref ? ` · ${step.ref}` : ''}
                  </span>
                </span>
-@@ -406,6 +1109,11 @@ const WorkflowExplorer = () => {
+@@ -406,6 +1130,11 @@ const WorkflowExplorer = () => {
                Definition {revision}
              </span>
            )}
@@ -9296,7 +9466,7 @@ index 0101ef9..757c27d
            <Button
              variant="outline"
              size="sm"
-@@ -448,7 +1156,7 @@ const WorkflowExplorer = () => {
+@@ -448,7 +1177,7 @@ const WorkflowExplorer = () => {
                  <button
                    key={workflow.id}
                    type="button"
@@ -9305,10 +9475,24 @@ index 0101ef9..757c27d
                    aria-pressed={selectedWorkflowId === workflow.id}
                    className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedWorkflowId === workflow.id ? 'border-primary/40 bg-accent' : 'border-primary/10 bg-background hover:bg-accent/60'}`}
                  >
-@@ -481,6 +1189,69 @@ const WorkflowExplorer = () => {
+@@ -481,30 +1210,174 @@ const WorkflowExplorer = () => {
              </div>
            ) : definition ? (
              <div className="mx-auto w-full max-w-5xl">
+-              <div className="mb-7">
+-                <h2 className="text-xl font-medium text-primary">
+-                  {definition.name || selectedSummary?.name || definition.id}
+-                </h2>
+-                <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+-                  {definition.description || 'No description provided.'}
+-                </p>
+-                {counts && (
+-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-muted">
+-                    <span>ID {definition.id}</span>
+-                    <span>{counts.count} steps</span>
+-                    <span>{counts.agents} agents</span>
+-                    <span>{counts.teams} teams</span>
+-                    <span>Revision {definition.revision}</span>
 +              {definitionNotice && (
 +                <div className="mb-4 rounded-lg border border-primary/15 bg-accent px-3 py-2 text-xs leading-5 text-muted">
 +                  {definitionNotice}
@@ -9369,27 +9553,72 @@ index 0101ef9..757c27d
 +                        Clear run overlay
 +                      </Button>
 +                    </div>
-+                  </div>
+                   </div>
+-                )}
 +                </section>
 +              )}
-               <div className="mb-7">
-                 <h2 className="text-xl font-medium text-primary">
-                   {definition.name || selectedSummary?.name || definition.id}
-@@ -494,17 +1265,65 @@ const WorkflowExplorer = () => {
-                     <span>{counts.count} steps</span>
-                     <span>{counts.agents} agents</span>
-                     <span>{counts.teams} teams</span>
--                    <span>Revision {definition.revision}</span>
-+                    {definition.revision ? (
-+                      <span>Revision {definition.revision}</span>
-+                    ) : (
-+                      <span>
-+                        Source {definition.source || 'AgentOS runtime'}
-+                      </span>
-+                    )}
-                   </div>
-                 )}
++              <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
++                <div className="min-w-0 flex-1">
++                  <h2 className="text-xl font-medium text-primary">
++                    {definition.name || selectedSummary?.name || definition.id}
++                  </h2>
++                  <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
++                    {definition.description || 'No description provided.'}
++                  </p>
++                  {counts && (
++                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-muted">
++                      <span>ID {definition.id}</span>
++                      <span>{counts.count} steps</span>
++                      <span>{counts.agents} agents</span>
++                      <span>{counts.teams} teams</span>
++                      {definition.revision ? (
++                        <span>Revision {definition.revision}</span>
++                      ) : (
++                        <span>
++                          Source {definition.source || 'AgentOS runtime'}
++                        </span>
++                      )}
++                    </div>
++                  )}
++                </div>
++                <Button
++                  type="button"
++                  size="sm"
++                  variant={runLauncherOpen ? 'outline' : 'default'}
++                  disabled={!isEndpointActive || definitionLoading}
++                  aria-expanded={runLauncherOpen}
++                  onClick={() => setRunLauncherOpen((open) => !open)}
++                >
++                  <Play className="size-3.5" />
++                  {runLauncherOpen ? 'Close run form' : 'Run workflow'}
++                </Button>
                </div>
+-              {definition.steps.length > 0 ? (
+-                <WorkflowSteps
+-                  steps={definition.steps}
+-                  prefix="root"
+-                  selectedPath={selectedPath}
+-                  onSelect={handleSelectStep}
++              {runLauncherOpen && (
++                <WorkflowRunLauncher
++                  workflowId={definition.id}
++                  workflowName={definition.name || selectedSummary?.name || definition.id}
++                  endpoint={selectedEndpoint}
++                  authToken={authToken}
++                  initialRun={
++                    sessionIdQuery && runIdQuery
++                      ? {
++                          runId: runIdQuery,
++                          sessionId: sessionIdQuery,
++                          status: selectedRun?.status
++                        }
++                      : undefined
++                  }
++                  onClose={() => setRunLauncherOpen(false)}
++                  onRunIdentified={handleRunIdentified}
++                  onViewGraph={handleViewRun}
+                 />
++              )}
 +              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 +                <span className="text-[10px] font-medium uppercase tracking-wide text-muted">
 +                  Workflow view
@@ -9421,13 +9650,7 @@ index 0101ef9..757c27d
 +                  </Button>
 +                </div>
 +              </div>
-               {definition.steps.length > 0 ? (
--                <WorkflowSteps
--                  steps={definition.steps}
--                  prefix="root"
--                  selectedPath={selectedPath}
--                  onSelect={handleSelectStep}
--                />
++              {definition.steps.length > 0 ? (
 +                workflowView === 'tree' ? (
 +                  <WorkflowSteps
 +                    steps={definition.steps}
@@ -9448,7 +9671,7 @@ index 0101ef9..757c27d
                ) : (
                  <p className="rounded-xl border border-primary/10 bg-accent p-4 text-sm text-muted">
                    This workflow has no steps.
-@@ -526,29 +1345,108 @@ const WorkflowExplorer = () => {
+@@ -526,29 +1399,108 @@ const WorkflowExplorer = () => {
            <button
              type="button"
              aria-label="Close step details"
@@ -9560,7 +9783,7 @@ index 0101ef9..757c27d
                kind={selectedComponent.kind}
                id={selectedComponent.id}
                onSelectAgent={(agentId) =>
-@@ -581,7 +1479,7 @@ const WorkflowExplorer = () => {
+@@ -581,7 +1533,7 @@ const WorkflowExplorer = () => {
                    <h3 className="text-sm font-medium">{selectedStep.name}</h3>
                  </div>
                  <p className="mt-2 pl-6 text-xs text-muted">
@@ -9569,6 +9792,753 @@ index 0101ef9..757c27d
                  </p>
                </div>
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
+diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
+new file mode 100755
+index 0000000..87f3e05
+--- /dev/null
++++ b/src/components/workflows/WorkflowRunLauncher.tsx
+@@ -0,0 +1,741 @@
++'use client'
++
++import { FormEvent, useEffect, useRef, useState } from 'react'
++import { AlertCircle, LoaderCircle, Play, Workflow as WorkflowIcon } from 'lucide-react'
++
++import { Button } from '@/components/ui/button'
++import {
++  cancelWorkflowRunAPI,
++  continueWorkflowRunAPI,
++  createWorkflowRunAPI,
++  resumeWorkflowRunAPI
++} from '@/api/os'
++
++type WorkflowRunLauncherProps = {
++  workflowId: string
++  workflowName: string
++  endpoint: string
++  authToken?: string
++  initialRun?: { runId: string; sessionId: string; status?: string }
++  onClose: () => void
++  onRunIdentified: (run: { runId: string; sessionId: string }) => void
++  onViewGraph: (run: { runId: string; sessionId: string }) => void
++}
++
++type RunReceipt = {
++  runId: string
++  sessionId: string
++  status: string
++  events: string[]
++}
++
++type RunPhase =
++  | 'idle'
++  | 'submitting'
++  | 'streaming'
++  | 'continuing'
++  | 'resuming'
++  | 'cancelling'
++  | 'finished'
++  | 'rejected'
++  | 'uncertain'
++
++const EMPTY_RECEIPT: RunReceipt = {
++  runId: '',
++  sessionId: '',
++  status: '',
++  events: []
++}
++
++const initialRunPhase = (status?: string): RunPhase =>
++  status && /running|pending|paused|completed|error|failed|cancelled|canceled/i.test(status)
++    ? 'finished'
++    : 'uncertain'
++
++const isRecord = (value: unknown): value is Record<string, unknown> =>
++  typeof value === 'object' && value !== null && !Array.isArray(value)
++
++const stringField = (value: unknown, key: string) =>
++  isRecord(value) && typeof value[key] === 'string' ? value[key] as string : ''
++
++const eventStatus = (eventName: string) => {
++  if (/error|failed/i.test(eventName)) return 'ERROR'
++  if (/paused/i.test(eventName)) return 'PAUSED'
++  if (/completed|finished/i.test(eventName)) return 'COMPLETED'
++  if (/started|running/i.test(eventName)) return 'RUNNING'
++  return ''
++}
++
++const readResponseError = async (response: Response) => {
++  const body = await response.text()
++  if (!body) return `AgentOS returned HTTP ${response.status}.`
++  try {
++    const payload = JSON.parse(body) as unknown
++    return (
++      stringField(payload, 'detail') ||
++      stringField(payload, 'message') ||
++      `AgentOS returned HTTP ${response.status}.`
++    )
++  } catch {
++    return body.slice(0, 800)
++  }
++}
++
++const WorkflowRunLauncher = ({
++  workflowId,
++  workflowName,
++  endpoint,
++  authToken,
++  initialRun,
++  onClose,
++  onRunIdentified,
++  onViewGraph
++}: WorkflowRunLauncherProps) => {
++  const [message, setMessage] = useState('')
++  const [sessionId, setSessionId] = useState('')
++  const [userId, setUserId] = useState('')
++  const [version, setVersion] = useState('')
++  const [factoryInput, setFactoryInput] = useState('')
++  const [background, setBackground] = useState(false)
++  const [stepRequirements, setStepRequirements] = useState('[]')
++  const [stream, setStream] = useState(true)
++  const [phase, setPhase] = useState<RunPhase>(
++    initialRun ? initialRunPhase(initialRun.status) : 'idle'
++  )
++  const [receipt, setReceipt] = useState<RunReceipt>(() =>
++    initialRun
++      ? {
++          ...EMPTY_RECEIPT,
++          runId: initialRun.runId,
++          sessionId: initialRun.sessionId,
++          status: initialRun.status || 'Saved run',
++          events: []
++        }
++      : EMPTY_RECEIPT
++  )
++  const [error, setError] = useState('')
++  const [formError, setFormError] = useState('')
++  const submitLock = useRef(Boolean(initialRun))
++  const operationLock = useRef(false)
++  const cancelLock = useRef(false)
++  const busy =
++    phase === 'submitting' ||
++    phase === 'streaming' ||
++    phase === 'continuing' ||
++    phase === 'resuming' ||
++    phase === 'cancelling'
++  const formEditable = phase === 'idle' || phase === 'rejected'
++  const canResume =
++    Boolean(receipt.runId && receipt.sessionId) &&
++    (phase === 'uncertain'
++      ? !/paused|completed|cancelled|canceled|error|failed/i.test(receipt.status)
++      : phase === 'finished' && /running|pending/i.test(receipt.status))
++
++  useEffect(() => {
++    if (
++      receipt.runId &&
++      receipt.sessionId &&
++      (initialRun?.runId !== receipt.runId ||
++        initialRun?.sessionId !== receipt.sessionId)
++    ) {
++      onRunIdentified({ runId: receipt.runId, sessionId: receipt.sessionId })
++    }
++  }, [
++    receipt.runId,
++    receipt.sessionId,
++    initialRun?.runId,
++    initialRun?.sessionId,
++    onRunIdentified
++  ])
++
++  const applyRunPayload = (payload: unknown, eventName = '') => {
++    const outer = isRecord(payload) ? payload : {}
++    const data = isRecord(outer.data) ? outer.data : outer
++    const run = isRecord(data.run) ? data.run : data
++    const nextRunId = stringField(run, 'run_id') || stringField(run, 'runId')
++    const nextSessionId = stringField(run, 'session_id') || stringField(run, 'sessionId')
++    const nextStatus = stringField(run, 'status') || eventStatus(eventName)
++    const eventLabel = eventName || 'message'
++
++    setReceipt((current) => ({
++      runId: nextRunId || current.runId,
++      sessionId: nextSessionId || current.sessionId,
++      status: nextStatus || current.status,
++      events: [...current.events, eventLabel].slice(-8)
++    }))
++
++    const errorMessage = stringField(data, 'error')
++    if (errorMessage) setError(errorMessage)
++  }
++
++  const readEventStream = async (response: Response) => {
++    if (!response.body) throw new Error('AgentOS returned an empty event stream.')
++    setPhase('streaming')
++
++    const reader = response.body.getReader()
++    const decoder = new TextDecoder()
++    let buffer = ''
++    const dispatchFrame = (frame: string) => {
++      let eventName = 'message'
++      const dataLines: string[] = []
++      frame.split(/\r?\n/).forEach((line) => {
++        if (line.startsWith('event:')) eventName = line.slice(6).trim() || 'message'
++        if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
++      })
++      const dataText = dataLines.join('\n')
++      if (!dataText || dataText === '[DONE]') return
++      try {
++        applyRunPayload(JSON.parse(dataText) as unknown, eventName)
++      } catch {
++        applyRunPayload({ content: dataText }, eventName)
++      }
++    }
++
++    while (true) {
++      const { value, done } = await reader.read()
++      buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n')
++      let frameEnd = buffer.indexOf('\n\n')
++      while (frameEnd >= 0) {
++        dispatchFrame(buffer.slice(0, frameEnd))
++        buffer = buffer.slice(frameEnd + 2)
++        frameEnd = buffer.indexOf('\n\n')
++      }
++      if (done) break
++    }
++    if (buffer.trim()) dispatchFrame(buffer)
++    setReceipt((current) => ({
++      ...current,
++      status: current.status || 'Stream ended; verify final status in Runs'
++    }))
++    setPhase('finished')
++  }
++
++  const applyResponseBody = async (response: Response) => {
++    const body = await response.text()
++    if (body) {
++      try {
++        applyRunPayload(JSON.parse(body) as unknown)
++      } catch {
++        setReceipt((current) => ({
++          ...current,
++          status: 'Response received; verify the run in Runs'
++        }))
++      }
++    } else {
++      setReceipt((current) => ({
++        ...current,
++        status: 'Response received; verify the run in Runs'
++      }))
++    }
++  }
++
++  const applyOperationResponse = async (response: Response) => {
++    if (!response.ok) {
++      const responseError = await readResponseError(response)
++      setError(responseError)
++      if (response.status >= 500 || response.status === 408) {
++        setPhase('uncertain')
++        setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++      } else {
++        setPhase('finished')
++      }
++      return
++    }
++
++    if (response.headers.get('content-type')?.includes('text/event-stream')) {
++      await readEventStream(response)
++    } else {
++      await applyResponseBody(response)
++      setPhase('finished')
++    }
++  }
++
++  const handleContinue = async () => {
++    if (
++      busy ||
++      operationLock.current ||
++      !/paused/i.test(receipt.status) ||
++      !receipt.runId ||
++      !receipt.sessionId
++    ) return
++    setError('')
++    setFormError('')
++
++    let parsedRequirements: unknown
++    try {
++      parsedRequirements = JSON.parse(stepRequirements || '[]')
++      if (!Array.isArray(parsedRequirements) || !parsedRequirements.every(isRecord)) {
++        throw new Error('Step requirements must be a JSON array of objects.')
++      }
++    } catch (parseError) {
++      setFormError(
++        parseError instanceof Error
++          ? parseError.message
++          : 'Step requirements must be valid JSON.'
++      )
++      return
++    }
++
++    operationLock.current = true
++    setPhase('continuing')
++    try {
++      const response = await continueWorkflowRunAPI(
++        endpoint,
++        workflowId,
++        receipt.runId,
++        {
++          stepRequirements: JSON.stringify(parsedRequirements),
++          sessionId: receipt.sessionId,
++          userId: userId.trim() || undefined,
++          stream,
++          background,
++          factoryInput: factoryInput.trim() || undefined
++        },
++        authToken
++      )
++      await applyOperationResponse(response)
++    } catch (continueError) {
++      setPhase('uncertain')
++      setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++      setError(
++        continueError instanceof Error
++          ? `${continueError.message} Check Runs before continuing again.`
++          : 'The connection ended during continue. Check Runs before continuing again.'
++      )
++    } finally {
++      operationLock.current = false
++    }
++  }
++
++  const handleResume = async () => {
++    if (busy || operationLock.current || !receipt.runId || !receipt.sessionId) return
++    setError('')
++    operationLock.current = true
++    setPhase('resuming')
++    try {
++      const response = await resumeWorkflowRunAPI(
++        endpoint,
++        workflowId,
++        receipt.runId,
++        { sessionId: receipt.sessionId },
++        authToken
++      )
++      await applyOperationResponse(response)
++    } catch (resumeError) {
++      setPhase('uncertain')
++      setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++      setError(
++        resumeError instanceof Error
++          ? `${resumeError.message} Check Runs before reconnecting.`
++          : 'The connection ended while reconnecting. Check Runs before reconnecting.'
++      )
++    } finally {
++      operationLock.current = false
++    }
++  }
++
++  const handleCancel = async () => {
++    if (phase !== 'streaming' || cancelLock.current || !receipt.runId) return
++    cancelLock.current = true
++    setError('')
++    operationLock.current = true
++    setPhase('cancelling')
++    try {
++      const response = await cancelWorkflowRunAPI(
++        endpoint,
++        workflowId,
++        receipt.runId,
++        receipt.sessionId || undefined,
++        authToken
++      )
++      if (!response.ok) {
++        setError(await readResponseError(response))
++        setPhase('streaming')
++        return
++      }
++      await applyResponseBody(response)
++      setReceipt((current) => ({
++        ...current,
++        status: current.status === 'Response received; verify the run in Runs'
++          ? 'Cancel request accepted; verify final status in Runs'
++          : current.status
++      }))
++      setPhase('finished')
++    } catch (cancelError) {
++      setPhase('uncertain')
++      setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++      setError(
++        cancelError instanceof Error
++          ? `${cancelError.message} Check Runs before cancelling again.`
++          : 'The connection ended during cancel. Check Runs before cancelling again.'
++      )
++    } finally {
++      cancelLock.current = false
++      operationLock.current = false
++    }
++  }
++
++  const resetForAnotherSubmission = () => {
++    submitLock.current = false
++    operationLock.current = false
++    setPhase('idle')
++    setReceipt(EMPTY_RECEIPT)
++    setError('')
++    setFormError('')
++    setMessage('')
++    setSessionId('')
++    setUserId('')
++    setVersion('')
++    setFactoryInput('')
++    setBackground(false)
++    setStepRequirements('[]')
++    setStream(true)
++  }
++
++  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
++    event.preventDefault()
++    if (submitLock.current || !message.trim()) return
++    setError('')
++    setFormError('')
++
++    let parsedFactoryInput: Record<string, unknown> | undefined
++    if (factoryInput.trim()) {
++      try {
++        const parsed: unknown = JSON.parse(factoryInput)
++        if (!isRecord(parsed)) throw new Error('Factory input must be a JSON object.')
++        parsedFactoryInput = parsed
++      } catch (parseError) {
++        setFormError(
++          parseError instanceof Error
++            ? parseError.message
++            : 'Factory input must be valid JSON.'
++        )
++        return
++      }
++    }
++
++    const parsedVersion = version.trim() ? Number(version) : undefined
++    if (parsedVersion !== undefined && !Number.isInteger(parsedVersion)) {
++      setFormError('Workflow version must be a whole number.')
++      return
++    }
++
++    submitLock.current = true
++    setPhase('submitting')
++    setReceipt({ ...EMPTY_RECEIPT, sessionId: sessionId.trim() })
++    try {
++      const response = await createWorkflowRunAPI(
++        endpoint,
++        workflowId,
++        {
++          message: message.trim(),
++          stream,
++          background,
++          sessionId: sessionId.trim() || undefined,
++          userId: userId.trim() || undefined,
++          version: parsedVersion,
++          factoryInput: parsedFactoryInput ? JSON.stringify(parsedFactoryInput) : undefined
++        },
++        authToken
++      )
++
++      if (!response.ok) {
++        const responseError = await readResponseError(response)
++        setError(responseError)
++        if (response.status >= 500 || response.status === 408) {
++          setPhase('uncertain')
++          setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++        } else {
++          submitLock.current = false
++          setPhase('rejected')
++        }
++        return
++      }
++
++      if (response.headers.get('content-type')?.includes('text/event-stream')) {
++        await readEventStream(response)
++      } else {
++        const body = await response.text()
++        if (body) {
++          try {
++            applyRunPayload(JSON.parse(body) as unknown)
++          } catch {
++            setReceipt((current) => ({
++              ...current,
++              status: 'Response received; verify the run in Runs'
++            }))
++          }
++        } else {
++          setReceipt((current) => ({
++            ...current,
++            status: 'Response received; verify the run in Runs'
++          }))
++        }
++      }
++      setPhase('finished')
++    } catch (submitError) {
++      setPhase('uncertain')
++      setReceipt((current) => ({ ...current, status: 'Outcome unconfirmed' }))
++      setError(
++        submitError instanceof Error
++          ? `${submitError.message} Check Runs before submitting again.`
++          : 'The connection ended after submission. Check Runs before submitting again.'
++      )
++    }
++  }
++
++  return (
++    <section
++      aria-labelledby="workflow-run-launcher-title"
++      className="border-b border-primary/10 bg-accent/50 px-4 py-4 sm:px-6"
++    >
++      <div className="mx-auto w-full max-w-5xl">
++        <div className="flex flex-wrap items-start justify-between gap-3">
++          <div>
++            <div className="flex items-center gap-2">
++              <Play className="size-4 text-primary" />
++              <h2 id="workflow-run-launcher-title" className="text-sm font-medium text-primary">
++                Run workflow
++              </h2>
++            </div>
++            <p className="mt-1 break-words text-xs text-muted">
++              {workflowName} · {workflowId}
++            </p>
++          </div>
++          <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>
++            Close
++          </Button>
++        </div>
++
++        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
++          <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-message">
++            Message <span className="text-destructive">*</span>
++            <textarea
++              id="workflow-run-message"
++              required
++              value={message}
++              onChange={(event) => setMessage(event.target.value)}
++              disabled={!formEditable}
++              rows={3}
++              className="mt-1 block w-full rounded-xl border border-primary/15 bg-background p-3 text-sm font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++              placeholder="Describe the work for this workflow."
++            />
++          </label>
++
++          <div className="grid gap-3 md:grid-cols-2">
++            <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-session">
++              Existing session ID (optional)
++              <input
++                id="workflow-run-session"
++                value={sessionId}
++                onChange={(event) => setSessionId(event.target.value)}
++                disabled={!formEditable}
++                className="mt-1 block h-9 w-full rounded-xl border border-primary/15 bg-background px-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++                placeholder="Blank creates a new session"
++              />
++            </label>
++            <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-user">
++              User ID (optional)
++              <input
++                id="workflow-run-user"
++                value={userId}
++                onChange={(event) => setUserId(event.target.value)}
++                disabled={!formEditable}
++                className="mt-1 block h-9 w-full rounded-xl border border-primary/15 bg-background px-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++                placeholder="No user ID"
++              />
++            </label>
++          </div>
++
++          <details className="rounded-xl border border-primary/10 bg-background p-3">
++            <summary className="cursor-pointer text-xs font-medium text-primary">
++              Optional workflow version and factory input
++            </summary>
++            <div className="mt-3 grid gap-3 md:grid-cols-2">
++              <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-version">
++                Workflow version
++                <input
++                  id="workflow-run-version"
++                  type="number"
++                  step={1}
++                  value={version}
++                  onChange={(event) => setVersion(event.target.value)}
++                  disabled={!formEditable}
++                  className="mt-1 block h-9 w-full rounded-xl border border-primary/15 bg-background px-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++                  placeholder="AgentOS default"
++                />
++              </label>
++              <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-factory-input">
++                Factory input (JSON object)
++                <textarea
++                  id="workflow-run-factory-input"
++                  value={factoryInput}
++                  onChange={(event) => setFactoryInput(event.target.value)}
++                  disabled={!formEditable}
++                  rows={3}
++                  className="mt-1 block w-full rounded-xl border border-primary/15 bg-background p-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++                  placeholder={'{"work_item":"...","scenario":"..."}'}
++                />
++              </label>
++            </div>
++          </details>
++
++          <label className="flex items-start gap-2 text-xs text-primary">
++            <input
++              type="checkbox"
++              checked={stream}
++              onChange={(event) => setStream(event.target.checked)}
++              disabled={!formEditable}
++              className="mt-0.5 accent-primary"
++            />
++            <span>
++              Stream live events (SSE). When off, wait for one JSON response.
++            </span>
++          </label>
++
++          <label className="flex items-start gap-2 text-xs text-primary">
++            <input
++              type="checkbox"
++              checked={background}
++              onChange={(event) => setBackground(event.target.checked)}
++              disabled={!formEditable}
++              className="mt-0.5 accent-primary"
++            />
++            <span>
++              Keep the run alive if this page disconnects (requires a configured database). Reconnect by run ID.
++            </span>
++          </label>
++
++          <div className="rounded-xl border border-warning/25 bg-warning/5 p-3 text-xs leading-5 text-muted">
++            This sends one {background ? 'background' : 'foreground'} run to AgentOS. It can call configured models and tools and may write run data. Background mode requires a configured database. A blank session ID creates a new session. Nothing is sent until you select Run once.
++          </div>
++
++          {formError && (
++            <p role="alert" className="text-xs text-destructive">
++              {formError}
++            </p>
++          )}
++          {error && (
++            <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs leading-5 text-destructive">
++              <AlertCircle className="mt-0.5 size-4 shrink-0" />
++              <span className="break-words">{error}</span>
++            </div>
++          )}
++          {busy && (
++            <p role="status" className="flex items-center gap-2 text-xs text-muted">
++              <LoaderCircle className="size-4 animate-spin" />
++              {phase === 'submitting' && 'Submitting one workflow run…'}
++              {phase === 'streaming' && 'Receiving workflow events…'}
++              {phase === 'continuing' && 'Continuing the paused workflow…'}
++              {phase === 'resuming' && 'Reconnecting to workflow events…'}
++              {phase === 'cancelling' && 'Sending cancel request…'}
++            </p>
++          )}
++          {phase !== 'idle' && (
++            <div className="rounded-xl border border-primary/10 bg-background p-3 text-xs">
++              <div className="font-medium text-primary">
++                {receipt.status || (phase === 'uncertain' ? 'Outcome unconfirmed' : phase)}
++              </div>
++              {receipt.runId && <p className="mt-1 break-all font-mono text-muted">Run ID: {receipt.runId}</p>}
++              {receipt.sessionId && <p className="mt-1 break-all font-mono text-muted">Session ID: {receipt.sessionId}</p>}
++              {receipt.events.length > 0 && (
++                <p className="mt-2 break-words text-muted">
++                  Events received: {receipt.events.join(' · ')}
++                </p>
++              )}
++              {phase === 'streaming' && receipt.runId && (
++                <Button
++                  type="button"
++                  size="sm"
++                  variant="outline"
++                  className="mt-3"
++                  disabled={phase !== 'streaming'}
++                  onClick={() => void handleCancel()}
++                >
++                  Cancel this run
++                </Button>
++              )}
++              {canResume && (
++                <Button
++                  type="button"
++                  size="sm"
++                  variant="outline"
++                  className="mt-3"
++                  disabled={busy}
++                  onClick={() => void handleResume()}
++                >
++                  Reconnect to this run
++                </Button>
++              )}
++              {phase === 'finished' &&
++                /paused/i.test(receipt.status) &&
++                receipt.runId &&
++                receipt.sessionId && (
++                  <div className="mt-3 space-y-2">
++                    <label
++                      className="block text-xs font-medium text-primary"
++                      htmlFor="workflow-run-step-requirements"
++                    >
++                      Step requirements (JSON array)
++                      <textarea
++                        id="workflow-run-step-requirements"
++                        value={stepRequirements}
++                        onChange={(event) => setStepRequirements(event.target.value)}
++                        rows={3}
++                        className="mt-1 block w-full rounded-xl border border-primary/15 bg-background p-3 font-mono text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
++                        placeholder="[]"
++                      />
++                    </label>
++                    <Button
++                      type="button"
++                      size="sm"
++                      variant="outline"
++                      disabled={busy}
++                      onClick={() => void handleContinue()}
++                    >
++                      Continue paused run
++                    </Button>
++                  </div>
++                )}
++              {phase === 'uncertain' && (
++                <p className="mt-2 leading-5 text-muted">
++                  Do not submit again until you check Runs. The request may have reached AgentOS.
++                </p>
++              )}
++              {receipt.runId &&
++                receipt.sessionId &&
++                (phase === 'finished' || phase === 'uncertain') && (
++                <Button
++                  type="button"
++                  size="sm"
++                  variant="outline"
++                  className="mt-3"
++                  onClick={() => onViewGraph({ runId: receipt.runId, sessionId: receipt.sessionId })}
++                >
++                  <WorkflowIcon className="size-3.5" /> View this run on the workflow graph
++                </Button>
++              )}
++            </div>
++          )}
++
++          <div className="flex flex-wrap gap-2">
++            {(phase === 'idle' || phase === 'rejected') && (
++              <Button type="submit" disabled={!message.trim() || busy}>
++                <Play className="size-3.5" /> Run once
++              </Button>
++            )}
++            {(phase === 'finished' || phase === 'uncertain') && (
++              <Button type="button" variant="outline" onClick={resetForAnotherSubmission}>
++                {phase === 'uncertain'
++                  ? 'I checked Runs; prepare another submission'
++                  : 'Prepare another run'}
++              </Button>
++            )}
++          </div>
++        </form>
++      </div>
++    </section>
++  )
++}
++
++export default WorkflowRunLauncher
 diff --git a/src/hooks/useAIResponseStream.tsx b/src/hooks/useAIResponseStream.tsx
 index c4390e7..04b2b30 100644
 --- a/src/hooks/useAIResponseStream.tsx

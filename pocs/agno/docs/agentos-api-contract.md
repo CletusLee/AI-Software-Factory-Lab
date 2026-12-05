@@ -85,11 +85,11 @@ Params 列出 query/path/header 參數名稱；Request 與 Response 優先記錄
 | GET | /teams/{team_id}/runs/{run_id}/checkpoints/{message_index} | get_team_run_checkpoint_snapshot | Teams | team_id, run_id, message_index, session_id | — | inline / unspecified | OpenAPI security declared | F04 Teams |
 | GET | /workflows | get_workflows | Workflows | — | — | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
 | GET | /workflows/{workflow_id} | get_workflow | Workflows | workflow_id, version | — | #/components/schemas/WorkflowResponse | OpenAPI security declared | F05/F07/F08 Workflows |
-| POST | /workflows/{workflow_id}/runs | create_workflow_run | Workflows | workflow_id | #/components/schemas/Body_create_workflow_run | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
+| POST | /workflows/{workflow_id}/runs | create_workflow_run | Workflows | workflow_id | #/components/schemas/Body_create_workflow_run | `application/x-www-form-urlencoded`; 200 JSON or `text/event-stream` | OpenAPI security declared | F05/F07/F08 Workflows |
 | GET | /workflows/{workflow_id}/runs | list_workflow_runs | Workflows | workflow_id, session_id, status, factory_input | — | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
-| POST | /workflows/{workflow_id}/runs/{run_id}/continue | continue_workflow_run | Workflows | workflow_id, run_id | #/components/schemas/Body_continue_workflow_run | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
-| POST | /workflows/{workflow_id}/runs/{run_id}/cancel | cancel_workflow_run | Workflows | workflow_id, run_id, session_id | — | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
-| POST | /workflows/{workflow_id}/runs/{run_id}/resume | resume_workflow_run_stream | Workflows | workflow_id, run_id | #/components/schemas/Body_resume_workflow_run_stream | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
+| POST | /workflows/{workflow_id}/runs/{run_id}/continue | continue_workflow_run | Workflows | workflow_id, run_id | #/components/schemas/Body_continue_workflow_run | `application/x-www-form-urlencoded`; 200 JSON or `text/event-stream` | OpenAPI security declared | F05/F07/F08 Workflows |
+| POST | /workflows/{workflow_id}/runs/{run_id}/cancel | cancel_workflow_run | Workflows | workflow_id, run_id, optional session_id | — | no request body | OpenAPI security declared | F05/F07/F08 Workflows |
+| POST | /workflows/{workflow_id}/runs/{run_id}/resume | resume_workflow_run_stream | Workflows | workflow_id, run_id | #/components/schemas/Body_resume_workflow_run_stream | `application/x-www-form-urlencoded`; `text/event-stream` | OpenAPI security declared | F05/F07/F08 Workflows |
 | GET | /workflows/{workflow_id}/runs/{run_id} | get_workflow_run | Workflows | workflow_id, run_id, session_id, factory_input | — | inline / unspecified | OpenAPI security declared | F05/F07/F08 Workflows |
 | GET | /sessions | get_sessions | Sessions | type, component_id, user_id, session_name, limit, page, sort_by, sort_order, db_id, table | — | #/components/schemas/PaginatedResponse_SessionSchema_ | OpenAPI security declared | F07 Sessions/Runs |
 | POST | /sessions | create_session | Sessions | type, db_id | #/components/schemas/CreateSessionRequest | inline / unspecified | OpenAPI security declared | F07 Sessions/Runs |
@@ -293,3 +293,16 @@ An unauthenticated, read-only Chat probe with a component and `db_id` query scop
 - [x] F06 Tools／Skills／Models 的 live sources 已映射：Runtime tools 與 models 使用 `/config`（3.2.1 沒有 `/models`），Factory Skills／Agent reverse references 使用受認證的本機 `/factory/catalog` extension。
 - [ ] F16 external integrations 的 API/UI mapping 已知 `/api/integrations/status` 探測 Gateway、Backstage、Langfuse health，但它不是 AgentOS OpenAPI route。Backstage Catalog Graph 已設定 `system:default/ai-factory` root，browser 可見 Catalog nodes／relations；隔離 Docker network 已驗三個 health probes 同時失敗時其他 AgentOS 卡片仍載入。Langfuse project/trace correlation 尚未驗證，故整合驗收仍未完成；詳見[驗收證據](agent-ui-verification-evidence.md#2026-11-22-f16-isolated-docker-network-outage-check)。
 - [x] Historical 2026-11-22 ChatGPT in-app browser checks used a 375×844 viewport for System／Runs and image `0052fa…` System／Registry; those checks confirmed their layouts at that checkpoint only. The latest production image/browser result is recorded in [2026-11-23 restart and production image](agent-ui-verification-evidence.md#2026-11-23-final-ui-build-and-production-verification); new-image narrow viewport and 125% zoom remain unverified.
+
+## 2026-12-05 Workflow run operation schema verification
+
+The live `factory-agentos` container's `/openapi.json` was read without invoking a Workflow operation. The operation schemas used by the Agent UI launcher are:
+
+| Operation | Request contract |
+|---|---|
+| `POST /workflows/{workflow_id}/runs` | `application/x-www-form-urlencoded`; required `message: string`; optional `stream: boolean` (default `true`), `background: boolean` (default `false`, requires a configured DB), `session_id`, `user_id`, `version: integer`, and `factory_input: string` containing a JSON object. HTTP 200 may return JSON or an SSE stream. |
+| `POST /workflows/{workflow_id}/runs/{run_id}/cancel` | No request body. Optional `session_id` query parameter. |
+| `POST /workflows/{workflow_id}/runs/{run_id}/continue` | `application/x-www-form-urlencoded`; optional `step_requirements: string` (JSON string of requirement objects with resolution status; default empty string), `session_id`, `user_id`, `stream` (default `true`), `background` (default `false`, requires a configured DB), and `factory_input` (JSON object encoded as a string). |
+| `POST /workflows/{workflow_id}/runs/{run_id}/resume` | `application/x-www-form-urlencoded`; optional `last_event_index: integer` (0-based) and `session_id`; operation reconnects to the run event stream. |
+
+The UI uses only fields present in these schemas, fixes background to false unless the operator opts in, and does not invent an idempotency field. It records returned run/session IDs in the current page URL when available so reload restores the exact run instead of submitting again. No create, cancel, continue, or resume POST was sent during this verification; live response and event payload shapes remain to be verified with an authorized test work item.

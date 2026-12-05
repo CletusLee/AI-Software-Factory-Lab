@@ -61,7 +61,7 @@
 
 ## 功能清單與逐頁驗收
 
-每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F08 已有原本的 Chat 執行；F13 現有原生 Evals 唯讀清單與本機實驗 runner，但尚無已執行的 Langfuse A/B 結果。下方階段表記錄已交付的子項與剩餘驗收。
+每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F08 已有原本的 Chat 執行，並於 2026-12-05 加入 Workflow run／cancel／continue／resume 控制；實際工單、操作回應及 browser 驗收仍未完成。F13 現有原生 Evals 唯讀清單與本機實驗 runner，但尚無已執行的 Langfuse A/B 結果。下方階段表記錄已交付的子項與剩餘驗收。
 
 - [x] **F01 總覽與能力**　工作區名稱、版本、Agents／Teams／Workflows 數量、最近 Runs、需處理項目。各區可獨立重試。
 
@@ -131,9 +131,12 @@
   - [x] ChatGPT browser 的 UI 驗收：`FAILED` 被本地攔截並列出支援狀態，沒有加入 URL filter；`ERROR` 成功回空結果並顯示 no matching runs；台北時間 `2026-11-15 16:00–16:10` 轉為 UTC `2026-11-15T08:00:00Z–08:10:00Z` 並查到 1 筆既有 run。以 `not-a-date` 深連結載入時，無效日期被移除並顯示說明。完整結果見[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)。
   - [ ] 有 compaction 紀錄時，驗證時間、訊息數、壓縮前後 token、封存旗標與關聯 run ID。以 API 回傳的 metadata 為顯示範圍。
 
-- [ ] **F08 Run 操作**　延續原有聊天執行。新增 Workflow 執行頁顯示輸入契約、work item／情境、是否串流和會啟動的工作；送出後以 run ID 跟進。取消、continue、重試各自依端點能力提供。
+- [ ] **F08 Run 操作**　延續原有聊天執行。Workflow launcher 顯示輸入欄位與會啟動工作的影響說明；明確送出後以 run ID 跟進，並依端點提供 stream 中取消、暫停後 continue、背景 run 的 resume。工作項目／情境仍由操作者輸入 `message`／`factory_input`，且需真實送出驗收與視覺驗收。
 
-  資料與驗收：Run 可能呼叫模型並執行候選測試。只有明確提交才開始；重載或雙擊不能再啟動一次。先建只讀詳情，新增執行操作列為後續階段。
+  資料與驗收：Run 可能呼叫模型並執行候選測試。只有明確提交才開始；重載或雙擊不能再啟動一次。背景執行須選用且需要已配置資料庫。逾時／斷線以 exact run ID 查詢或 resume，不自動重送。
+
+  - [x] 2026-12-05 依 live OpenAPI 加入 Workflow run、stream cancel、PAUSED continue 與 resume controls。建立及控制操作用 form-urlencoded 白名單欄位；URL 在取得 run/session ID 後保留該 run，reload 不會自動提交。已用 Docker production build 與部署驗證，沒有實際呼叫任何寫入或 run POST。
+  - [ ] 以具體工單／情境驗收 create、持久化、run-ID reload、stream 取消、PAUSED continue、背景斷線 resume 和明確新 submission；取得可用的 browser auth session 後檢視實際狀態畫面。
 
 - [ ] **F09 Knowledge／RAG**　可用 knowledge instance、內容清單、來源、索引／處理狀態、metadata、最後更新。若支援檢索，再加查詢與結果來源；元件頁可連回對應 knowledge。
 
@@ -304,13 +307,13 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   | Sessions | F07 | Agent／Team／Workflow list、runs 與 run detail 已抽驗；compactions 回 200／0；寫入操作未加入唯讀交付。 |
   | Teams | F04／F07／F08 | Team detail 與 Team Runs 有抽驗；執行及控制操作尚未驗。 |
   | Traces | F11 | Traces／session stats 成功回 0；未知 trace 404 已驗。真實 trace detail 與正向 run 關聯未驗。 |
-  | Workflows | F05／F07／F08 | Workflow definition、sessions／runs／detail 已抽驗；送出、續跑與取消未驗。 |
+  | Workflows | F05／F07／F08 | Workflow definition、sessions／runs／detail 已抽驗；run controls 已實作，但送出、續跑、取消與 resume 的 POST response 尚未驗。 |
   | POC Factory extension（無 tag） | F01／F03～F06 | `/factory/revision`、`/factory/catalog`、Agent／Team／Workflow definitions 已按現況抽驗；catalog 無 Token 401、已知 definition 200、未知 ID 404。 |
 
 ### P3　按實際需求開放操作
 
-- [ ] **P3.1 收斂 F08 的執行範圍。** 後端驗證可選 workflow、工單與情境。一般操作的輸入與 headers 使用白名單，實驗專用 fixture、variant、workspace override 只走實驗路徑。以一筆測試工單驗明確送出、保存、取消與重整。串流中斷只查原 run；若該版本支援事件重連，從已收事件位置 resume。continue 只在 run 確實暫停且要求補資料時使用。送出逾時且查不到 ID 時標「結果未確認」，禁止自動重新提交。
-- [x] **P3.2 完成寫入責任評估。** 逐項核對需求／授權狀態、操作目標、影響與重複提交防護，見下表。此計畫目前以 P0～P2 唯讀交付為主；沒有使用者特定的寫入目標／確認，也沒有已配置的使用者角色權限，故本次不加入或呼叫任何寫入操作。
+- [ ] **P3.1 收斂 F08 的執行範圍。** 後端驗證可選 workflow、工單與情境。一般操作的輸入與 headers 使用白名單，實驗專用 fixture、variant、workspace override 只走實驗路徑。Run UI controls 已接入但尚未送出；仍需以一筆明確授權的測試工單驗明確送出、保存、取消與重整。串流中斷只查原 run；若該版本支援事件重連，從已收事件位置 resume。continue 只在 run 確實暫停且要求補資料時使用。送出逾時且查不到 ID 時標「結果未確認」，禁止自動重新提交。
+- [x] **P3.2 完成寫入責任評估。** 逐項核對需求／授權狀態、操作目標、影響與重複提交防護，見下表。2026-12-05 之後 Agent UI 已有明確點擊才能送出的 Workflow controls；仍無具體測試工單與使用者角色權限，因此本輪只建置／部署 UI，沒有呼叫任何寫入操作。
 
 | 操作群組 | 需求／權限現況 | 目標與影響 | 重複提交處理 | 本 POC 決策 |
 |---|---|---|---|---|

@@ -9,6 +9,14 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Workflow run operations UI deployment
+
+- Workflow 頁新增 run launcher，含 required message、可選 session/user/version/factory input、預設開啟 SSE 與可選 background（需已配置 DB）。只有按 `Run once` 才送出。run/session ID 一旦收到即寫入 URL，重整會還原 exact run 而不重送；雙擊有本地 guard。
+- 已依 live OpenAPI 接上 `POST /workflows/{workflow_id}/runs`、`/cancel`、`/continue`、`/resume`。Continue 只在回報 PAUSED 時可用；Cancel 只在串流執行且已取得 run ID 時可用；Resume 僅在未確認／仍執行的已識別 run 提供。網路／5xx 結果未確認時不自動重試。
+- Docker patch apply、Next production build（lint／type checks 與 static generation）成功。Image `sha256:06e00ef8ac0c9bf7ae78575b54c2f24205c478869f24e87cff81b80c42b48b1e` 已部署，只替換 `factory-agent-ui`；`/` 和 `/api/agentos/health` 均回 HTTP 200。啟動後初始兩次 probe 得到 empty reply，Next ready 後重試皆成功。
+- AgentOS container 的 `/openapi.json` 唯讀確認 request schemas／media types：create message 必填，stream 預設 true，background 預設 false；continue 支援 step_requirements、session/user、stream/background/factory_input；resume 支援 last_event_index 與 session_id；cancel 的 session_id 為 optional query。UI 未發送任何 run、cancel、continue 或 resume POST，沒有啟動 Workflow、模型或測試工單。
+- 沒有可用的 browser auth session，故未做新面板 visual check；實際 submission/event response、保存後 reload、取消、continue 與 resume 仍待明確測試工單驗收。F08 保持未完成。
+
 ### 2026-12-05 Runs step-outcome summary deployment
 
 - Workflow Runs 詳情摘要卡顯示 saved step results 的總數與 outcome 分布：completed、failed、paused、stopped、recorded；無結果時顯示 `No results`。此資料獨立於上方 run-level badge，用來凸顯 top-level `COMPLETED` 仍可能包含 failed step。
