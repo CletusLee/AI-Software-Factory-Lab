@@ -1,12 +1,12 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
-最後更新：2026-11-23（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 重啟後執行中的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
+最後更新：2026-12-05（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
 
 ## 快照摘要
 
-- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；94 paths、135 HTTP operations（含本機 Factory `/factory/catalog` extension）。
+- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；95 paths、136 HTTP operations、164 schemas（含本機 Factory `/factory/catalog` 與 `/factory/work-items` extensions）。
 - **歷史基線：** Agno 2.9.0；OpenAPI 1.0.0；75 paths、112 HTTP operations。後續路由 inventory 僅供 v2 比較，不能代表目前部署。
-- 3.2.1 live 全部 135 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extension，不能當作上游 AgentOS package 的原生路由清單。
+- 3.2.1 live 全部 136 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extensions，不能當作上游 AgentOS package 的原生路由清單。
 - Security schemes：HTTPBearer。Agno runtime 仍可能以 middleware 保護未在 operation 上宣告 security 的路由；下表的 OpenAPI 欄位不取代實際 HTTP 驗證。
 - AgentOS 使用 PostgresDb，compose 掛載 Factory definitions；POC Langfuse OTel exporter 已啟動。
 - 對照功能代碼：F02 對話 · F03 Agents · F04 Teams · F05 Workflows · F07 Sessions/Runs · F09 Knowledge · F10 Memory/Learnings · F11 Traces · F12 Metrics · F13 Evaluations · F14 Approvals · F15 Schedules · F16 System。各頁完整規格見 agent-ui-capability-plan.md。
@@ -21,8 +21,15 @@
 | `GET /models` | 404 | This v3 deployment does not expose the v2 route. The UI keeps `/models` only as a compatibility fallback for older AgentOS versions. |
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
-| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 94 paths and 135 HTTP operations, including the local Factory catalog extension. |
+| `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
+| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 95 paths, 136 HTTP operations, and 164 component schemas, including the local Factory extensions. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
+
+## 3.2.1 live work-item extension refresh (2026-12-05)
+
+The refreshed OpenAPI inventory adds `GET /factory/work-items` with operation ID `factory_work_items_factory_work_items_get`, no parameters or request body, an inline response, and no operation-level `security` declaration. Through the deployed Agent UI proxy, an authorized GET returned 200 with two local work items (`INVENTORY-101`, `PAY-482`) and four scenario IDs (`fail`, `ready`, `stale`, `timeout`); a request without Authorization returned 401. The response is limited to IDs, titles, problem summaries, acceptance criteria, and scenario summaries.
+
+The Workflow launcher shows the selected context and an exact message preview. It forwards only `x-agno-work-id` and `x-agno-scenario-id` through the same-origin proxy allowlist. The POC run middleware resolves a selected workflow, work item, and scenario before dispatch; `load_work_item_context` returns the selected scenario evidence separately from `fixture_id`. No create/cancel/continue/resume POST was sent, so these new early-rejection branches and model-side scenario use are implementation-only, not runtime-verified.
 
 ## 3.2.1 targeted read-only GET audit (2026-11-22)
 
@@ -168,6 +175,7 @@ Params 列出 query/path/header 參數名稱；Request 與 Response 優先記錄
 | GET | /factory/workflows/{workflow_id} | factory_workflow_factory_workflows__workflow_id__get |  | workflow_id | — | inline / unspecified | No operation security declared; runtime auth still verify | F05/F07/F08 Workflows |
 | GET | /factory/agents/{agent_id} | factory_agent_definition_factory_agents__agent_id__get |  | agent_id | — | inline / unspecified | No operation security declared; runtime auth still verify | F03 Agents |
 | GET | /factory/teams/{team_id} | factory_team_definition_factory_teams__team_id__get |  | team_id | — | inline / unspecified | No operation security declared; runtime auth still verify | F04 Teams |
+| GET | /factory/work-items | factory_work_items_factory_work_items_get |  | — | — | inline / unspecified | No operation security declared; runtime auth still verify | F05/F08 Workflows |
 
 ## Historical verified endpoints and data states (Agno 2.9.0)
 
@@ -286,6 +294,7 @@ An unauthenticated, read-only Chat probe with a component and `db_id` query scop
 - The sweep does not complete P0.3: query/DB/page boundaries are not exhaustive, eight file/content/media routes were skipped, generic 404／422 probes are inconclusive, and no configured Knowledge, positive Trace, non-empty Eval, FileSystem, or Media fixture exists. Existing targeted FileSystem／Media results remain in the crosswalk above.
 
 - [x] OpenAPI inventory 與 tag-family mapping 已完成（94 paths／135 unique operations／164 schemas、21 standard tags 加上 5 untagged Factory extension operations）；詳細 operation、參數、schema refs、安全宣告及功能對照見上方 crosswalk。
+- [x] 2026-12-05 inventory refresh：95 paths／136 unique operations／164 schemas，新增 Factory work-item read route；authorized GET 200、no-Authorization GET 401。完整 operation metadata 見 [current OpenAPI inventory](agentos-api-openapi-3.2.1.md)。
 - [x] 2026-11-22 已執行 bounded read-only survey：70 個 GET 抽查 62 個（40×200、13×404、3×422、6×503），並精確補查 Agent／Team／Workflow 的既有 run、preview、detail、checkpoint reads，Sessions page 1／2／999，filter-schema、memory topics、user stats，以及 FileSystem／Media 的安全唯讀端點。此子項只代表有界抽樣完成；參數邊界、8 個 byte/content routes、正向 Trace/Eval/Knowledge fixtures 與未抽樣 GET 仍開放，見下方 P0.3 限制。
 - [x] 2026-11-23 restart follow-up: runs-list GET returned 200 for all 47 sessions in the one configured DB; all 3 multi-run Agent sessions passed contiguous-index and before／after cursor boundary checks with `limit=1`. No IDs or bodies were retained. This targeted F07 sample does not complete full operation/query/DB/page sampling; details and limits are in [session-run cursor audit](#2026-11-23-session-run-cursor-audit).
 - [ ] Authenticated route/config/data runtime sampling 尚未逐 operation 完成。P0.3 仍缺其餘 read operations 及其 query／DB／pagination 邊界、configured Knowledge details、positive Trace/Eval data。寫入、migration、模型執行與 refresh 操作不屬於唯讀 contract audit。

@@ -1,7 +1,7 @@
 diff --git a/src/api/os.ts b/src/api/os.ts
 old mode 100644
 new mode 100755
-index 83fd325..d69ac2e
+index 83fd325..d9cd902
 --- a/src/api/os.ts
 +++ b/src/api/os.ts
 @@ -1,14 +1,33 @@
@@ -87,10 +87,10 @@ index 83fd325..d69ac2e
 -    headers: createHeaders(authToken)
 +    headers: createHeaders(authToken),
 +    signal
-+  })
-+  return response.status
-+}
-+
+   })
+   return response.status
+ }
+ 
 +export const getAgentOSHealthAPI = (
 +  endpoint: string,
 +  authToken?: string,
@@ -257,14 +257,14 @@ index 83fd325..d69ac2e
 +    method: 'GET',
 +    headers: createHeaders(authToken),
 +    signal
-   })
++  })
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
 +  }
-   return response.status
- }
- 
++  return response.status
++}
++
 +export const getAgentOSModelsAPI = async (
 +  endpoint: string,
 +  authToken?: string,
@@ -829,7 +829,7 @@ index 83fd325..d69ac2e
 +      throw new Error('Run date filters must contain valid date and time values.')
 +    }
 +    return String(Math.floor(milliseconds / 1000))
-+  }
+   }
 +  const queryParams = new URLSearchParams({ type })
 +  if (dbId) queryParams.set('db_id', dbId)
 +  if (filters.createdAfter) queryParams.set('created_after', toUnixSeconds(filters.createdAfter))
@@ -843,7 +843,7 @@ index 83fd325..d69ac2e
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
-   }
++  }
 +
 +  return response.json()
 +}
@@ -938,7 +938,7 @@ index 83fd325..d69ac2e
      return []
    }
  }
-@@ -251,14 +1044,201 @@ export const getWorkflowsAPI = async (
+@@ -251,14 +1044,206 @@ export const getWorkflowsAPI = async (
    return response.json()
  }
  
@@ -947,6 +947,8 @@ index 83fd325..d69ac2e
 +  message: string
 +  stream: boolean
 +  background: boolean
++  workId?: string
++  scenarioId?: string
 +  sessionId?: string
 +  userId?: string
 +  version?: number
@@ -999,10 +1001,13 @@ index 83fd325..d69ac2e
 +    version: input.version === undefined ? undefined : String(input.version),
 +    factory_input: input.factoryInput
 +  })
++  const headers = workflowRunHeaders(authToken, input.stream)
++  if (input.workId) headers['X-Agno-Work-Id'] = input.workId
++  if (input.scenarioId) headers['X-Agno-Scenario-Id'] = input.scenarioId
 +
 +  return fetch(APIRoutes.CreateWorkflowRun(endpoint, workflowId), {
 +    method: 'POST',
-+    headers: workflowRunHeaders(authToken, input.stream),
++    headers,
 +    body
 +  })
 +}
@@ -1063,13 +1068,12 @@ index 83fd325..d69ac2e
 +  })
 +
 +export const getWorkflowRuntimeDetailsAPI = async (
-   endpoint: string,
-   workflowId: string,
-   authToken?: string,
-   signal?: AbortSignal
- ): Promise<WorkflowDefinition> => {
-   const response = await fetch(
--    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
++  endpoint: string,
++  workflowId: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<WorkflowDefinition> => {
++  const response = await fetch(
 +    APIRoutes.GetWorkflowDetails(endpoint, workflowId),
 +    {
 +      method: 'GET',
@@ -1132,17 +1136,18 @@ index 83fd325..d69ac2e
 +}
 +
 +export const getFactoryWorkflowDefinitionAPI = async (
-+  endpoint: string,
-+  workflowId: string,
-+  authToken?: string,
-+  signal?: AbortSignal
-+): Promise<WorkflowDefinition> => {
-+  const response = await fetch(
+   endpoint: string,
+   workflowId: string,
+   authToken?: string,
+   signal?: AbortSignal
+ ): Promise<WorkflowDefinition> => {
+   const response = await fetch(
+-    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
 +    APIRoutes.GetFactoryWorkflowDefinition(endpoint, workflowId),
      {
        method: 'GET',
        headers: createHeaders(authToken),
-@@ -274,7 +1254,8 @@ export const getWorkflowDefinitionAPI = async (
+@@ -274,7 +1259,8 @@ export const getWorkflowDefinitionAPI = async (
      )
    }
  
@@ -1152,7 +1157,7 @@ index 83fd325..d69ac2e
  }
  
  export const getFactoryRevisionAPI = async (
-@@ -295,6 +1276,33 @@ export const getFactoryRevisionAPI = async (
+@@ -295,6 +1281,62 @@ export const getFactoryRevisionAPI = async (
    return response.json()
  }
  
@@ -1183,16 +1188,45 @@ index 83fd325..d69ac2e
 +    'Factory skill catalog'
 +  )
 +
++export type FactoryWorkItem = {
++  id: string
++  title: string
++  problem: string
++  acceptance_criteria: string[]
++  scenarios: Array<{
++    id: string
++    recommendation: string
++    reason: string
++  }>
++}
++
++export type FactoryWorkItemCatalog = {
++  scope: string
++  work_items: FactoryWorkItem[]
++}
++
++export const getFactoryWorkItemsAPI = (
++  endpoint: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FactoryWorkItemCatalog> =>
++  fetchDetails(
++    APIRoutes.GetFactoryWorkItems(endpoint),
++    authToken,
++    signal,
++    'Factory work items'
++  )
++
  export const deleteTeamSessionAPI = async (
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
 old mode 100644
 new mode 100755
-index 0bbf6af..d3489ab
+index 0bbf6af..386d9dc
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,87 @@
+@@ -1,29 +1,88 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1291,6 +1325,7 @@ index 0bbf6af..d3489ab
 +    api(agentOSUrl, `/factory/workflows/${encodeURIComponent(workflowId)}`),
 +  GetFactoryRevision: (agentOSUrl: string) => api(agentOSUrl, '/factory/revision'),
 +  GetFactoryCatalog: (agentOSUrl: string) => api(agentOSUrl, '/factory/catalog'),
++  GetFactoryWorkItems: (agentOSUrl: string) => api(agentOSUrl, '/factory/work-items'),
 +  GetRegistry: (agentOSUrl: string) => api(agentOSUrl, '/registry'),
    TeamRun: (agentOSUrl: string, teamId: string) =>
 -    `${agentOSUrl}/teams/${teamId}/runs`,
@@ -1300,11 +1335,11 @@ index 0bbf6af..d3489ab
 +    api(agentOSUrl, `/v1//teams/${teamId}/sessions/${sessionId}`)
  }
 diff --git a/src/app/api/agentos/[...path]/route.ts b/src/app/api/agentos/[...path]/route.ts
-new file mode 100644
-index 0000000..788d866
+new file mode 100755
+index 0000000..15cf8dc
 --- /dev/null
 +++ b/src/app/api/agentos/[...path]/route.ts
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,90 @@
 +export const dynamic = 'force-dynamic'
 +export const runtime = 'nodejs'
 +
@@ -1350,7 +1385,13 @@ index 0000000..788d866
 +  endpoint.search = incomingUrl.search
 +
 +  const headers = new Headers()
-+  for (const name of ['accept', 'authorization', 'content-type']) {
++  for (const name of [
++    'accept',
++    'authorization',
++    'content-type',
++    'x-agno-work-id',
++    'x-agno-scenario-id'
++  ]) {
 +    const value = request.headers.get(name)
 +    if (value) headers.set(name, value)
 +  }
@@ -9795,10 +9836,10 @@ index 0101ef9..19b8dc6
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
 diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
 new file mode 100755
-index 0000000..7746005
+index 0000000..47c2dfa
 --- /dev/null
 +++ b/src/components/workflows/WorkflowRunLauncher.tsx
-@@ -0,0 +1,822 @@
+@@ -0,0 +1,944 @@
 +'use client'
 +
 +import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -9809,6 +9850,8 @@ index 0000000..7746005
 +  cancelWorkflowRunAPI,
 +  continueWorkflowRunAPI,
 +  createWorkflowRunAPI,
++  type FactoryWorkItem,
++  getFactoryWorkItemsAPI,
 +  resumeWorkflowRunAPI
 +} from '@/api/os'
 +
@@ -9908,6 +9951,12 @@ index 0000000..7746005
 +  onViewGraph
 +}: WorkflowRunLauncherProps) => {
 +  const [message, setMessage] = useState('')
++  const [workItems, setWorkItems] = useState<FactoryWorkItem[]>([])
++  const [workItemsLoading, setWorkItemsLoading] = useState(true)
++  const [workItemsError, setWorkItemsError] = useState('')
++  const [workItemsRequest, setWorkItemsRequest] = useState(0)
++  const [selectedWorkItemId, setSelectedWorkItemId] = useState('')
++  const [selectedScenarioId, setSelectedScenarioId] = useState('')
 +  const [sessionId, setSessionId] = useState('')
 +  const [userId, setUserId] = useState('')
 +  const [version, setVersion] = useState('')
@@ -9947,11 +9996,59 @@ index 0000000..7746005
 +    phase === 'resuming' ||
 +    phase === 'cancelling'
 +  const formEditable = phase === 'idle' || phase === 'rejected'
++  const selectedWorkItem = workItems.find((item) => item.id === selectedWorkItemId)
++  const selectedScenario = selectedWorkItem?.scenarios.find(
++    (scenario) => scenario.id === selectedScenarioId
++  )
++  const requestMessage = [
++    message.trim(),
++    selectedWorkItem && [
++      'Selected local work item:',
++      `work_id: ${selectedWorkItem.id}`,
++      `title: ${selectedWorkItem.title}`,
++      `problem: ${selectedWorkItem.problem}`,
++      ...(selectedWorkItem.acceptance_criteria.length
++        ? ['acceptance criteria:', ...selectedWorkItem.acceptance_criteria.map((criterion) => `- ${criterion}`)]
++        : [])
++    ].join('\n'),
++    selectedScenario && [
++      `Selected scenario: ${selectedScenario.id}`,
++      selectedScenario.recommendation && `recommendation: ${selectedScenario.recommendation}`,
++      selectedScenario.reason && `scenario context: ${selectedScenario.reason}`
++    ].filter(Boolean).join('\n')
++  ].filter(Boolean).join('\n\n')
 +  const canResume =
 +    Boolean(receipt.runId && receipt.sessionId) &&
 +    (phase === 'uncertain'
 +      ? !/paused|completed|cancelled|canceled|error|failed/i.test(receipt.status)
 +      : phase === 'finished' && /running|pending/i.test(receipt.status))
++
++  useEffect(() => {
++    if (initialRun?.runId) {
++      setWorkItemsLoading(false)
++      return
++    }
++    const controller = new AbortController()
++    setWorkItemsLoading(true)
++    setWorkItemsError('')
++    setWorkItems([])
++    setSelectedWorkItemId('')
++    setSelectedScenarioId('')
++    getFactoryWorkItemsAPI(endpoint, authToken, controller.signal)
++      .then((catalog) => setWorkItems(catalog.work_items))
++      .catch((loadError) => {
++        if (!controller.signal.aborted) {
++          setWorkItems([])
++          setWorkItemsError(
++            loadError instanceof Error ? loadError.message : 'Could not load local work items.'
++          )
++        }
++      })
++      .finally(() => {
++        if (!controller.signal.aborted) setWorkItemsLoading(false)
++      })
++    return () => controller.abort()
++  }, [endpoint, authToken, initialRun?.runId, workItemsRequest])
 +
 +  useEffect(() => {
 +    if (
@@ -10254,6 +10351,8 @@ index 0000000..7746005
 +    setError('')
 +    setFormError('')
 +    setMessage('')
++    setSelectedWorkItemId('')
++    setSelectedScenarioId('')
 +    setSessionId('')
 +    setUserId('')
 +    setVersion('')
@@ -10304,9 +10403,11 @@ index 0000000..7746005
 +        endpoint,
 +        workflowId,
 +        {
-+          message: message.trim(),
++          message: requestMessage,
 +          stream,
 +          background,
++          workId: selectedWorkItem?.id,
++          scenarioId: selectedScenario?.id,
 +          sessionId: sessionId.trim() || undefined,
 +          userId: userId.trim() || undefined,
 +          version: parsedVersion,
@@ -10384,6 +10485,62 @@ index 0000000..7746005
 +        </div>
 +
 +        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
++          <div className="grid gap-3 md:grid-cols-2">
++            <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-work-item">
++              Local work item (optional)
++              <select
++                id="workflow-run-work-item"
++                value={selectedWorkItemId}
++                onChange={(event) => {
++                  setSelectedWorkItemId(event.target.value)
++                  setSelectedScenarioId('')
++                }}
++                disabled={!formEditable || workItemsLoading || workItems.length === 0}
++                className="mt-1 block h-9 w-full rounded-xl border border-primary/15 bg-background px-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++              >
++                <option value="">No work item selected</option>
++                {workItems.map((item) => (
++                  <option key={item.id} value={item.id}>{item.id} · {item.title}</option>
++                ))}
++              </select>
++            </label>
++            <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-scenario">
++              Scenario (optional)
++              <select
++                id="workflow-run-scenario"
++                value={selectedScenarioId}
++                onChange={(event) => setSelectedScenarioId(event.target.value)}
++                disabled={!formEditable || !selectedWorkItem?.scenarios.length}
++                className="mt-1 block h-9 w-full rounded-xl border border-primary/15 bg-background px-3 text-xs font-normal text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
++              >
++                <option value="">No scenario selected</option>
++                {selectedWorkItem?.scenarios.map((scenario) => (
++                  <option key={scenario.id} value={scenario.id}>{scenario.id}</option>
++                ))}
++              </select>
++            </label>
++          </div>
++          {workItemsLoading && <p className="text-xs text-muted">Loading local work items…</p>}
++          {!workItemsLoading && !workItemsError && workItems.length === 0 && !initialRun?.runId && (
++            <p className="text-xs text-muted">No local work item fixtures are available. You can enter the context in the message.</p>
++          )}
++          {workItemsError && (
++            <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted">
++              <span>{workItemsError} You can continue with a manually entered message.</span>
++              <Button type="button" size="sm" variant="outline" onClick={() => setWorkItemsRequest((n) => n + 1)}>
++                Retry
++              </Button>
++            </div>
++          )}
++          {selectedWorkItem && (
++            <div className="rounded-xl border border-primary/10 bg-background p-3 text-xs leading-5">
++              <p className="font-medium text-primary">{selectedWorkItem.title}</p>
++              <p className="mt-1 text-muted">{selectedWorkItem.problem}</p>
++              {selectedScenario?.reason && (
++                <p className="mt-2 text-muted">{selectedScenario.recommendation}: {selectedScenario.reason}</p>
++              )}
++            </div>
++          )}
 +          <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-message">
 +            Message <span className="text-destructive">*</span>
 +            <textarea
@@ -10397,9 +10554,15 @@ index 0000000..7746005
 +              placeholder="Describe the work item, scenario, and task for this workflow."
 +            />
 +            <span className="mt-1 block font-normal leading-5 text-muted">
-+              Include the work item and scenario in this message.
++              Selected work item/scenario details are appended to the request message below.
 +            </span>
 +          </label>
++          <div className="rounded-xl border border-primary/10 bg-background p-3">
++            <p className="text-xs font-medium text-primary">Exact message sent to AgentOS</p>
++            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs leading-5 text-muted">
++              {requestMessage || 'Enter a message to preview the request.'}
++            </pre>
++          </div>
 +
 +          <div className="grid gap-3 md:grid-cols-2">
 +            <label className="block text-xs font-medium text-primary" htmlFor="workflow-run-session">

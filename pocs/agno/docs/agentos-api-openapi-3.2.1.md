@@ -1,6 +1,6 @@
 # Agno AgentOS 3.2.1 OpenAPI operation inventory
 
-Generated from the running Docker AgentOS on 2026-11-22 (Taipei time). OpenAPI 3.1.0; 94 paths; 135 HTTP operations. The live app includes the POC-local `/factory/catalog` extension in addition to the upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
+Refreshed from the running Docker AgentOS on 2026-12-05 (Taipei time). OpenAPI 3.1.0; 95 paths; 136 HTTP operations; 164 component schemas. The live app includes POC-local `/factory/catalog` and `/factory/work-items` extensions in addition to upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
 
 The table records path/query parameters and schema references only. It does not store request/response examples, credentials, prompts, or raw configuration. The OpenAPI security column records the document declaration; runtime authorization must still be verified separately.
 
@@ -40,6 +40,7 @@ The table records path/query parameters and schema references only. It does not 
 | GET | `/factory/catalog` | `factory_catalog_factory_catalog_get` |  | none | none | inline | not declared |
 | GET | `/factory/revision` | `factory_revision_factory_revision_get` |  | none | none | inline | not declared |
 | GET | `/factory/teams/{team_id}` | `factory_team_definition_factory_teams__team_id__get` |  | path:team_id | none | inline | not declared |
+| GET | `/factory/work-items` | `factory_work_items_factory_work_items_get` |  | none | none | inline | not declared |
 | GET | `/factory/workflows/{workflow_id}` | `factory_workflow_factory_workflows__workflow_id__get` |  | path:workflow_id | none | inline | not declared |
 | GET | `/filesystem/content` | `read_filesystem_content` | FileSystem | query:namespace, query:agent_id, query:path, query:user_id, query:offset, query:limit | none | #/components/schemas/FileSystemContentResponse | operation |
 | GET | `/filesystem/entries` | `list_filesystem_entries` | FileSystem | query:namespace, query:agent_id, query:directory, query:sort_by, query:sort_order, query:page, query:limit | none | #/components/schemas/FileSystemListResponse | operation |

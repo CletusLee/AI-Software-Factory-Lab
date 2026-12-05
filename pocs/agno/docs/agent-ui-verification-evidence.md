@@ -9,6 +9,14 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Work item/scenario selector and context API
+
+- Workflow launcher 新增可選 local work item/scenario 下拉選單。選取的問題描述、驗收條件和情境摘要會附加到 `message`；表單顯示精確送出文字。`factory_input` 仍保留為 workflow construction parameters。
+- 同源 Agent UI proxy 只允許轉送 `x-agno-work-id` 與 `x-agno-scenario-id`。POC backend 在 workflow create-run dispatch 前檢查 workflow、work item 與 scenario；context tool 回傳對應 scenario evidence，與 candidate test `fixture_id` 分開。
+- 使用本機 `.env` key，透過實際 Agent UI proxy 唯讀查詢：`GET /factory/work-items` 有 Authorization 回 HTTP 200、沒有 Authorization 回 HTTP 401；列出 2 個本機工作項目與 4 個 scenario IDs。`GET /openapi.json` 回 HTTP 200，OpenAPI 3.1.0 共 95 paths／136 unique operations／164 schemas，新 route operation ID 是 `factory_work_items_factory_work_items_get`。沒有記錄 Token 或完整 item payload。
+- Agent UI production build 通過 Next compile、lint/type validation 與 static generation，image `sha256:539c8c2de5cf68f81383876d33b2bd47d4840a75b337acb1e90d71115af77941` 已部署；AgentOS reload 後，容器內授權 work-item GET 回 200。
+- 沒有 browser auth session，因此未做 selector 畫面驗收；未送出 run/cancel/continue/resume POST，backend validation branches 和模型端 scenario use 仍未 runtime 驗證。
+
 ### 2026-12-05 Workflow run operations UI deployment
 
 - Workflow 頁新增 run launcher，含 required message、可選 session/user/version/factory input、預設開啟 SSE 與可選 background（需已配置 DB）。只有按 `Run once` 才送出。run/session ID 一旦收到即寫入 URL，重整會還原 exact run 而不重送；最後 SSE `event_index` 存於 tab-scoped sessionStorage，resume 會帶 `last_event_index`。`WorkflowCancelled`／`StepContinued` 更新為 `CANCELLED`／`RUNNING`。明確跳至 Graph 時重新抓取該 run detail；雙擊有本地 guard。

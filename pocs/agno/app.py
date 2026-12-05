@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from agno.agent import Agent
 from agno.models.openai import OpenAIChat
 from agno.db.postgres import PostgresDb
@@ -13,7 +14,9 @@ from integration.registry import load
 from agno.skills import Skills, LocalSkills
 from native_workflows import (find_candidate_evidence, make_agents, make_teams,
                               build_workflows, make_work_item_context_tool,
-                              WORK_ITEM_CONTEXT_INSTRUCTIONS, WORK_ITEM_RUN_CONTEXT)
+                              SCENARIO_ROOT, load_work_item,
+                              WORK_ITEM_CONTEXT_INSTRUCTIONS,
+                              WORK_ITEM_RUN_CONTEXT)
 
 registry = load()
 
@@ -139,13 +142,42 @@ if langfuse_tracing_enabled:
 async def bind_work_item_run_context(request, call_next):
     token = WORK_ITEM_RUN_CONTEXT.set({})
     try:
+        if request.method == 'POST':
+            route_parts = request.url.path.strip('/').split('/')
+            if (len(route_parts) == 3 and route_parts[0] == 'workflows'
+                    and route_parts[2] == 'runs'):
+                known_workflows = {workflow.id for workflow in demo_workflows}
+                if route_parts[1] not in known_workflows:
+                    return JSONResponse(status_code=404, content={'detail': 'Workflow not found.'})
+
         if request.method == 'POST' and request.url.path.endswith('/runs'):
             context = {key: request.headers[header] for key, header in {
                 'work_id': 'x-agno-work-id',
+                'scenario_id': 'x-agno-scenario-id',
                 'fixture_id': 'x-agno-fixture-id',
                 'skill_variant': 'x-agno-skill-variant',
                 'workspace_id': 'x-agno-workspace-id',
             }.items() if request.headers.get(header)}
+            work_id = context.get('work_id')
+            scenario_id = context.get('scenario_id')
+            if scenario_id and not work_id:
+                return JSONResponse(status_code=400, content={
+                    'detail': 'A work item is required when selecting a scenario.'
+                })
+            if work_id:
+                try:
+                    _, item = load_work_item(work_id)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    return JSONResponse(status_code=400, content={
+                        'detail': 'The selected work item is not available.'
+                    })
+                if scenario_id:
+                    evidence = item.get('evidence', {}) if isinstance(item, dict) else {}
+                    scenarios = evidence.get('scenarios', {}) if isinstance(evidence, dict) else {}
+                    if not isinstance(scenarios, dict) or scenario_id not in scenarios:
+                        return JSONResponse(status_code=400, content={
+                            'detail': 'The selected scenario is not available for this work item.'
+                        })
             if context:
                 WORK_ITEM_RUN_CONTEXT.set(context)
         return await call_next(request)
@@ -175,6 +207,60 @@ def factory_catalog():
         'scope': 'complete Factory definition snapshot',
         'skills': skills,
     }
+
+
+@app.get('/factory/work-items')
+def factory_work_items():
+    """List safe, local work-item metadata for the Workflow run launcher."""
+    scenario_root = SCENARIO_ROOT.resolve()
+    work_items = []
+    if not scenario_root.is_dir():
+        return {'scope': 'repository scenario fixtures', 'work_items': work_items}
+
+    for item_dir in sorted(scenario_root.iterdir(), key=lambda path: path.name.lower()):
+        try:
+            resolved_dir = item_dir.resolve()
+            if not resolved_dir.is_dir() or resolved_dir.parent != scenario_root:
+                continue
+            definition_path = (resolved_dir / 'work-item.json').resolve()
+            if definition_path.parent != resolved_dir:
+                continue
+            definition = json.loads(definition_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            continue
+
+        work_id = definition.get('id') if isinstance(definition, dict) else None
+        if (not isinstance(work_id, str)
+                or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', work_id)
+                or work_id != item_dir.name.upper()):
+            continue
+
+        raw_evidence = definition.get('evidence', {})
+        raw_scenarios = raw_evidence.get('scenarios', {}) if isinstance(raw_evidence, dict) else {}
+        scenarios = []
+        if isinstance(raw_scenarios, dict):
+            for scenario_id, scenario in sorted(raw_scenarios.items()):
+                if (not isinstance(scenario_id, str)
+                        or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', scenario_id)
+                        or not isinstance(scenario, dict)):
+                    continue
+                scenarios.append({
+                    'id': scenario_id,
+                    'recommendation': str(scenario.get('recommendation', '')),
+                    'reason': str(scenario.get('reason', '')),
+                })
+
+        criteria = definition.get('acceptance_criteria', [])
+        work_items.append({
+            'id': work_id,
+            'title': str(definition.get('title', '')),
+            'problem': str(definition.get('problem', '')),
+            'acceptance_criteria': [item for item in criteria if isinstance(item, str)]
+            if isinstance(criteria, list) else [],
+            'scenarios': scenarios,
+        })
+
+    return {'scope': 'repository scenario fixtures', 'work_items': work_items}
 
 
 @app.get('/factory/workflows/{workflow_id}')

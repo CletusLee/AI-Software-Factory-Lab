@@ -2,7 +2,15 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Workflow run controls production image `bb72ef5d…`）
+## 最新接手點（2026-12-05；Work item/scenario selector production image `539c8c2d…`）
+
+- [x] **Work item/scenario selector。** Workflow launcher 透過 `GET /factory/work-items` 讀取本機 fixture 的 ID、title、problem、acceptance criteria 和 scenario summaries；提供 work item/scenario 下拉選擇，並把選取脈絡加入實際 `message`。畫面同步顯示完整送出文字，使用者可在明確按 Run once 前檢視。
+- [x] **POC request context validation。** run-create proxy 只轉送 `x-agno-work-id`／`x-agno-scenario-id` 兩個明確白名單 headers。AgentOS middleware 在呼叫 workflow 前驗證 workflow ID、work item 和該 work item 的 scenario；`load_work_item_context` 可將 scenario evidence 獨立於 candidate `fixture_id` 回傳。沒有開放一般 launcher 傳入 skill variant 或 workspace override。
+- [x] **唯讀 API／契約。** 2026-12-05 透過 Agent UI proxy 使用本機 OS key：授權 `GET /factory/work-items` 為 200、無 Authorization 為 401；回傳 2 個項目（INVENTORY-101、PAY-482）與 4 個情境（fail、ready、stale、timeout）。OpenAPI 為 95 paths／136 operations／164 schemas，新 route ID 為 `factory_work_items_factory_work_items_get`。Token 沒有輸出。
+- [x] **Build／部署。** `agent-ui.patch` 已更新，Docker `git apply --check`、Next production compile、lint/type validation 與 static generation 通過；image `sha256:539c8c2de5cf68f81383876d33b2bd47d4840a75b337acb1e90d71115af77941` 已部署。AgentOS 重啟載入新 middleware/context tool；容器內授權 GET 回 200。
+- [ ] **仍待驗收。** 沒有送出 create/cancel/continue/resume POST，也未啟動 workflow、模型或測試工單；backend 的 run-create early rejection 和模型讀取 scenario evidence 尚未 runtime 驗證。沒有 browser auth session，尚無 launcher visual evidence。F08 維持未完成。
+
+## 前次接手點（2026-12-05；Workflow run controls production image `bb72ef5d…`）
 
 - [x] **Workflow run launcher。** Workflow 頁新增明確的 Run once 表單，欄位依 3.2.1 schema 支援 message、stream、可選 foreground/background、session_id、user_id、version 與 JSON factory_input。背景執行需資料庫，預設關閉；stream 預設開啟以取得事件與 run ID。
 - [x] **Workflow 控制與重整還原。** 以已回傳的 run/session ID 提供 stream 中 Cancel、PAUSED 時 Continue、連線結果未確認或已保存 run 正在執行時 Resume。run ID 到手即寫入現有 `session_id`／`run_id` query；重整不會自動再送出，會直接載入指定 run。最後收到的 SSE `event_index` 暫存於 per-tab sessionStorage，resume 以 `last_event_index` 從該位置續接；Agno 的 `WorkflowCancelled`／`StepContinued` 會映射為 `CANCELLED`／`RUNNING`。使用者可明確重連或跳至 Graph，跳轉時重新抓取精確 run detail。雙擊由同步 submit lock 防護；HTTP 4xx 視為拒絕，5xx／斷線標示結果未確認且不自動重送。

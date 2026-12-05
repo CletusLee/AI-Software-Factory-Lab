@@ -32,6 +32,7 @@
 - [x] 現行 [Dockerfile.ui](../Dockerfile.ui) 固定從 fork commit `817a009b3d7e407b17b48872f5bbf1c5055b5955` 建置，並從本 POC 的 `agent-ui.patch` 套用差異。 fork 已含 Agents、Teams 與 Workflow 檢視。[前一個 POC 的交接](../../agno-tempo/docs/agent-ui-workflow-tasks.md) 僅供參考，正式驗收在本 POC 執行。
 - [x] AgentOS 已升級到 3.2.1。[版本需求](../requirements.txt) 固定 `agno[os]==3.2.1`，[Python lock](../requirements.lock) 固定解析後版本。預設 Compose 拉取公開的 `cletus/agno-agentos:3.2.1`，本機重建使用 [build overlay](../docker-compose.build.yml)。PostgreSQL 已遷移至 Agno storage schema 3.0.0，原 session runs 已複製至 `agno_runs` 並保留舊欄位。[升級與部署紀錄](agno-3.2.1-upgrade.md)
 - [x] [AgentOS 入口](../app.py) 提供 `/factory/revision`、完整 Skill 目錄 `/factory/catalog` 及 Workflow、Agent、Team 三類 Factory 唯讀詳情路由，沿用 AgentOS 認證。2026-11-23 重啟後 live OpenAPI 3.1.0 仍有 **94 paths／135 operations**。路由、參數與 schema refs 見 [3.2.1 inventory](agentos-api-openapi-3.2.1.md)，已執行的查詢見 [API 契約](agentos-api-contract.md#321-live-contract-checks)。
+- [x] 2026-12-05 新增受 AgentOS middleware 保護的 `GET /factory/work-items`，回傳本機工作項目與可用 scenario summaries。最新 live OpenAPI 為 **95 paths／136 operations／164 schemas**；授權 GET 200、無 token GET 401。詳見[目前 operation inventory](agentos-api-openapi-3.2.1.md)與[API 契約](agentos-api-contract.md#321-live-work-item-extension-refresh-2026-12-05)。
 - [x] 本 POC 有三種不同的資料。Factory registry 描述部署的設計。AgentOS 提供元件設定及其保存的 session、run。Langfuse 收到的 observations 能佐證某次模型呼叫、工具或委派。每個頁籤顯示資料來源，歷史執行若缺 revision 則標「當時版本未知」。[定義載入順序](../integration/registry.py) · [POC 整合與操作](../README.md)
 - [x] 本計畫已於 2026-11-21 完成 review，實作與 Docker 驗收已開始；「大多數功能可見」以功能家族為單位。下表每個家族都要有查看入口或在「系統 → 功能支援」有具體原因。最低可用版本要能從元件一路找到一筆執行及證據。寫入、管理和會啟動模型的動作另有交付條件。功能範圍參考 [Agno 官方 API 概覽](https://docs.agno.com/agent-os/using-the-api.md) 與 [官方文件目錄](https://docs.agno.com/llms.txt)。官方現行文件涵蓋後續版本，路徑及 schema 以此 POC 的 OpenAPI 為準。
 
@@ -61,7 +62,7 @@
 
 ## 功能清單與逐頁驗收
 
-每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F08 已有原本的 Chat 執行，並於 2026-12-05 加入 Workflow run／cancel／continue／resume 控制；實際工單、操作回應及 browser 驗收仍未完成。F13 現有原生 Evals 唯讀清單與本機實驗 runner，但尚無已執行的 Langfuse A/B 結果。下方階段表記錄已交付的子項與剩餘驗收。
+每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F08 已有原本的 Chat 執行、2026-12-05 Workflow run／cancel／continue／resume controls，以及 work item/scenario selector 和精確 message preview；實際 run 操作回應與 browser 驗收仍未完成。F13 現有原生 Evals 唯讀清單與本機實驗 runner，但尚無已執行的 Langfuse A/B 結果。下方階段表記錄已交付的子項與剩餘驗收。
 
 - [x] **F01 總覽與能力**　工作區名稱、版本、Agents／Teams／Workflows 數量、最近 Runs、需處理項目。各區可獨立重試。
 
@@ -131,7 +132,7 @@
   - [x] ChatGPT browser 的 UI 驗收：`FAILED` 被本地攔截並列出支援狀態，沒有加入 URL filter；`ERROR` 成功回空結果並顯示 no matching runs；台北時間 `2026-11-15 16:00–16:10` 轉為 UTC `2026-11-15T08:00:00Z–08:10:00Z` 並查到 1 筆既有 run。以 `not-a-date` 深連結載入時，無效日期被移除並顯示說明。完整結果見[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)。
   - [ ] 有 compaction 紀錄時，驗證時間、訊息數、壓縮前後 token、封存旗標與關聯 run ID。以 API 回傳的 metadata 為顯示範圍。
 
-- [ ] **F08 Run 操作**　延續原有聊天執行。Workflow launcher 顯示輸入欄位與會啟動工作的影響說明；明確送出後以 run ID 跟進，並依端點提供 stream 中取消、暫停後 continue、背景 run 的 resume。工作項目／情境由操作者輸入 `message`；`factory_input` 僅提供動態 workflow construction 參數，仍需真實送出驗收與視覺驗收。
+- [ ] **F08 Run 操作**　延續原有聊天執行。Workflow launcher 顯示輸入欄位與會啟動工作的影響說明；明確送出後以 run ID 跟進，並依端點提供 stream 中取消、暫停後 continue、背景 run 的 resume。可從唯讀本機目錄選取 work item／scenario；選取內容會放進送出的 `message` 並顯示完整預覽，ID 經 same-origin proxy 白名單 headers 傳入 POC。後端會在 create-run dispatch 前驗證 workflow／work item／scenario；context tool 將 scenario evidence 和 `fixture_id` 分開回傳。`factory_input` 僅提供動態 workflow construction 參數。實際送出、模型 response 和畫面驗收仍待做。
 
   資料與驗收：Run 可能呼叫模型並執行候選測試。只有明確提交才開始；重載或雙擊不能再啟動一次。背景執行須選用且需要已配置資料庫。逾時／斷線以 exact run ID 查詢或 resume，不自動重送。
 
@@ -312,7 +313,7 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
 
 ### P3　按實際需求開放操作
 
-- [ ] **P3.1 收斂 F08 的執行範圍。** 後端驗證可選 workflow、工單與情境。一般操作的輸入與 headers 使用白名單，實驗專用 fixture、variant、workspace override 只走實驗路徑。Run UI controls 已接入但尚未送出；仍需以一筆明確授權的測試工單驗明確送出、保存、取消與重整。串流中斷只查原 run；若該版本支援事件重連，從已收事件位置 resume。continue 只在 run 確實暫停且要求補資料時使用。送出逾時且查不到 ID 時標「結果未確認」，禁止自動重新提交。
+- [ ] **P3.1 收斂 F08 的執行範圍。** 已加入 work item/scenario 唯讀目錄；workflow create-run 會先檢查 workflow ID，選用 work ID/scenario ID 也會在 dispatch 前校驗。一般 UI proxy 僅轉送 work/scenario headers 白名單，`fixture_id`、variant、workspace override 不開放一般 launcher。Run UI controls 與精確 message preview 已接入但尚未送出；仍需以一筆明確授權的測試工單驗明確送出、保存、取消與重整。串流中斷只查原 run；若該版本支援事件重連，從已收事件位置 resume。continue 只在 run 確實暫停且要求補資料時使用。送出逾時且查不到 ID 時標「結果未確認」，禁止自動重新提交。
 - [x] **P3.2 完成寫入責任評估。** 逐項核對需求／授權狀態、操作目標、影響與重複提交防護，見下表。2026-12-05 之後 Agent UI 已有明確點擊才能送出的 Workflow controls；仍無具體測試工單與使用者角色權限，因此本輪只建置／部署 UI，沒有呼叫任何寫入操作。
 
 | 操作群組 | 需求／權限現況 | 目標與影響 | 重複提交處理 | 本 POC 決策 |

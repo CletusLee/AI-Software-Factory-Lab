@@ -29,7 +29,7 @@ REVIEW_INSTRUCTIONS = (
 )
 WORK_ITEM_CONTEXT_INSTRUCTIONS = (
     '若輸入或前序步驟含有 work_id，開始分析前必須呼叫 load_work_item_context，'
-    '傳入 work_id，並一併傳入可見的 fixture_id、skill_variant 與 workspace_id。'
+    '傳入 work_id，並一併傳入可見的 scenario_id、fixture_id、skill_variant 與 workspace_id。'
     '使用回傳的專案 skill、原始碼和測試作為本工單依據。'
 )
 AGENT_EVALUATION_INSTRUCTIONS = (
@@ -62,21 +62,33 @@ def make_agents():
 
 def make_work_item_context_tool(agent_id):
     def load_work_item_context(work_id: str, fixture_id: str = '',
-                               skill_variant: str = '', workspace_id: str = '') -> dict:
+                               scenario_id: str = '', skill_variant: str = '',
+                               workspace_id: str = '') -> dict:
         """Load this role's work-item evidence, project skills, source, and tests."""
-        return work_item_context(work_id, agent_id, fixture_id, skill_variant, workspace_id)
+        return work_item_context(
+            work_id, agent_id, fixture_id, scenario_id, skill_variant, workspace_id
+        )
 
     load_work_item_context.__name__ = 'load_work_item_context'
     return load_work_item_context
 
 
-def work_item_context(work_id, agent_id, fixture_id='', skill_variant='', workspace_id=''):
+def work_item_context(work_id, agent_id, fixture_id='', scenario_id='', skill_variant='', workspace_id=''):
     request_context = WORK_ITEM_RUN_CONTEXT.get()
     work_id = request_context.get('work_id') or work_id
     fixture_id = request_context.get('fixture_id') or fixture_id
+    scenario_id = request_context.get('scenario_id') or scenario_id
     skill_variant = request_context.get('skill_variant') or skill_variant
     workspace_id = request_context.get('workspace_id') or workspace_id
     scenario_dir, item = load_work_item(work_id)
+    evidence = item.get('evidence', {})
+    scenarios = evidence.get('scenarios', {}) if isinstance(evidence, dict) else {}
+    scenario_evidence = scenarios.get(scenario_id) if isinstance(scenarios, dict) and scenario_id else None
+    if scenario_id and not isinstance(scenario_evidence, dict):
+        scenario_evidence = {
+            'status': 'UNKNOWN',
+            'reason': '工作項目沒有登錄此情境',
+        }
     candidate = item.get('candidate', {})
     files = item.get('context_files', candidate.get('files', []))
     fixture = item.get('evaluation_fixtures', {}).get(fixture_id, {}) if fixture_id else {}
@@ -132,6 +144,8 @@ def work_item_context(work_id, agent_id, fixture_id='', skill_variant='', worksp
 
     return {
         'work_id': work_id,
+        'scenario_id': scenario_id,
+        'scenario_evidence': scenario_evidence or {},
         'agent_id': agent_id,
         'title': item.get('title', ''),
         'problem': item.get('problem', ''),
