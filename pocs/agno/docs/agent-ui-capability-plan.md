@@ -6,6 +6,7 @@
 
 ## 2026-12-05 進度補記
 
+- [x] 2026-12-05 Chat 對 AgentOS 3.2.1 `RunContentEvent` 按 delta 原樣追加，避免相鄰 delta 重複相同片段時被 dedupe 誤刪；Continue／Resume 同樣追加 catch-up delta，終端 `RunCompleted` 使用完整輸出收尾。Image `sha256:155a930…` 已部署，沒有啟動 run，重複 delta 的瀏覽器呈現仍待 live 驗。
 - [x] 2026-12-05 Chat 對 Agent／Team run stream error 保存目前 run context 與最後收到的 SSE `event_index`；只有有 cursor 且目前 endpoint／component／session／run 完全相符時提供明確 Resume，沿用 API `last_event_index` 重接並保留已顯示的部分回答。Production image `sha256:652cf21…` 已部署，未送 run／resume POST；刷新頁面恢復與真實中斷仍待驗。
 - [x] 2026-12-05 AgentOS `RunPaused` 的 Agent／Team Chat 顯示暫停狀態及 Continue control；只有 URL 的 component／session／run 與暫停事件 context 完全相同才可續行。明確選取後以 OpenAPI form-urlencoded `input`／`session_id` 串流 continue，Stop 可取消續行；production image `sha256:6a02574…` 已部署，沒有送出 continue POST，仍待真實 paused run 驗收。
 - [x] 2026-12-05 Chat 將 AgentOS `UpdatingMemory`、`MemoryUpdateStarted`／`Completed` 與 Team memory update SSE events 顯示為最新 Agent 回覆旁的活動狀態；文字／媒體內容到達、完成、錯誤、取消及更換 Token 時清除。Docker production build 與部署完成（image `sha256:10312f9e82947c27119321b9dd0a49709730ae16ec93261785157ad16eabe4b7`）；首頁與唯讀 health 均 HTTP 200。沒有啟動 run，實際記憶事件畫面仍待驗。
@@ -105,6 +106,7 @@
   - [x] 2026-12-05 Agent／Team memory SSE events 轉為最新回答旁的即時活動標籤，錯誤／取消／完成即清除；production image `sha256:10312f9…` 已 build／部署，實際 memory event 呈現仍待 run 驗收。
   - [x] 2026-12-05 `RunPaused` 會在 Chat 保留 run context 並顯示可續行訊息；Continue 只在目前 Agent／Team、session、run 和 endpoint 均吻合時出現，提交可選文字後 stream AgentOS continue response。沒有自動續行或送 POST。
   - [x] 2026-12-05 Agent／Team Chat SSE 的 `event_index` 以 endpoint／component／session／run key 存在 tab sessionStorage；網路／server stream failure 後出現 Resume stream，送回最後收到的 0-based `last_event_index` 並接續內容。只在 cursor 可讀時顯示；refresh recovery 與 live resume response 尚未驗。
+  - [x] 2026-12-05 `RunContentEvent.content` 按 AgentOS delta 語義原樣 append，normal／continue／resume 三條 stream path 共用增量顯示方式；`RunCompleted` 採完整最終內容。重複文字 delta 不會被 prefix 去重吞掉，image `sha256:155a930…` 已 build／部署。
   - [ ] 仍需在具備有效 AgentOS token 的 browser session 以真實 Agent／Team stream 驗證 run ID、cancel response、訊息中斷後的 link 與 Runs 精確載入；未送出新的 run。
 
 - [ ] **F03 Agents**　列表可依名稱、ID、模型搜尋（已在最新 image 實作並驗證）。詳情含角色、輸入／輸出、instructions、模型與 provider、tools、註冊 skills、memory、knowledge、history、output schema 等已提供的設定，以及所屬 Team／Workflow。第一版已加入 Factory definition 與完整 AgentOS runtime JSON 摺疊區；Testing Agent 的角色、I/O、Skills、instructions、模型及 runtime tools 已在 Docker UI 驗收。API 未回傳的 Knowledge／Memory 明確標示不可用；Workflow 引用矩陣已唯讀核對，完整設定欄位與失敗隔離仍待續。

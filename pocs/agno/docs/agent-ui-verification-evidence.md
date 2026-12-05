@@ -9,6 +9,12 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 AgentOS RunContent delta rendering
+
+- AgentOS 3.2.1 source defines `RunContentEvent.content` as a delta. Chat now appends each delta verbatim in initial runs, Continue, and Resume, so repeated adjacent fragments are not discarded by prefix/substring dedupe. `RunCompleted` replaces the visible text with the final full content.
+- Docker production build passed patch apply, Next compile, lint/type validation, and static generation. Image `sha256:155a930fe7ff61529de5d702dc235ce51cfa3304da71eaa81d0c47e62c85f280` is deployed. Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No run or synthetic repeated-delta fixture was used; repeated-fragment and continued/resumed ordering remain unverified in a live browser.
+
 ### 2026-12-05 Agent/Team interrupted-stream Resume
 
 - Chat records each received Agent/Team SSE `event_index` in tab `sessionStorage`, keyed by endpoint/component/session/run. After a stream error it offers Resume only when a run/session ID and stored cursor are available; clicking Resume POSTs the documented `last_event_index` and `session_id` to that same run's resume endpoint and appends catch-up content to the partial answer. Errors with non-retryable HTTP status clear the recovery cursor.

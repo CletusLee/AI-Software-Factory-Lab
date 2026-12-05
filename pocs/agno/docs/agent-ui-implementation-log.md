@@ -2,7 +2,15 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Agent／Team stream resume production image `652cf216…`）
+## 最新接手點（2026-12-05；Chat delta-stream append production image `155a930f…`）
+
+### 2026-12-05 AgentOS RunContent delta handling
+
+- [x] **按 delta 顯示。** AgentOS 3.2.1 `RunContentEvent` 的 `content` 是每個輸出增量。Chat normal、Continue、Resume handlers 現在逐段原樣追加；移除依前一段內容做 prefix／substring 去重的邏輯，避免相鄰輸出重複字串時遺失文字。`RunCompleted` 仍採用事件中的完整最終輸出。
+- [x] **來源／建置／部署。** 已唯讀查看 Docker 內 Agno 3.2.1 `agno/run/agent.py` 的 `RunContentEvent` 定義，以及 `agno/os/utils.py` 的 indexed SSE formatter。Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:155a930fe7ff61529de5d702dc235ce51cfa3304da71eaa81d0c47e62c85f280` 已部署；Agent UI `/` 與唯讀 `/api/agentos/health` 均 HTTP 200。
+- [ ] **仍待驗收。** 沒有啟動 run 或注入可控制的 repeated-delta fixture，故逐字重複 delta 與 Continue／Resume 追加順序仍待 live SSE 驗證。
+
+## 前次接手點（2026-12-05；Agent／Team stream resume production image `652cf216…`）
 
 ### 2026-12-05 Agent／Team interrupted-stream Resume
 

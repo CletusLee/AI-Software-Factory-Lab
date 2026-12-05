@@ -11781,7 +11781,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..19d3982 100644
+index cff3c9a..626dffa 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -11927,7 +11927,7 @@ index cff3c9a..19d3982 100644
    const updateMessagesWithErrorState = useCallback(() => {
      setMessages((prevMessages) => {
        const newMessages = [...prevMessages]
-@@ -99,9 +212,528 @@ const useAIChatStreamHandler = () => {
+@@ -99,9 +212,502 @@ const useAIChatStreamHandler = () => {
      [processToolCall]
    )
  
@@ -11960,7 +11960,6 @@ index cff3c9a..19d3982 100644
 +      if (input.trim()) formBody.set('input', input.trim())
 +
 +      let activeRun = pausedRun
-+      let lastContent = ''
 +      setPausedChatRun(null)
 +      setRecoverableChatRun(null)
 +      setStreamingErrorMessage('')
@@ -12050,15 +12049,10 @@ index cff3c9a..19d3982 100644
 +                const last = next[next.length - 1]
 +                if (last?.role !== 'agent') return next
 +                if (typeof chunk.content === 'string') {
-+                  const delta = chunk.content.startsWith(lastContent)
-+                    ? chunk.content.slice(lastContent.length)
-+                    : chunk.content
-+                  last.content += delta
-+                  lastContent = chunk.content
++                  last.content += chunk.content
 +                } else if (chunk.content !== null && chunk.content !== undefined) {
 +                  const jsonBlock = getJsonMarkdown(chunk.content)
 +                  last.content += jsonBlock
-+                  lastContent = jsonBlock
 +                }
 +                last.tool_calls = processChunkToolCalls(
 +                  chunk,
@@ -12211,10 +12205,6 @@ index cff3c9a..19d3982 100644
 +      session_id: resumableRun.sessionId ?? ''
 +    })
 +    let activeRun = resumableRun
-+    const lastAgentMessage = [...useStore.getState().messages]
-+      .reverse()
-+      .find((message) => message.role === 'agent')
-+    let lastContent = lastAgentMessage?.content ?? ''
 +
 +    setRecoverableChatRun(null)
 +    setStreamingErrorMessage('')
@@ -12286,18 +12276,10 @@ index cff3c9a..19d3982 100644
 +              const last = next[next.length - 1]
 +              if (last?.role !== 'agent') return next
 +              if (typeof chunk.content === 'string') {
-+                const isCumulative = chunk.content.startsWith(lastContent)
-+                const delta = isCumulative
-+                  ? chunk.content.slice(lastContent.length)
-+                  : chunk.content
-+                last.content += delta
-+                lastContent = isCumulative
-+                  ? chunk.content
-+                  : `${lastContent}${chunk.content}`
++                last.content += chunk.content
 +              } else if (chunk.content !== null && chunk.content !== undefined) {
 +                const jsonBlock = getJsonMarkdown(chunk.content)
 +                last.content += jsonBlock
-+                lastContent += jsonBlock
 +              }
 +              last.tool_calls = processChunkToolCalls(chunk, last.tool_calls)
 +              last.images = chunk.images ?? last.images
@@ -12368,19 +12350,11 @@ index cff3c9a..19d3982 100644
 +              const next = [...prevMessages]
 +              const last = next[next.length - 1]
 +              if (last?.role === 'agent') {
-+                const finalContent =
-+                  typeof chunk.content === 'string'
-+                    ? chunk.content
-+                    : chunk.content == null
-+                      ? ''
-+                      : getJsonMarkdown(chunk.content)
-+                last.content = finalContent.startsWith(last.content)
-+                  ? finalContent
-+                  : `${last.content}${
-+                      finalContent.startsWith(lastContent)
-+                        ? finalContent.slice(lastContent.length)
-+                        : finalContent
-+                    }`
++                if (typeof chunk.content === 'string') {
++                  last.content = chunk.content
++                } else if (chunk.content !== null && chunk.content !== undefined) {
++                  last.content = getJsonMarkdown(chunk.content)
++                }
 +                last.tool_calls = processChunkToolCalls(chunk, last.tool_calls)
 +                last.images = chunk.images ?? last.images
 +                last.videos = chunk.videos ?? last.videos
@@ -12456,8 +12430,11 @@ index cff3c9a..19d3982 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -140,8 +772,6 @@ const useAIChatStreamHandler = () => {
-       let lastContent = ''
+@@ -137,11 +743,8 @@ const useAIChatStreamHandler = () => {
+         created_at: Math.floor(Date.now() / 1000) + 1
+       })
+ 
+-      let lastContent = ''
        let newSessionId = sessionId
        try {
 -        const endpointUrl = constructEndpointUrl(selectedEndpoint)
@@ -12465,7 +12442,7 @@ index cff3c9a..19d3982 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -156,7 +786,10 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +759,10 @@ const useAIChatStreamHandler = () => {
          if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
@@ -12476,7 +12453,7 @@ index cff3c9a..19d3982 100644
            return
          }
  
-@@ -173,7 +806,20 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +779,20 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
@@ -12497,7 +12474,7 @@ index cff3c9a..19d3982 100644
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +827,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +800,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -12509,7 +12486,7 @@ index cff3c9a..19d3982 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -222,6 +873,7 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +846,7 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.RunContent ||
                chunk.event === RunEvent.TeamRunContent
              ) {
@@ -12517,7 +12494,26 @@ index cff3c9a..19d3982 100644
                setMessages((prevMessages) => {
                  const newMessages = [...prevMessages]
                  const lastMessage = newMessages[newMessages.length - 1]
-@@ -325,12 +977,18 @@ const useAIChatStreamHandler = () => {
+@@ -230,9 +855,7 @@ const useAIChatStreamHandler = () => {
+                   lastMessage.role === 'agent' &&
+                   typeof chunk.content === 'string'
+                 ) {
+-                  const uniqueContent = chunk.content.replace(lastContent, '')
+-                  lastMessage.content += uniqueContent
+-                  lastContent = chunk.content
++                  lastMessage.content += chunk.content
+ 
+                   // Handle tool calls streaming
+                   lastMessage.tool_calls = processChunkToolCalls(
+@@ -273,7 +896,6 @@ const useAIChatStreamHandler = () => {
+                   const jsonBlock = getJsonMarkdown(chunk?.content)
+ 
+                   lastMessage.content += jsonBlock
+-                  lastContent = jsonBlock
+                 } else if (
+                   chunk.response_audio?.transcript &&
+                   typeof chunk.response_audio?.transcript === 'string'
+@@ -325,12 +947,18 @@ const useAIChatStreamHandler = () => {
              } else if (
                chunk.event === RunEvent.RunError ||
                chunk.event === RunEvent.TeamRunError ||
@@ -12538,7 +12534,7 @@ index cff3c9a..19d3982 100644
                    ? 'Run cancelled'
                    : 'Error during run')
                setStreamingErrorMessage(errorContent)
-@@ -344,14 +1002,33 @@ const useAIChatStreamHandler = () => {
+@@ -344,14 +972,33 @@ const useAIChatStreamHandler = () => {
                }
              } else if (
                chunk.event === RunEvent.UpdatingMemory ||
@@ -12573,7 +12569,7 @@ index cff3c9a..19d3982 100644
                setMessages((prevMessages) => {
                  const newMessages = prevMessages.map((message, index) => {
                    if (
-@@ -396,8 +1073,14 @@ const useAIChatStreamHandler = () => {
+@@ -396,8 +1043,14 @@ const useAIChatStreamHandler = () => {
              }
            },
            onError: (error) => {
@@ -12588,7 +12584,7 @@ index cff3c9a..19d3982 100644
              if (newSessionId) {
                setSessionsData(
                  (prevSessionsData) =>
-@@ -410,10 +1093,16 @@ const useAIChatStreamHandler = () => {
+@@ -410,10 +1063,16 @@ const useAIChatStreamHandler = () => {
            onComplete: () => {}
          })
        } catch (error) {
@@ -12608,7 +12604,7 @@ index cff3c9a..19d3982 100644
          if (newSessionId) {
            setSessionsData(
              (prevSessionsData) =>
-@@ -423,8 +1112,13 @@ const useAIChatStreamHandler = () => {
+@@ -423,8 +1082,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
@@ -12624,7 +12620,7 @@ index cff3c9a..19d3982 100644
        }
      },
      [
-@@ -438,16 +1132,28 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +1102,28 @@ const useAIChatStreamHandler = () => {
        teamId,
        mode,
        setStreamingErrorMessage,

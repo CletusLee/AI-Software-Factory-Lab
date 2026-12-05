@@ -33,6 +33,10 @@ A read-only GET of the live OpenAPI confirms `POST /agents/{agent_id}/runs/{run_
 
 Live OpenAPI GET confirms `POST /agents/{agent_id}/runs/{run_id}/resume` and the corresponding Team route accept form-urlencoded optional `last_event_index` (integer, 0-based last event received) and `session_id`; 200 returns an SSE catch-up/live stream. Chat records a received event's `event_index` and exposes Resume only after an eligible stream error with a stored cursor and matching current run context. No resume POST was sent; the deployed implementation has not been exercised against a live interrupted stream.
 
+## 3.2.1 Chat RunContent delta semantics (2026-12-05)
+
+The installed Agno 3.2.1 source defines `RunContentEvent.content` as a delta from the run output. The AgentOS SSE formatter emits each event as its own `event:`/`data:` frame; the indexed formatter injects `event_index` into the event JSON for resume. Chat therefore appends every `RunContent` fragment verbatim and uses `RunCompleted.content` as the final full output. This source check did not execute a run.
+
 ## 3.2.1 live work-item extension refresh (2026-12-05)
 
 The refreshed OpenAPI inventory adds `GET /factory/work-items` with operation ID `factory_work_items_factory_work_items_get`, no parameters or request body, an inline response, and no operation-level `security` declaration. Through the deployed Agent UI proxy, an authorized GET returned 200 with two local work items (`INVENTORY-101`, `PAY-482`) and four scenario IDs (`fail`, `ready`, `stale`, `timeout`); a request without Authorization returned 401. The response is limited to IDs, titles, problem summaries, acceptance criteria, and scenario summaries.
