@@ -9,6 +9,13 @@
 
 ## Agno 3.2.1 UI verification
 
+### 2026-12-05 Saved Chat input media rendering
+
+- Saved Agent／Team session loading now maps `RunSchema.input_media` categories (`images`, `videos`, `audios`, `files`) into user-message attachment metadata. Direct URL media uses the existing image/video/audio renderers; other entries retain a filename/metadata chip. Newly submitted files retain their selected name, MIME type, and size in the current user message.
+- Agno 3.2.1 source inspection confirms `input_media` is optional and its extractor groups input media in those four categories. The UI only uses fields returned by the API and does not turn embedded content or media references into guessed URLs. The API contract and request behavior did not change.
+- Docker production patch apply, Next compile, lint/type validation, and static generation passed. Image `sha256:1edacdbaa9b16deb4b0030f2ce79fb2cee49d92d4a997aee69138ccb4e97b3cf` is deployed; Agent UI `/` and read-only `/api/agentos/health` returned HTTP 200.
+- No Agent/Team run or attachment POST was sent. There was no attachment-bearing saved Session or browser auth session for visual inspection, so actual serialized media records, URL accessibility, and browser playback remain unverified.
+
 ### 2026-12-05 AgentOS RunContent delta rendering
 
 - AgentOS 3.2.1 source defines `RunContentEvent.content` as a delta. Chat now appends each delta verbatim in initial runs, Continue, and Resume, so repeated adjacent fragments are not discarded by prefix/substring dedupe. `RunCompleted` replaces the visible text with the final full content.

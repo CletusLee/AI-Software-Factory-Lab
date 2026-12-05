@@ -333,3 +333,9 @@ Source inspection of the installed 3.2.1 router shows resume rejects AgentOS `Ba
 ## 2026-12-05 Agent／Team multipart attachment contract
 
 The live AgentOS 3.2.1 `POST /agents/{agent_id}/runs` and `POST /teams/{team_id}/runs` request bodies use `multipart/form-data`. Both require `message: string`; both expose optional `files` as a list of binary uploads described for images, audio, video, or documents, and optional `files_metadata: string` described as a JSON array aligned by file position. The Agent UI composer sends repeated `files` parts and a message, and omits `files_metadata` because no per-file metadata object schema is declared. The same-origin proxy forwards the incoming multipart `Content-Type` including its boundary and the raw request body. This contract was read from live `/openapi.json` and source; no attachment or run POST was sent, so accepted MIME types, size limits, uploaded-content rendering, and runtime behavior remain unverified.
+
+## 2026-12-05 Saved Chat input_media response mapping
+
+Agno 3.2.1 `RunSchema.input_media` is optional and represents input media attachments. Source inspection of `extract_input_media` shows category lists named `images`, `videos`, `audios`, and `files`. The Session loader maps returned filename/name, `mime_type`, `size`, and direct `url` fields to the saved user message; only direct URLs are passed to existing media renderers or exposed as attachment links. It does not reinterpret inline bytes, base64 content, filepath, or `media_reference` as a URL. Current submitted-message chips use browser `File` name/type/size and do not alter the Agent／Team run request.
+
+No response schema or endpoint changed. This shape was verified from installed 3.2.1 source, not from an attachment-bearing saved Session response; URL permissions and browser media playback remain unverified. No upload or run POST was sent.

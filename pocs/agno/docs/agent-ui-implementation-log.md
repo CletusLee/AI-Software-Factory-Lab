@@ -2,7 +2,16 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
-## 最新接手點（2026-12-05；Chat delta-stream append production image `155a930f…`）
+## 最新接手點（2026-12-05；saved Chat multimedia production image `1edacdba…`）
+
+### 2026-12-05 Saved Chat user attachments and media
+
+- [x] **已保存對話還原。** Session loader 讀取每筆 AgentOS run 的 `input_media` 中 `images`／`videos`／`audios`／`files`，在 user message 保留附件類型與 API 已提供的名稱、MIME、大小及 URL。只對直接 URL 使用既有播放器；沒有 URL 的附件顯示 metadata chip。
+- [x] **新提交訊息。** 使用者明確送出的 multipart FormData 檔案將其 filename、MIME type 與 size 保留在目前 Chat user message。選檔本身不會送 request；本次沒有送出 run／attachment POST。
+- [x] **API／建置／部署。** 3.2.1 source 的 `RunSchema.input_media` 是 optional media mapping，extractor 分類為 `images`、`videos`、`audios`、`files`；AgentOS API 契約沒有變更。Docker patch apply、Next production compile、lint／TypeScript 與 static generation 通過。Image `sha256:1edacdbaa9b16deb4b0030f2ce79fb2cee49d92d4a997aee69138ccb4e97b3cf` 已部署；`/` 與唯讀 `/api/agentos/health` 均 HTTP 200。
+- [ ] **仍待驗收。** 沒有帶 media 的既有 Session fixture 或 browser auth session，故真實 `input_media` JSON serialization、附件連結可讀性及 image／video／audio 播放尚待確認。無 URL 的 bytes／media reference 不會被猜測成可播放資源。
+
+## 前次接手點（2026-12-05；Chat delta-stream append production image `155a930f…`）
 
 ### 2026-12-05 AgentOS RunContent delta handling
 

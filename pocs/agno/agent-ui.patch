@@ -2491,7 +2491,7 @@ index f2fb13f..869e259 100644
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
 diff --git a/src/components/chat/ChatArea/Messages/MessageItem.tsx b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-index 62957ad..4ec8c56 100644
+index 62957ad..ac5bfba 100644
 --- a/src/components/chat/ChatArea/Messages/MessageItem.tsx
 +++ b/src/components/chat/ChatArea/Messages/MessageItem.tsx
 @@ -10,23 +10,49 @@ import AgentThinkingLoader from './AgentThinkingLoader'
@@ -2610,6 +2610,78 @@ index 62957ad..4ec8c56 100644
        </div>
      )
    }
+@@ -79,13 +126,69 @@ const AgentMessage = ({ message }: MessageProps) => {
+ }
+ 
+ const UserMessage = memo(({ message }: MessageProps) => {
++  const imageAttachments = (message.attachments ?? [])
++    .filter((attachment) => attachment.kind === 'image' && attachment.url)
++    .map((attachment) => ({
++      url: attachment.url as string,
++      revised_prompt: attachment.name
++    }))
++  const videoAttachments = (message.attachments ?? [])
++    .filter((attachment) => attachment.kind === 'video' && attachment.url)
++    .map((attachment, index) => ({ id: index, eta: 0, url: attachment.url as string }))
++  const audioAttachments = (message.attachments ?? [])
++    .filter((attachment) => attachment.kind === 'audio' && attachment.url)
++    .map((attachment) => ({
++      id: attachment.name,
++      mime_type: attachment.mime_type,
++      url: attachment.url
++    }))
++
+   return (
+     <div className="flex items-start gap-4 pt-4 text-start max-md:break-words">
+       <div className="flex-shrink-0">
+         <Icon type="user" size="sm" />
+       </div>
+-      <div className="text-md rounded-lg font-geist text-secondary">
+-        {message.content}
++      <div className="flex min-w-0 flex-col gap-3 text-secondary">
++        {message.content && (
++          <div className="text-md rounded-lg font-geist">{message.content}</div>
++        )}
++        {message.images?.length ? <Images images={message.images} /> : null}
++        {imageAttachments.length > 0 ? <Images images={imageAttachments} /> : null}
++        {message.videos?.length ? <Videos videos={message.videos} /> : null}
++        {videoAttachments.length > 0 ? <Videos videos={videoAttachments} /> : null}
++        {message.audio?.length ? <Audios audio={message.audio} /> : null}
++        {audioAttachments.length > 0 ? <Audios audio={audioAttachments} /> : null}
++        {message.response_audio ? <Audios audio={[message.response_audio]} /> : null}
++        {message.attachments && message.attachments.length > 0 && (
++          <div className="flex flex-wrap gap-2">
++            {message.attachments.map((attachment, index) => (
++              <div
++                key={`${attachment.kind}-${attachment.name}-${index}`}
++                className="flex max-w-full items-center gap-2 rounded-lg border border-accent bg-primaryAccent px-3 py-2 text-xs"
++                title={attachment.mime_type ?? attachment.kind}
++              >
++                <span className="uppercase text-muted">{attachment.kind}</span>
++                {attachment.url ? (
++                  <a
++                    href={attachment.url}
++                    target="_blank"
++                    rel="noreferrer"
++                    className="max-w-56 truncate underline underline-offset-2"
++                  >
++                    {attachment.name}
++                  </a>
++                ) : (
++                  <span className="max-w-56 truncate">{attachment.name}</span>
++                )}
++                {attachment.size !== undefined && (
++                  <span className="text-muted">
++                    {Math.ceil(attachment.size / 1024)} KB
++                  </span>
++                )}
++              </div>
++            ))}
++          </div>
++        )}
+       </div>
+     </div>
+   )
 diff --git a/src/components/chat/ChatArea/Messages/Messages.tsx b/src/components/chat/ChatArea/Messages/Messages.tsx
 index 3bdecce..e5ad330 100644
 --- a/src/components/chat/ChatArea/Messages/Messages.tsx
@@ -11781,7 +11853,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..626dffa 100644
+index cff3c9a..448c71d 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -12430,7 +12502,25 @@ index cff3c9a..626dffa 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -137,11 +743,8 @@ const useAIChatStreamHandler = () => {
+@@ -126,6 +732,17 @@ const useAIChatStreamHandler = () => {
+       addMessage({
+         role: 'user',
+         content: formData.get('message') as string,
++        attachments: formData.getAll('files').flatMap((value) => {
++          if (!(value instanceof File)) return []
++          const kind = value.type.startsWith('image/')
++            ? 'image'
++            : value.type.startsWith('video/')
++              ? 'video'
++              : value.type.startsWith('audio/')
++                ? 'audio'
++                : 'file'
++          return [{ kind, name: value.name, mime_type: value.type, size: value.size }]
++        }),
+         created_at: Math.floor(Date.now() / 1000)
+       })
+ 
+@@ -137,11 +754,8 @@ const useAIChatStreamHandler = () => {
          created_at: Math.floor(Date.now() / 1000) + 1
        })
  
@@ -12442,7 +12532,7 @@ index cff3c9a..626dffa 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -156,7 +759,10 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +770,10 @@ const useAIChatStreamHandler = () => {
          if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
@@ -12453,7 +12543,7 @@ index cff3c9a..626dffa 100644
            return
          }
  
-@@ -173,7 +779,20 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +790,20 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
@@ -12474,7 +12564,7 @@ index cff3c9a..626dffa 100644
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +800,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +811,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -12486,7 +12576,7 @@ index cff3c9a..626dffa 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -222,6 +846,7 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +857,7 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.RunContent ||
                chunk.event === RunEvent.TeamRunContent
              ) {
@@ -12494,7 +12584,7 @@ index cff3c9a..626dffa 100644
                setMessages((prevMessages) => {
                  const newMessages = [...prevMessages]
                  const lastMessage = newMessages[newMessages.length - 1]
-@@ -230,9 +855,7 @@ const useAIChatStreamHandler = () => {
+@@ -230,9 +866,7 @@ const useAIChatStreamHandler = () => {
                    lastMessage.role === 'agent' &&
                    typeof chunk.content === 'string'
                  ) {
@@ -12505,7 +12595,7 @@ index cff3c9a..626dffa 100644
  
                    // Handle tool calls streaming
                    lastMessage.tool_calls = processChunkToolCalls(
-@@ -273,7 +896,6 @@ const useAIChatStreamHandler = () => {
+@@ -273,7 +907,6 @@ const useAIChatStreamHandler = () => {
                    const jsonBlock = getJsonMarkdown(chunk?.content)
  
                    lastMessage.content += jsonBlock
@@ -12513,7 +12603,7 @@ index cff3c9a..626dffa 100644
                  } else if (
                    chunk.response_audio?.transcript &&
                    typeof chunk.response_audio?.transcript === 'string'
-@@ -325,12 +947,18 @@ const useAIChatStreamHandler = () => {
+@@ -325,12 +958,18 @@ const useAIChatStreamHandler = () => {
              } else if (
                chunk.event === RunEvent.RunError ||
                chunk.event === RunEvent.TeamRunError ||
@@ -12534,7 +12624,7 @@ index cff3c9a..626dffa 100644
                    ? 'Run cancelled'
                    : 'Error during run')
                setStreamingErrorMessage(errorContent)
-@@ -344,14 +972,33 @@ const useAIChatStreamHandler = () => {
+@@ -344,14 +983,33 @@ const useAIChatStreamHandler = () => {
                }
              } else if (
                chunk.event === RunEvent.UpdatingMemory ||
@@ -12569,7 +12659,7 @@ index cff3c9a..626dffa 100644
                setMessages((prevMessages) => {
                  const newMessages = prevMessages.map((message, index) => {
                    if (
-@@ -396,8 +1043,14 @@ const useAIChatStreamHandler = () => {
+@@ -396,8 +1054,14 @@ const useAIChatStreamHandler = () => {
              }
            },
            onError: (error) => {
@@ -12584,7 +12674,7 @@ index cff3c9a..626dffa 100644
              if (newSessionId) {
                setSessionsData(
                  (prevSessionsData) =>
-@@ -410,10 +1063,16 @@ const useAIChatStreamHandler = () => {
+@@ -410,10 +1074,16 @@ const useAIChatStreamHandler = () => {
            onComplete: () => {}
          })
        } catch (error) {
@@ -12604,7 +12694,7 @@ index cff3c9a..626dffa 100644
          if (newSessionId) {
            setSessionsData(
              (prevSessionsData) =>
-@@ -423,8 +1082,13 @@ const useAIChatStreamHandler = () => {
+@@ -423,8 +1093,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
@@ -12620,7 +12710,7 @@ index cff3c9a..626dffa 100644
        }
      },
      [
-@@ -438,16 +1102,28 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +1113,28 @@ const useAIChatStreamHandler = () => {
        teamId,
        mode,
        setStreamingErrorMessage,
@@ -12893,19 +12983,90 @@ index 0000000..2600279
 +
 +export default usePrepareChatTransition
 diff --git a/src/hooks/useSessionLoader.tsx b/src/hooks/useSessionLoader.tsx
-index 947eaf0..5e9d2bb 100644
+index 947eaf0..8a18d50 100644
 --- a/src/hooks/useSessionLoader.tsx
 +++ b/src/hooks/useSessionLoader.tsx
-@@ -1,7 +1,6 @@
+@@ -1,8 +1,14 @@
 -import { useCallback } from 'react'
 +import { useCallback, useRef } from 'react'
  import { getSessionAPI, getAllSessionsAPI } from '@/api/os'
  import { useStore } from '../store'
 -import { toast } from 'sonner'
- import { ChatMessage, ToolCall, ReasoningMessage, ChatEntry } from '@/types/os'
+-import { ChatMessage, ToolCall, ReasoningMessage, ChatEntry } from '@/types/os'
++import {
++  ChatMessage,
++  InputMediaAttachment,
++  SessionRunRecord,
++  ToolCall,
++  ReasoningMessage,
++  ChatEntry
++} from '@/types/os'
  import { getJsonMarkdown } from '@/lib/utils'
  
-@@ -25,19 +24,38 @@ interface LoaderArgs {
+ interface SessionResponse {
+@@ -17,6 +23,61 @@ interface SessionResponse {
+   agent_data: Record<string, unknown>
+ }
+ 
++const inputMediaAttachments = (
++  media: SessionRunRecord['input_media']
++): InputMediaAttachment[] => {
++  if (!media || typeof media !== 'object') return []
++
++  const categories = [
++    ['images', 'image'],
++    ['videos', 'video'],
++    ['audios', 'audio'],
++    ['files', 'file']
++  ] as const
++
++  return categories.flatMap(([field, kind]) => {
++    const values = media[field]
++    if (!Array.isArray(values)) return []
++
++    return values.flatMap((value, index) => {
++      if (!value || typeof value !== 'object') {
++        if (typeof value !== 'string') return []
++        const withoutQuery = value.split(/[?#]/, 1)[0]
++        const candidate = withoutQuery.split('/').pop()
++        const name =
++          candidate && candidate.length <= 120 && !candidate.startsWith('data:')
++            ? candidate
++            : `${kind} ${index + 1}`
++        return [{ kind, name }]
++      }
++
++      const record = value as Record<string, unknown>
++      const name = [record.filename, record.name, record.file_name]
++        .find((candidate) => typeof candidate === 'string' && candidate.trim())
++      const url = typeof record.url === 'string' ? record.url : undefined
++      const urlName = url?.split(/[?#]/, 1)[0].split('/').pop()
++      const mimeType =
++        typeof record.mime_type === 'string' ? record.mime_type : undefined
++      const size = typeof record.size === 'number' ? record.size : undefined
++      const id = typeof record.id === 'string' ? record.id : undefined
++
++      return [
++        {
++          kind,
++          name:
++            (typeof name === 'string' && name) ||
++            (urlName && urlName.length <= 120 ? urlName : undefined) ||
++            id ||
++            `${kind} ${index + 1}`,
++          mime_type: mimeType,
++          size,
++          url
++        }
++      ]
++    })
++  })
++}
++
+ interface LoaderArgs {
+   entityType: 'agent' | 'team' | null
+   agentId?: string | null
+@@ -25,19 +86,38 @@ interface LoaderArgs {
  }
  
  const useSessionLoader = () => {
@@ -12945,7 +13106,7 @@ index 947eaf0..5e9d2bb 100644
  
          const sessions = await getAllSessionsAPI(
            selectedEndpoint,
-@@ -46,15 +64,27 @@ const useSessionLoader = () => {
+@@ -46,15 +126,27 @@ const useSessionLoader = () => {
            dbId,
            authToken
          )
@@ -12977,7 +13138,7 @@ index 947eaf0..5e9d2bb 100644
    )
  
    const getSession = useCallback(
-@@ -62,6 +92,7 @@ const useSessionLoader = () => {
+@@ -62,6 +154,7 @@ const useSessionLoader = () => {
        { entityType, agentId, teamId, dbId }: LoaderArgs,
        sessionId: string
      ) => {
@@ -12985,7 +13146,7 @@ index 947eaf0..5e9d2bb 100644
        const selectedId = entityType === 'agent' ? agentId : teamId
        if (
          !selectedEndpoint ||
-@@ -80,6 +111,7 @@ const useSessionLoader = () => {
+@@ -80,15 +173,18 @@ const useSessionLoader = () => {
            dbId,
            authToken
          )
@@ -12993,7 +13154,18 @@ index 947eaf0..5e9d2bb 100644
          if (response) {
            if (Array.isArray(response)) {
              const messagesFor = response.flatMap((run) => {
-@@ -159,6 +191,7 @@ const useSessionLoader = () => {
+               const filteredMessages: ChatMessage[] = []
+ 
+               if (run) {
++                const attachments = inputMediaAttachments(run.input_media)
+                 filteredMessages.push({
+                   role: 'user',
+                   content: run.run_input ?? '',
++                  attachments,
+                   created_at: run.created_at
+                 })
+               }
+@@ -159,6 +255,7 @@ const useSessionLoader = () => {
              return processedMessages
            }
          }
@@ -13001,7 +13173,7 @@ index 947eaf0..5e9d2bb 100644
        } catch {
          return null
        }
-@@ -166,7 +199,12 @@ const useSessionLoader = () => {
+@@ -166,7 +263,12 @@ const useSessionLoader = () => {
      [selectedEndpoint, authToken, setMessages]
    )
  
@@ -13153,7 +13325,7 @@ index 4cb1b8b..7c0f03e 100644
      {
        name: 'endpoint-storage',
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..8df90fe 100644
+index bd29c3a..7d5825e 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
 @@ -137,6 +137,7 @@ export interface RunResponseContent {
@@ -13172,7 +13344,23 @@ index bd29c3a..8df90fe 100644
    agent_id?: string
    session_id?: string
    tool?: ToolCall
-@@ -234,6 +236,7 @@ export type WorkflowStepType =
+@@ -209,6 +211,15 @@ export interface ChatMessage {
+   videos?: VideoData[]
+   audio?: AudioData[]
+   response_audio?: ResponseAudio
++  attachments?: InputMediaAttachment[]
++}
++
++export interface InputMediaAttachment {
++  kind: 'image' | 'video' | 'audio' | 'file'
++  name: string
++  mime_type?: string
++  size?: number
++  url?: string
+ }
+ 
+ export interface AgentDetails {
+@@ -234,6 +245,7 @@ export type WorkflowStepType =
    | 'executor'
    | 'condition'
    | 'parallel'
@@ -13180,7 +13368,7 @@ index bd29c3a..8df90fe 100644
  
  export interface WorkflowStepDefinition {
    name: string
-@@ -251,20 +254,102 @@ export interface WorkflowSummary {
+@@ -251,20 +263,102 @@ export interface WorkflowSummary {
  
  export interface WorkflowDefinition extends WorkflowSummary {
    steps: WorkflowStepDefinition[]
@@ -13284,7 +13472,7 @@ index bd29c3a..8df90fe 100644
  export interface FactoryAgentDefinition {
    id: string
    name: string
-@@ -297,6 +382,7 @@ export interface FactoryTeamDefinition {
+@@ -297,6 +391,7 @@ export interface FactoryTeamDefinition {
  export interface RuntimeTool {
    name?: string
    description?: string
@@ -13292,7 +13480,7 @@ index bd29c3a..8df90fe 100644
  }
  
  export interface RuntimeToolCollection {
-@@ -358,6 +444,46 @@ export interface SessionEntry {
+@@ -358,6 +453,46 @@ export interface SessionEntry {
    session_name: string
    created_at: number
    updated_at?: number
@@ -13339,7 +13527,7 @@ index bd29c3a..8df90fe 100644
  }
  
  export interface Pagination {
-@@ -365,13 +491,184 @@ export interface Pagination {
+@@ -365,13 +500,185 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number
@@ -13357,8 +13545,9 @@ index bd29c3a..8df90fe 100644
 +export interface RegistryPage {
 +  data: RegistryRecord[]
 +  meta: Pagination
-+}
-+
+ }
+ 
+-export interface Sessions extends SessionEntry {
 +export interface EvaluationRun {
 +  id: string
 +  agent_id?: string | null
@@ -13432,9 +13621,8 @@ index bd29c3a..8df90fe 100644
 +  total_traces: number
 +  first_trace_at: string
 +  last_trace_at: string
- }
- 
--export interface Sessions extends SessionEntry {
++}
++
 +export interface DayAggregatedMetrics {
 +  id?: string
 +  date: string
@@ -13505,6 +13693,7 @@ index bd29c3a..8df90fe 100644
 +  references?: unknown[] | null
 +  citations?: unknown[] | null
 +  files?: unknown[] | null
++  input_media?: Record<string, unknown[]> | null
 +  images?: unknown[] | null
 +  videos?: unknown[] | null
 +  audio?: unknown[] | null

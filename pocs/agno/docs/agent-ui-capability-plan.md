@@ -6,6 +6,7 @@
 
 ## 2026-12-05 進度補記
 
+- [x] 2026-12-05 保存的 Agent／Team Chat 對話會從 AgentOS `RunSchema.input_media` 還原使用者附件的類型與可用名稱、MIME、大小及 URL；有直接 URL 的影像／影片／音訊可回看，檔案以附件列呈現。新送出的 Chat message 也保留使用者明確提交之檔案 metadata。Production image `sha256:1edacdbaa9b16deb4b0030f2ce79fb2cee49d92d4a997aee69138ccb4e97b3cf` 已部署，首頁及唯讀 health HTTP 200；沒有送 run／上傳 POST。真實保存附件及 browser 呈現仍待驗。
 - [x] 2026-12-05 Chat 對 AgentOS 3.2.1 `RunContentEvent` 按 delta 原樣追加，避免相鄰 delta 重複相同片段時被 dedupe 誤刪；Continue／Resume 同樣追加 catch-up delta，終端 `RunCompleted` 使用完整輸出收尾。Image `sha256:155a930…` 已部署，沒有啟動 run，重複 delta 的瀏覽器呈現仍待 live 驗。
 - [x] 2026-12-05 Chat 對 Agent／Team run stream error 保存目前 run context 與最後收到的 SSE `event_index`；只有有 cursor 且目前 endpoint／component／session／run 完全相符時提供明確 Resume，沿用 API `last_event_index` 重接並保留已顯示的部分回答。Production image `sha256:652cf21…` 已部署，未送 run／resume POST；刷新頁面恢復與真實中斷仍待驗。
 - [x] 2026-12-05 AgentOS `RunPaused` 的 Agent／Team Chat 顯示暫停狀態及 Continue control；只有 URL 的 component／session／run 與暫停事件 context 完全相同才可續行。明確選取後以 OpenAPI form-urlencoded `input`／`session_id` 串流 continue，Stop 可取消續行；production image `sha256:6a02574…` 已部署，沒有送出 continue POST，仍待真實 paused run 驗收。
@@ -103,6 +104,7 @@
   - [x] 2026-12-05 stream POST 錯誤支援 JSON 與純文字 response body，保留 HTTP 狀態碼並限制呈現長度。
   - [x] 2026-12-05 Sessions／Session detail 的過期 GET 忽略舊 response，session scope 改變與 component unmount 會 invalidation；Chat 當前 run 正在建立自己的新 session 時不會被 saved-session GET 覆蓋。
   - [x] 2026-12-05 Agent／Team Chat 可選多個附件、逐一移除，提交時以同源 proxy 轉送 `multipart/form-data` 的重複 `files` 欄位；附檔名一併列在對話 message。
+  - [x] 2026-12-05 Session loader 從 AgentOS saved-run `input_media` 還原 user attachment metadata；直接 URL 可呈現既有 image／video／audio player，其他檔案至少保留可辨識的附件資訊。新提交訊息保留選取檔案的 name／MIME／size；production image `sha256:1edacdbaa9b16deb4b0030f2ce79fb2cee49d92d4a997aee69138ccb4e97b3cf` 已 build／部署。未讀取或推測內嵌 media bytes，實際 attachment-bearing Session 的 UI 仍待驗。
   - [x] 2026-12-05 Agent／Team memory SSE events 轉為最新回答旁的即時活動標籤，錯誤／取消／完成即清除；production image `sha256:10312f9…` 已 build／部署，實際 memory event 呈現仍待 run 驗收。
   - [x] 2026-12-05 `RunPaused` 會在 Chat 保留 run context 並顯示可續行訊息；Continue 只在目前 Agent／Team、session、run 和 endpoint 均吻合時出現，提交可選文字後 stream AgentOS continue response。沒有自動續行或送 POST。
   - [x] 2026-12-05 Agent／Team Chat SSE 的 `event_index` 以 endpoint／component／session／run key 存在 tab sessionStorage；網路／server stream failure 後出現 Resume stream，送回最後收到的 0-based `last_event_index` 並接續內容。只在 cursor 可讀時顯示；refresh recovery 與 live resume response 尚未驗。
