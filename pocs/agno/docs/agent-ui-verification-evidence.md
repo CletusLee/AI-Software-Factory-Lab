@@ -1,11 +1,21 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-05（台灣時間；最新驗收列於下方）
+日期：2026-12-06（台灣時間；最新驗收列於下方）
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
 
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。使用者已明確授權可由我直接從本機 `.env` 複製 OS_SECURITY_KEY 到本機 Agent UI；Token 只在瀏覽器記憶體內使用、欄位遮罩，不輸出到聊天、文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
+
+## Agno 3.2.1 AgentOS API verification
+
+### 2026-12-06 PAY-482 Workflow API acceptance
+
+- The work-item middleware already validated `x-agno-work-id` and `x-agno-scenario-id`, but `native_workflows.request_data` read only the Workflow input. The Evidence Gate therefore saw `UNKNOWN` work context on the first run. `request_data` now merges the validated context, with header IDs authoritative, and maps `scenario_id` to the executor's `scenario` field. After restarting AgentOS, the same `PAY-482 ready` scenario passed the Evidence Gate and reached Agent/Team steps.
+- A subsequent explicit-session ready request returned HTTP 200 and completed 3,765 SSE frames: 16 StepStarted/StepCompleted, 15 Agent RunCompleted, and 1 Team RunCompleted, with no RunError. A read-only `GET /sessions/{session_id}/runs?type=workflow` for that exact session returned the matching parent run as `COMPLETED`; its `step_results` array has two root nodes, while Readiness contains the nested path. Session and run IDs, input prompts, and model output were not written to this report.
+- The isolated candidate artifact records baseline `EXPECTED_FAIL`, candidate `PASS`, exit code 0, one changed file, and two candidate files. [Candidate evidence](../swarm-output/workspaces/pay-482/677c3b120e8a4afd94f8ab6178fee356/candidate-evidence.json) remains in the local Git-ignored workspace. The Workflow gate reported `UNKNOWN：等待人工審核`; no human approval, commit, release, or deployment was performed.
+- The exact-session Runs GET found the parent, but the unfiltered `GET /sessions?type=workflow&limit=100` returned 32 sessions and a newest listed timestamp of `2026-12-06T03:52:39Z`; that parent was absent from the session list. The component-filtered list returned 16 Software Delivery sessions with the same newest timestamp. Session-list indexing/query reconciliation remains open. A separate `PAY-482 stale` short path with explicit session ID returned HTTP 200, 9 SSE frames, and a matching saved COMPLETED parent with two results.
+- These are direct authenticated AgentOS API checks, not browser UI evidence. The Agent UI System page was inspected and its token field/Save control confirmed, but the token was not entered in the browser. Launcher visuals, run URL reload, and cancel/continue behavior remain unverified.
 
 ## Agno 3.2.1 UI verification
 

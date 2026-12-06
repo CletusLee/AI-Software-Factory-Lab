@@ -202,12 +202,27 @@ def evidence_gate(step_input: StepInput) -> StepOutput:
 def request_data(step_input: StepInput) -> dict:
     value = getattr(step_input, 'input', None)
     if isinstance(value, dict):
-        return value
-    try:
-        parsed = json.loads(value or '{}') if isinstance(value, str) else {}
-        return parsed if isinstance(parsed, dict) else {}
-    except (TypeError, ValueError):
-        return {}
+        request = dict(value)
+    else:
+        try:
+            parsed = json.loads(value or '{}') if isinstance(value, str) else {}
+            request = parsed if isinstance(parsed, dict) else {}
+        except (TypeError, ValueError):
+            request = {}
+
+    # The API middleware validates these selected IDs before dispatch. Keep that
+    # context authoritative even when the workflow input is a plain message.
+    run_context = WORK_ITEM_RUN_CONTEXT.get()
+    if isinstance(run_context, dict):
+        request.update({
+            key: run_context[key]
+            for key in ('work_id', 'scenario_id', 'fixture_id', 'skill_variant', 'workspace_id')
+            if isinstance(run_context.get(key), str) and run_context[key].strip()
+        })
+        scenario_id = run_context.get('scenario_id')
+        if isinstance(scenario_id, str) and scenario_id.strip():
+            request['scenario'] = scenario_id
+    return request
 
 
 def step_data(step_input: StepInput, name: str) -> dict:

@@ -4,6 +4,13 @@
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
+## 2026-12-06 進度補記
+
+- [x] 修正 Workflow work-item context 傳遞缺口：middleware 原已驗證 `x-agno-work-id`／`x-agno-scenario-id`，但 `native_workflows.request_data` 只解析 run input，Evidence Gate 因而拿不到已核准 header context。現在合併已驗證的 work／scenario／fixture／skill／workspace IDs，並將 `scenario_id` 映射至 Evidence Gate 使用的 `scenario`。AgentOS 重啟後，以 PAY-482 `ready` 收到 HTTP 200、3,755 SSE frames、16 StepStarted／StepCompleted、15 Agent RunCompleted、1 Team RunCompleted、36 model requests 與 39 tool calls，沒有 RunError；證明 Workflow 通過 Evidence Gate 並進入 Agent／Team 路徑。
+- [x] 以 PAY-482 `stale`、明確 session ID 建立一筆短路 Workflow：HTTP 200、9 SSE frames、WorkflowCompleted、無 RunError；同 session 唯讀 Runs GET 回 HTTP 200 並找到 COMPLETED parent run／2 steps。這確認 explicit session 的短路 run 保存與 identity 查詢。
+- [x] PAY-482 `ready` 以明確 session ID 建立並完成：create HTTP 200、3,765 SSE frames、16 個 step start／complete、15 個 Agent completion、1 個 Team completion、無 RunError；同 session 的唯讀 Runs GET 找到 COMPLETED parent。Saved `step_results` 的 2 筆代表兩個根節點，Readiness 包含巢狀步驟。隔離候選 artifact 記錄 baseline `EXPECTED_FAIL`、candidate `PASS`／exit code 0、1 個變更檔／2 個候選檔；Workflow gate 回報 `UNKNOWN：等待人工審核`，沒有真人核准或發布。證據與界限見[實作紀錄](agent-ui-implementation-log.md#接手續作2026-12-06workflow-work-item-context-修正已部署)及[驗收證據](agent-ui-verification-evidence.md#2026-12-06-pay-482-workflow-api-驗收)。
+- [ ] `GET /sessions?type=workflow&limit=100` 的 total_count 仍為 32、最新列出的時間停在 2026-12-06 03:52:39Z；該 ready parent 雖能從精確 session 的 Runs GET 查回，卻未出現在 Sessions list，index/query 差異待查。F08 另待 browser launcher、run-ID reload、取消／暫停／續行的授權 UI 驗收；Agent UI Token 尚未輸入 browser。沒有保存 IDs、prompt 或 model output。
+
 ## 2026-12-05 進度補記
 
 - [x] 2026-12-05 Chat 新增 Agent／Team 背景執行選項；建立 run 與 paused-run Continue 都會明確傳送 `background`，預設為 `false`。Live AgentOS 3.2.1 schema 與路由原始碼確認資料庫需求。以 `sdlc-ticket-agent` 做一次短 Agent 背景串流：RunStarted 回傳 run／session／event cursor 後中斷 SSE，以同一 run 的 `/resume` 接回，HTTP 200、收到 232 個後續 SSE event frames，最後 RunCompleted；唯讀 Sessions GET 確認一筆儲存 run 為 COMPLETED。此為直接 API 驗收，未驗 Chat browser 操作，沒有送 continue／cancel POST。Production image `sha256:5b059fe…` 已部署；首頁／health 200，授權 Agents GET 200／26 筆。
@@ -161,7 +168,7 @@
   - [x] ChatGPT browser 的 UI 驗收：`FAILED` 被本地攔截並列出支援狀態，沒有加入 URL filter；`ERROR` 成功回空結果並顯示 no matching runs；台北時間 `2026-11-15 16:00–16:10` 轉為 UTC `2026-11-15T08:00:00Z–08:10:00Z` 並查到 1 筆既有 run。以 `not-a-date` 深連結載入時，無效日期被移除並顯示說明。完整結果見[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)。
   - [ ] 有 compaction 紀錄時，驗證時間、訊息數、壓縮前後 token、封存旗標與關聯 run ID。以 API 回傳的 metadata 為顯示範圍。
 
-- [ ] **F08 Run 操作**　延續原有聊天執行，並提供 Chat Agent／Team run 的 Stop。Workflow launcher 顯示輸入欄位與會啟動工作的影響說明；明確送出後以 run ID 跟進，並依端點提供 stream 中取消、暫停後 continue、背景 run 的 resume。可從唯讀本機目錄選取 work item／scenario；選取內容會放進送出的 `message` 並顯示完整預覽，ID 經 same-origin proxy 白名單 headers 傳入 POC。後端會在 create-run dispatch 前驗證 workflow／work item／scenario；context tool 將 scenario evidence 和 `fixture_id` 分開回傳。`factory_input` 僅提供動態 workflow construction 參數。實際送出、模型 response 和畫面驗收仍待做。
+- [ ] **F08 Run 操作**　延續原有聊天執行，並提供 Chat Agent／Team run 的 Stop。Workflow launcher 顯示輸入欄位與會啟動工作的影響說明；明確送出後以 run ID 跟進，並依端點提供 stream 中取消、暫停後 continue、背景 run 的 resume。可從唯讀本機目錄選取 work item／scenario；選取內容會放進送出的 `message` 並顯示完整預覽，ID 經 same-origin proxy 白名單 headers 傳入 POC。後端會在 create-run dispatch 前驗證 workflow／work item／scenario；context tool 將 scenario evidence 和 `fixture_id` 分開回傳。`factory_input` 僅提供動態 workflow construction 參數。2026-12-06 已透過 AgentOS API 完成 PAY-482 `ready` path、候選測試與 exact-session saved-run GET；Sessions list 未列出該 parent，且 UI launcher／run-ID reload、取消／暫停／續行仍待 browser 驗收，因此 F08 維持未完成。
 
   資料與驗收：Run 可能呼叫模型並執行候選測試。只有明確提交才開始；重載或雙擊不能再啟動一次。背景執行須選用且需要已配置資料庫。逾時／斷線以 exact run ID 查詢或 resume，不自動重送。
 
@@ -173,6 +180,10 @@
   - [x] 2026-12-05 Chat composer 提供 Agent／Team 背景 run 選項，建立與 Continue 均傳送 OpenAPI `background` 欄位；預設關閉並說明需要元件資料庫。背景 stream 斷線後只重接原有 run／session 與 event cursor，不會重新建立 run。production image `sha256:5b059fe…` 已部署，Next production build、lint／TypeScript 與 static generation 通過；Agent 背景 stream 的直接 API 斷線／重接驗收見下一子項。
   - [x] 2026-12-05 以 DB-backed `sdlc-ticket-agent` 完成一筆短背景 run 的 AgentOS API 驗收：首次 SSE 收到 run/session/cursor 後關閉串流，對同一 run POST `/resume` 收到 232 個 catch-up event frames 及 `RunCompleted`；唯讀 Session runs GET 確認保存狀態為 COMPLETED。沒有建立第二筆 run，沒有送 continue／cancel。這不代表 Chat checkbox 的 browser click 或 Team continuation 已 live 驗。
   - [x] 2026-12-05 New Chat、Agent／Team 模式或元件切換、Session 切換會先取消 active run；刪除目前 Session 需要已收到 run ID 並確認取消成功。
+  - [x] 2026-12-06 經 AgentOS API 提交 PAY-482 `ready` Workflow，HTTP 200 並完成 3,755 SSE frames；有 16 個 step start／complete、15 個 Agent completion、1 個 Team completion、36 個 model requests、39 個 tool calls，無 RunError。這驗證真實 run dispatch 與正向 Evidence Gate／Agent／Team path；該次未記錄 IDs，後續另以明確 session 驗收 saved run。
+  - [x] 2026-12-06 另以 PAY-482 `stale` 與明確 session ID 執行 model-free short path：9 SSE frames、1 個 WorkflowStarted identity 與指定 session 相同；唯讀 Sessions GET 回 200，查回 COMPLETED run 與 2 step results。只驗明確 session 的兩步短路路徑。
+  - [x] 2026-12-06 再以明確 session ID 執行 PAY-482 `ready`：3,765 SSE frames、16 個 step start／complete、15 個 Agent、1 個 Team、WorkflowCompleted、無 RunError。精確 session Runs GET 找到 COMPLETED parent；2 根 step results 包含巢狀 Readiness path。隔離候選 artifact 記錄 baseline `EXPECTED_FAIL`、candidate tests `PASS`（exit 0）、1 個 changed file／2 個 candidate files。Workflow gate 等待人工審核；未提交、發布或部署。
+  - [ ] 2026-12-06 exact-session Runs GET 可取得 ready parent，但 `GET /sessions` total_count 32、最新列時間 03:52:39Z，Sessions list 未顯示該 session。AgentOS log aggregate 未見 traceback／DB／ERROR 記錄。需查 Session list indexing 差異並完成 launcher browser、run-ID reload、取消／暫停／續行的 UI 驗收；F08 維持未完成。
   - [ ] 以具體工單／情境驗收 create、持久化、run-ID reload、stream 取消、PAUSED continue、背景斷線 resume 和明確新 submission；取得可用的 browser auth session 後檢視實際狀態畫面。
 
 - [ ] **F09 Knowledge／RAG**　可用 knowledge instance、內容清單、來源、索引／處理狀態、metadata、最後更新。若支援檢索，再加查詢與結果來源；元件頁可連回對應 knowledge。

@@ -1,6 +1,6 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
-最後更新：2026-12-05（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
+最後更新：2026-12-06（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
 
 ## 快照摘要
 
@@ -24,6 +24,14 @@
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
 | `GET /openapi.json` | 200 | OpenAPI 3.1.0; 95 paths, 136 HTTP operations, and 164 component schemas, including the local Factory extensions. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
+
+## 3.2.1 Workflow work-item run acceptance (2026-12-06)
+
+`POST /workflows/software-delivery/runs` accepts the declared form fields including `message`, `stream`, and optional `session_id`; the POC validates work-item/scenario headers before dispatch. Runtime verification found that the middleware context was not merged into `StepInput.input`, so the Evidence Gate saw `UNKNOWN`. After fixing `native_workflows.request_data` to merge validated context and map `scenario_id` to `scenario`, a PAY-482 `ready` run completed its positive path.
+
+With a caller-supplied unique `session_id`, the ready request returned HTTP 200 and 3,765 SSE frames (16 step starts/completions, 15 Agent completions, 1 Team completion, no RunError). Exact-session `GET /sessions/{session_id}/runs?type=workflow` returned the matching parent as `COMPLETED`. The saved run has two top-level step results; the Readiness condition contains nested execution. Isolated candidate evidence reports baseline `EXPECTED_FAIL` and candidate `PASS`, exit code 0. The final workflow gate remains `UNKNOWN` pending human review; no approval or release operation was submitted.
+
+The same exact parent was not present in `GET /sessions?type=workflow&limit=100` (total_count 32; newest listed timestamp `2026-12-06T03:52:39Z`), even though the exact-session Runs GET returned it. This session-list discrepancy is unresolved; direct run lookup and session enumeration should be tracked separately. No run/session IDs, prompts, or model output are retained here.
 
 ## 3.2.1 Agent/Team paused-run continuation contract (2026-12-05)
 
