@@ -22,6 +22,8 @@
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
+| `GET /approvals`, `/schedules`, `/components`, `/queue`, `/service-accounts` | 503 with a valid local token | The operations are unavailable in this deployment; a 503 is not an empty collection. |
+| `GET /registry?limit=100` | 200 with a valid local token | Returns 69 registry records on one page. The UI requests smaller pages for its paginated view. |
 | `GET /openapi.json` | 200 | OpenAPI 3.1.0; 95 paths, 136 HTTP operations, and 164 component schemas, including the local Factory extensions. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
 
@@ -31,7 +33,7 @@
 
 With a caller-supplied unique `session_id`, the ready request returned HTTP 200 and 3,765 SSE frames (16 step starts/completions, 15 Agent completions, 1 Team completion, no RunError). Exact-session `GET /sessions/{session_id}/runs?type=workflow` returned the matching parent as `COMPLETED`. The saved run has two top-level step results; the Readiness condition contains nested execution. Isolated candidate evidence reports baseline `EXPECTED_FAIL` and candidate `PASS`, exit code 0. The final workflow gate remains `UNKNOWN` pending human review; no approval or release operation was submitted.
 
-The same exact parent was not present in `GET /sessions?type=workflow&limit=100` (total_count 32; newest listed timestamp `2026-12-06T03:52:39Z`), even though the exact-session Runs GET returned it. This session-list discrepancy is unresolved; direct run lookup and session enumeration should be tracked separately. No run/session IDs, prompts, or model output are retained here.
+The same exact parent was not present in `GET /sessions?type=workflow&limit=100` (total_count 32; newest listed timestamp `2026-12-06T03:52:39Z`), even though the exact-session Runs GET returned it. A later authenticated census returned 8 Agent, 13 Team, and 32 Workflow sessions with the type filters matching their requested types, so cross-type filtering does not explain the missing Workflow parent. This session-list discrepancy is unresolved; direct run lookup and session enumeration should be tracked separately. No run/session IDs, prompts, or model output are retained here.
 
 ## 3.2.1 Agent/Team paused-run continuation contract (2026-12-05)
 

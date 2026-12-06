@@ -9,15 +9,28 @@
 
 ## Agno 3.2.1 AgentOS API verification
 
+### 2026-12-06 System management route status
+
+- Authenticated read-only same-origin GETs returned HTTP 503 for `/approvals`, `/schedules`, `/components`, `/queue`, and `/service-accounts`. These routes are unavailable in the current AgentOS deployment; this is not evidence of empty collections.
+- `GET /registry?limit=100` returned HTTP 200 with 69 records on one page. Only response status and aggregate count were retained; registry records and IDs were not copied into the report. The System page's authenticated rendering remains unverified in the browser.
+
 ### 2026-12-06 PAY-482 Workflow API acceptance
 
 - The work-item middleware already validated `x-agno-work-id` and `x-agno-scenario-id`, but `native_workflows.request_data` read only the Workflow input. The Evidence Gate therefore saw `UNKNOWN` work context on the first run. `request_data` now merges the validated context, with header IDs authoritative, and maps `scenario_id` to the executor's `scenario` field. After restarting AgentOS, the same `PAY-482 ready` scenario passed the Evidence Gate and reached Agent/Team steps.
 - A subsequent explicit-session ready request returned HTTP 200 and completed 3,765 SSE frames: 16 StepStarted/StepCompleted, 15 Agent RunCompleted, and 1 Team RunCompleted, with no RunError. A read-only `GET /sessions/{session_id}/runs?type=workflow` for that exact session returned the matching parent run as `COMPLETED`; its `step_results` array has two root nodes, while Readiness contains the nested path. Session and run IDs, input prompts, and model output were not written to this report.
 - The isolated candidate artifact records baseline `EXPECTED_FAIL`, candidate `PASS`, exit code 0, one changed file, and two candidate files. [Candidate evidence](../swarm-output/workspaces/pay-482/677c3b120e8a4afd94f8ab6178fee356/candidate-evidence.json) remains in the local Git-ignored workspace. The Workflow gate reported `UNKNOWN：等待人工審核`; no human approval, commit, release, or deployment was performed.
 - The exact-session Runs GET found the parent, but the unfiltered `GET /sessions?type=workflow&limit=100` returned 32 sessions and a newest listed timestamp of `2026-12-06T03:52:39Z`; that parent was absent from the session list. The component-filtered list returned 16 Software Delivery sessions with the same newest timestamp. Session-list indexing/query reconciliation remains open. A separate `PAY-482 stale` short path with explicit session ID returned HTTP 200, 9 SSE frames, and a matching saved COMPLETED parent with two results.
+- A separate read-only authenticated same-origin Sessions census returned 8 Agent, 13 Team, and 32 Workflow sessions; each type-filtered response contained only its requested type. The Workflow total and newest timestamp remained unchanged, so the missing parent is still not explained by a cross-type filter mix-up. No session or run IDs were retained.
 - These are direct authenticated AgentOS API checks, not browser UI evidence. The Agent UI System page was inspected and its token field/Save control confirmed, but the token was not entered in the browser. Launcher visuals, run URL reload, and cancel/continue behavior remain unverified.
 
 ## Agno 3.2.1 UI verification
+
+### 2026-12-06 精確 Run 深連結部署與 Browser 狀態
+
+- Runs Explorer now fetches a run by its exact `run_id` when a URL-selected `session_id` is absent from the completed Sessions response (or that response errors). It validates the returned run ID and, when AgentOS provides them, the session and component IDs. The UI explicitly scopes this state to that run and says session metadata and other runs are unavailable. `SessionRunRecord.session_id` is optional in the UI type.
+- Docker production build completed patch apply, Next production compile, lint/type validation, and static generation. Image `sha256:2e09fa231c2edfabb4d63e43ce836499222e5033c72c038077095c94fb595c70` was deployed by replacing only `agent-ui`. Docker CLI showed the Agent UI and AgentOS containers running; Compose health checks for the databases and supporting services were healthy.
+- In the ChatGPT in-app browser, System & integrations showed AgentOS health `OK`, Agno `3.2.1`, and HTTP 200 health for Langfuse, Gateway, and Backstage. Protected AgentOS reads returned 401 without a UI token. The Auth Token field and Save control were located; an ephemeral localhost bridge was not reachable from the browser runtime, so no token was entered. No credential was printed or recorded.
+- The exact-run fallback is deployed but has not yet been visually verified with an authenticated deep link. Session list/index reconciliation, launcher submission, run-ID reload, and authenticated cancel/pause/continue UI states remain open. This checkpoint did not submit a run or any write operation.
 
 ### 2026-12-05 Agent/Team background run controls
 

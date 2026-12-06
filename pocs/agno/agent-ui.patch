@@ -7423,10 +7423,10 @@ index 0000000..fe92abb
 +export default Overview
 diff --git a/src/components/runs/RunExplorer.tsx b/src/components/runs/RunExplorer.tsx
 new file mode 100644
-index 0000000..26a0ec2
+index 0000000..9733a3b
 --- /dev/null
 +++ b/src/components/runs/RunExplorer.tsx
-@@ -0,0 +1,1314 @@
+@@ -0,0 +1,1369 @@
 +'use client'
 +
 +import { useEffect, useState } from 'react'
@@ -7693,6 +7693,13 @@ index 0000000..26a0ec2
 +    sessionsLoadedKey === sessionsQueryKey &&
 +    !sessionsError &&
 +    !selectedSession
++  const directRunLookup = Boolean(
++    selectedSessionId &&
++    selectedRunId &&
++    !selectedSession &&
++    !sessionsLoading &&
++    (sessionsLoadedKey === sessionsQueryKey || sessionsError)
++  )
 +
 +  useEffect(() => {
 +    if (!sessionTypeQuery) void setSessionTypeQuery('workflow')
@@ -8013,7 +8020,7 @@ index 0000000..26a0ec2
 +    setRunDetailsError('')
 +    setRunDetailsLoading(true)
 +
-+    if (!isEndpointActive || !selectedSessionId || !selectedSession || !selectedRunId) {
++    if (!isEndpointActive || !selectedSessionId || !selectedRunId) {
 +      setRunDetailsLoading(false)
 +      return () => controller.abort()
 +    }
@@ -8028,7 +8035,23 @@ index 0000000..26a0ec2
 +      controller.signal
 +    )
 +      .then((run) => {
-+        if (!controller.signal.aborted) setRunDetails(run)
++        if (controller.signal.aborted) return
++        if (run.run_id !== selectedRunId) {
++          throw new Error('AgentOS returned a different run than the one requested.')
++        }
++        if (run.session_id && run.session_id !== selectedSessionId) {
++          throw new Error('AgentOS returned a run from a different session.')
++        }
++        const runComponentId =
++          componentType === 'agent'
++            ? run.agent_id
++            : componentType === 'team'
++              ? run.team_id
++              : run.workflow_id
++        if (selectedComponentId && runComponentId && runComponentId !== selectedComponentId) {
++          throw new Error('AgentOS returned a run for a different component.')
++        }
++        setRunDetails(run)
 +      })
 +      .catch((error: unknown) => {
 +        if (!controller.signal.aborted) {
@@ -8042,7 +8065,7 @@ index 0000000..26a0ec2
 +      })
 +
 +    return () => controller.abort()
-+  }, [selectedEndpoint, authToken, dbId, isEndpointActive, componentType, selectedSessionId, selectedSession, selectedRunId, refreshKey])
++  }, [selectedEndpoint, authToken, dbId, isEndpointActive, componentType, selectedComponentId, selectedSessionId, selectedRunId, refreshKey])
 +
 +  const databaseIds = Array.from(
 +    new Set([
@@ -8253,8 +8276,10 @@ index 0000000..26a0ec2
 +                </p>
 +              ) : sessions.length === 0 ? (
 +                <p className="py-5 text-xs leading-5 text-muted">
-+                  {sessionNotFound
-+                    ? 'The requested session was not found in this database or page. Choose another session to continue.'
++                  {sessionNotFound && selectedRunId
++                    ? 'This session is not on the current page. Loading the exact run from its session and run IDs.'
++                    : sessionNotFound
++                      ? 'The requested session was not found in this database or page. Choose another session to continue.'
 +                    : selectedComponentId
 +                      ? `No ${componentTypeLabel[componentType].toLowerCase()} sessions found for this component.`
 +                      : `Select a ${componentTypeLabel[componentType].toLowerCase()} to view its recorded sessions.`}
@@ -8263,7 +8288,9 @@ index 0000000..26a0ec2
 +                <div className="mt-3 space-y-2">
 +                  {sessionNotFound && (
 +                    <p role="status" className="rounded-lg border border-primary/10 p-2 text-[10px] leading-4 text-muted">
-+                      The requested session is not on this page or is not available in the selected database. Choose a session below.
++                      {selectedRunId
++                        ? 'The session list does not include this ID. The exact run detail is loaded separately using the selected database and session type.'
++                        : 'The requested session is not on this page or is not available in the selected database. Choose a session below.'}
 +                    </p>
 +                  )}
 +                  {sessions.map((session) => (
@@ -8357,8 +8384,10 @@ index 0000000..26a0ec2
 +                </div>
 +              ) : (
 +                <div className="rounded-xl border border-primary/10 p-5 text-sm text-muted">
-+                  {sessionNotFound
-+                    ? 'The selected session was not found for the current database and page. Select another session from the list.'
++                  {sessionNotFound && selectedRunId
++                    ? 'This session is not on the current page. The selected run is looked up directly from AgentOS.'
++                    : sessionNotFound
++                      ? 'The selected session was not found for the current database and page. Select another session from the list.'
 +                    : sessionsLoading
 +                      ? 'Loading sessions…'
 +                      : `Select a session to inspect its ${componentTypeLabel[componentType].toLowerCase()} runs.`}
@@ -8419,9 +8448,11 @@ index 0000000..26a0ec2
 +                </section>
 +              )}
 +
-+              {selectedSessionId && selectedSession && (
++              {selectedSessionId && (selectedSession || directRunLookup) && (
 +                <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
 +                  <aside className="min-w-0 rounded-xl border border-primary/10 bg-primaryAccent/20 p-4">
++                    {selectedSession ? (
++                      <>
 +                    <div className="flex items-center justify-between gap-2">
 +                      <h2 className="text-xs font-medium uppercase tracking-wide text-primary">
 +                        Runs
@@ -8529,6 +8560,30 @@ index 0000000..26a0ec2
 +                            </span>
 +                          </button>
 +                        ))}
++                      </div>
++                    )}
++                      </>
++                    ) : (
++                      <div role="status" className="space-y-3">
++                        <h2 className="text-xs font-medium uppercase tracking-wide text-primary">
++                          Direct run lookup
++                        </h2>
++                        <p className="text-xs leading-5 text-muted">
++                          Session metadata is unavailable from the current Sessions response. The selected run is fetched by its exact ID using the current session type and database. Other runs and session metadata remain unavailable until the session is listed.
++                        </p>
++                        {runDetails && (
++                          <div className="rounded-lg border border-primary/10 bg-background p-3">
++                            <span className="block text-xs font-medium text-primary">
++                              {componentTypeLabel[componentType]} run
++                            </span>
++                            <span className="mt-1 block break-all font-mono text-[10px] text-muted">
++                              {runDetails.run_id}
++                            </span>
++                            <span className="mt-2 block text-[10px] text-muted">
++                              {runDetails.status || 'Status not returned'} · {formatTimestamp(runDetails.created_at)}
++                            </span>
++                          </div>
++                        )}
 +                      </div>
 +                    )}
 +                  </aside>
@@ -13422,7 +13477,7 @@ index 4cb1b8b..7c0f03e 100644
      {
        name: 'endpoint-storage',
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..f749022 100644
+index bd29c3a..99bcb43 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
 @@ -137,6 +137,7 @@ export interface RunResponseContent {
@@ -13632,7 +13687,7 @@ index bd29c3a..f749022 100644
  }
  
  export interface Pagination {
-@@ -365,13 +501,185 @@ export interface Pagination {
+@@ -365,13 +501,186 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number
@@ -13782,6 +13837,7 @@ index bd29c3a..f749022 100644
 +
 +export interface SessionRunRecord {
 +  run_id: string
++  session_id?: string
 +  status?: string
 +  agent_id?: string
 +  team_id?: string
