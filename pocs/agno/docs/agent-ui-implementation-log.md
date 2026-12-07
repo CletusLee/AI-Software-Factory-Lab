@@ -2,6 +2,13 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-07 F04 production Team detail sweep
+
+- In the ChatGPT in-app browser, opened all three registered Team details: Governance, Knowledge, and Observability. Each page loaded its Factory instructions, AgentOS runtime model/delegate tool, member list, and Factory Workflow references.
+- Governance displayed two members and its Continuous Improvement reference; Knowledge displayed four members and Software Delivery; Observability displayed four members and Continuous Improvement. Runtime member IDs matched the listed Factory members on each page.
+- All three Teams use the `coordinate` mode in this deployment. The catalog contains no alternate mode fixture, so this confirms available mode rendering and does not compare unregistered modes.
+- Member-to-Agent navigation/return was already browser-verified for Knowledge and Observability, and the Observability Team's persisted run already verified actual member delegation. No model calls or state changes were made during this read-only sweep.
+
 ## 2026-12-07 F13 model-backed Testing A/B and trace detail fix
 
 - Fixed experiment detail lookup for Langfuse v3.227.1. The prior `client.api.observations.get_many(..., parse_io_as_json=True)` call targets an unsupported v2 observations route and was swallowed as an empty result. Details now use the supported `client.api.trace.get(trace_id=...).observations` response to match the dataset item's observation and return actual output plus Agno run/session identifiers.

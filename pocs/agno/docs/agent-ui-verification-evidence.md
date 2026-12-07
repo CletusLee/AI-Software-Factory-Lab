@@ -7,6 +7,12 @@
 
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。早期 checkpoint 曾只把使用者授權的 OS_SECURITY_KEY 暫存在瀏覽器記憶體；2026-12-06 已改為同分頁 `sessionStorage`，欄位仍遮罩且憑證不寫入文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
 
+### 2026-12-07 F04 Team detail sweep
+
+- The authenticated production Agent UI loaded all three registered Team details in the ChatGPT in-app browser. Governance showed its two Factory/runtime members and Continuous Improvement reference; Knowledge showed four members and Software Delivery; Observability showed four members and Continuous Improvement.
+- Each page displayed Factory instructions, AgentOS model and delegate tool, member descriptions/runtime IDs, and its Workflow reference. The three Team runtime modes are all `coordinate`; there is no other mode in this deployment to inspect. Existing browser evidence covers member navigation back to the originating Team and actual Observability Team delegation.
+- This was read-only UI acceptance; no Team run, model call, or configuration write was performed.
+
 ### 2026-12-07 ChatGPT in-app browser lifecycle and System verification
 
 - Docker Compose was started with `up -d --wait --no-build`; health wait completed. Agent UI same-origin health proxy and host `/health` returned HTTP 200 after AgentOS startup. The first browser page load raced AgentOS readiness and showed 502; a refresh recovered without a source change.
