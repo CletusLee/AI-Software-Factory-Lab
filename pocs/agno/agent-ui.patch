@@ -1,8 +1,8 @@
 diff --git a/src/api/os.ts b/src/api/os.ts
-index 83fd325..24b990c 100644
+index 83fd325..63c978d 100644
 --- a/src/api/os.ts
 +++ b/src/api/os.ts
-@@ -1,14 +1,33 @@
+@@ -1,14 +1,42 @@
  import { toast } from 'sonner'
  
 -import { APIRoutes } from './routes'
@@ -14,6 +14,13 @@ index 83fd325..24b990c 100644
 +  AgentOSHealth,
 +  AgentOSInfo,
 +  AgentOSModelSummary,
++  AgentOSApprovalPage,
++  AgentOSApprovalSummary,
++  AgentOSQueueStats,
++  AgentOSSchedulePage,
++  AgentOSScheduleRunPage,
++  AgentOSScheduleRunSummary,
++  AgentOSScheduleSummary,
 +  AgentOSWorkflowDetails,
    AgentRuntimeDetails,
    FactoryAgentDefinition,
@@ -21,11 +28,13 @@ index 83fd325..24b990c 100644
    FactoryRevision,
    FactoryTeamDefinition,
    Sessions,
++  SessionEntry,
 +  SessionComponentOption,
 +  SessionComponentType,
 +  SessionCompactionRecord,
 +  SessionRunRecord,
 +  MetricsResponse,
++  Pagination,
 +  EvaluationRun,
 +  EvaluationRunsPage,
 +  RegistryPage,
@@ -37,7 +46,7 @@ index 83fd325..24b990c 100644
    TeamDetails,
    TeamRuntimeDetails,
    WorkflowDefinition,
-@@ -17,7 +36,7 @@ import {
+@@ -17,7 +45,7 @@ import {
  
  // Helper function to create headers with optional auth token
  const createHeaders = (authToken?: string): HeadersInit => {
@@ -46,7 +55,7 @@ index 83fd325..24b990c 100644
      'Content-Type': 'application/json'
    }
  
-@@ -105,13 +124,15 @@ export const getFactoryTeamDefinitionAPI = (
+@@ -105,13 +133,15 @@ export const getFactoryTeamDefinitionAPI = (
  
  export const getAgentsAPI = async (
    endpoint: string,
@@ -64,7 +73,7 @@ index 83fd325..24b990c 100644
      })
      if (!response.ok) {
        toast.error(`Failed to fetch  agents: ${response.statusText}`)
-@@ -120,50 +141,820 @@ export const getAgentsAPI = async (
+@@ -120,52 +150,1064 @@ export const getAgentsAPI = async (
      const data = await response.json()
      return data
    } catch {
@@ -74,21 +83,20 @@ index 83fd325..24b990c 100644
    }
  }
  
- export const getStatusAPI = async (
-   base: string,
--  authToken?: string
+-export const getStatusAPI = async (
++export const getStatusAPI = async (
++  base: string,
 +  authToken?: string,
 +  signal?: AbortSignal
- ): Promise<number> => {
-   const response = await fetch(APIRoutes.Status(base), {
-     method: 'GET',
--    headers: createHeaders(authToken)
++): Promise<number> => {
++  const response = await fetch(APIRoutes.Status(base), {
++    method: 'GET',
 +    headers: createHeaders(authToken),
 +    signal
-   })
-   return response.status
- }
- 
++  })
++  return response.status
++}
++
 +export const getAgentOSHealthAPI = (
 +  endpoint: string,
 +  authToken?: string,
@@ -108,6 +116,49 @@ index 83fd325..24b990c 100644
 +
 +const stringValue = (value: unknown): string | undefined =>
 +  typeof value === 'string' && value.length > 0 ? value : undefined
++
++const numberValue = (value: unknown): number | undefined =>
++  typeof value === 'number' && Number.isFinite(value) ? value : undefined
++
++const projectPagination = (value: unknown): Pagination => {
++  const meta = isRecord(value) ? value : {}
++  return {
++    page: numberValue(meta.page) ?? 1,
++    limit: numberValue(meta.limit) ?? 20,
++    total_pages: numberValue(meta.total_pages) ?? 0,
++    total_count: numberValue(meta.total_count) ?? 0,
++    search_time_ms: numberValue(meta.search_time_ms)
++  }
++}
++
++const fetchManagementPage = async <T,>(
++  url: string,
++  authToken: string | undefined,
++  signal: AbortSignal | undefined,
++  label: string,
++  project: (value: unknown) => T | undefined
++): Promise<{ data: T[]; meta: Pagination }> => {
++  const response = await fetch(url, {
++    method: 'GET',
++    headers: createHeaders(authToken),
++    signal
++  })
++  if (!response.ok) {
++    const statusText = response.statusText ? ` ${response.statusText}` : ''
++    throw new Error(`Failed to load ${label} (${response.status}${statusText})`)
++  }
++  const payload: unknown = await response.json()
++  if (!isRecord(payload) || !Array.isArray(payload.data)) {
++    throw new Error(`${label} returned an unexpected response.`)
++  }
++  return {
++    data: payload.data.flatMap((item) => {
++      const projected = project(item)
++      return projected === undefined ? [] : [projected]
++    }),
++    meta: projectPagination(payload.meta)
++  }
++}
 +
 +const projectModelSummaries = (value: unknown): AgentOSModelSummary[] | undefined => {
 +  if (!Array.isArray(value)) return undefined
@@ -261,6 +312,131 @@ index 83fd325..24b990c 100644
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
 +  }
 +  return response.status
++}
++
++const managementPageUrl = (route: string, page: number, limit: number) => {
++  const url = new URL(route)
++  url.searchParams.set('page', String(page))
++  url.searchParams.set('limit', String(limit))
++  return url.toString()
++}
++
++const projectApprovalSummary = (value: unknown): AgentOSApprovalSummary | undefined => {
++  if (!isRecord(value)) return undefined
++  const id = stringValue(value.id)
++  if (!id) return undefined
++  return {
++    id,
++    status: stringValue(value.status),
++    approval_type: stringValue(value.approval_type),
++    pause_type: stringValue(value.pause_type),
++    source_type: stringValue(value.source_type),
++    source_name: stringValue(value.source_name),
++    agent_id: stringValue(value.agent_id),
++    team_id: stringValue(value.team_id),
++    workflow_id: stringValue(value.workflow_id),
++    run_id: stringValue(value.run_id),
++    session_id: stringValue(value.session_id),
++    user_id: stringValue(value.user_id),
++    resolved_by: stringValue(value.resolved_by),
++    created_at: numberValue(value.created_at),
++    resolved_at: numberValue(value.resolved_at)
++  }
++}
++
++const projectScheduleSummary = (value: unknown): AgentOSScheduleSummary | undefined => {
++  if (!isRecord(value)) return undefined
++  const id = stringValue(value.id)
++  if (!id) return undefined
++  return {
++    id,
++    name: stringValue(value.name),
++    description: stringValue(value.description),
++    target_type: stringValue(value.target_type),
++    target_id: stringValue(value.target_id),
++    cron_expr: stringValue(value.cron_expr),
++    timezone: stringValue(value.timezone),
++    enabled: typeof value.enabled === 'boolean' ? value.enabled : undefined,
++    disabled_reason: stringValue(value.disabled_reason),
++    next_run_at: numberValue(value.next_run_at),
++    created_at: numberValue(value.created_at),
++    updated_at: numberValue(value.updated_at)
++  }
++}
++
++const projectScheduleRunSummary = (value: unknown): AgentOSScheduleRunSummary | undefined => {
++  if (!isRecord(value)) return undefined
++  const id = stringValue(value.id)
++  if (!id) return undefined
++  return {
++    id,
++    status: stringValue(value.status),
++    attempt: numberValue(value.attempt),
++    triggered_at: numberValue(value.triggered_at),
++    completed_at: numberValue(value.completed_at),
++    run_id: stringValue(value.run_id),
++    session_id: stringValue(value.session_id)
++  }
++}
++
++export const getAgentOSApprovalsAPI = (
++  endpoint: string,
++  input: { page: number; limit: number },
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<AgentOSApprovalPage> =>
++  fetchManagementPage(
++    managementPageUrl(APIRoutes.GetApprovals(endpoint), input.page, input.limit),
++    authToken,
++    signal,
++    'approvals',
++    projectApprovalSummary
++  )
++
++export const getAgentOSSchedulesAPI = (
++  endpoint: string,
++  input: { page: number; limit: number },
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<AgentOSSchedulePage> =>
++  fetchManagementPage(
++    managementPageUrl(APIRoutes.GetSchedules(endpoint), input.page, input.limit),
++    authToken,
++    signal,
++    'schedules',
++    projectScheduleSummary
++  )
++
++export const getAgentOSScheduleRunsAPI = (
++  endpoint: string,
++  scheduleId: string,
++  input: { page: number; limit: number },
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<AgentOSScheduleRunPage> =>
++  fetchManagementPage(
++    managementPageUrl(APIRoutes.GetScheduleRuns(endpoint, scheduleId), input.page, input.limit),
++    authToken,
++    signal,
++    'schedule run history',
++    projectScheduleRunSummary
++  )
++
++export const getAgentOSQueueStatsAPI = async (
++  endpoint: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<AgentOSQueueStats> => {
++  const payload: unknown = await fetchDetails(APIRoutes.GetQueue(endpoint), authToken, signal, 'Queue stats')
++  if (!isRecord(payload)) throw new Error('Queue stats returned an unexpected response.')
++  const counts = isRecord(payload.counts) ? payload.counts : {}
++  return {
++    counts: Object.fromEntries(Object.entries(counts).flatMap(([key, value]) => {
++      const count = numberValue(value)
++      return count === undefined ? [] : [[key, count]]
++    })),
++    oldest_queued_age_seconds: numberValue(payload.oldest_queued_age_seconds)
++  }
 +}
 +
 +export const getAgentOSModelsAPI = async (
@@ -671,7 +847,10 @@ index 83fd325..24b990c 100644
 +}
 +
 +export const getTraceSessionStatsAPI = async (
-+  base: string,
+   base: string,
+-  authToken?: string
+-): Promise<number> => {
+-  const response = await fetch(APIRoutes.Status(base), {
 +  dbId?: string,
 +  authToken?: string,
 +  signal?: AbortSignal
@@ -706,10 +885,12 @@ index 83fd325..24b990c 100644
 +  if (input.startingDate) url.searchParams.set('starting_date', input.startingDate)
 +  if (input.endingDate) url.searchParams.set('ending_date', input.endingDate)
 +  const response = await fetch(url.toString(), {
-+    method: 'GET',
+     method: 'GET',
+-    headers: createHeaders(authToken)
 +    headers: createHeaders(authToken),
 +    signal
-+  })
+   })
+-  return response.status
 +
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
@@ -749,13 +930,12 @@ index 83fd325..24b990c 100644
 +  }
 +
 +  return response.json()
-+}
-+
+ }
+ 
  export const getAllSessionsAPI = async (
    base: string,
 -  type: 'agent' | 'team',
-+  type: 'agent' | 'team' | 'workflow',
-   componentId: string,
+-  componentId: string,
 -  dbId: string,
 -  authToken?: string
 -): Promise<Sessions | { data: [] }> => {
@@ -764,13 +944,15 @@ index 83fd325..24b990c 100644
 -    url.searchParams.set('type', type)
 -    url.searchParams.set('component_id', componentId)
 -    url.searchParams.set('db_id', dbId)
++  type: 'agent' | 'team' | 'workflow',
++  componentId: string | undefined,
 +  dbId: string | undefined,
 +  authToken?: string,
 +  options: { page?: number; limit?: number; signal?: AbortSignal } = {}
 +): Promise<Sessions> => {
 +  const url = new URL(APIRoutes.GetSessions(base))
 +  url.searchParams.set('type', type)
-+  url.searchParams.set('component_id', componentId)
++  if (componentId) url.searchParams.set('component_id', componentId)
 +  if (dbId) url.searchParams.set('db_id', dbId)
 +  if (options.page !== undefined) {
 +    url.searchParams.set('page', String(options.page))
@@ -802,6 +984,83 @@ index 83fd325..24b990c 100644
 +  return response.json()
 +}
 +
++export const getWorkflowSessionsAPI = async (
++  base: string,
++  workflowId: string,
++  dbId: string | undefined,
++  authToken?: string,
++  options: { page?: number; limit?: number; signal?: AbortSignal } = {}
++): Promise<Sessions> => {
++  const lookupLimit = 100
++  const page = Math.max(1, Math.floor(options.page ?? 1))
++  const limit = Math.max(1, Math.floor(options.limit ?? 20))
++
++  const loadAllSessions = async (
++    type: SessionComponentType,
++    componentId?: string
++  ): Promise<SessionEntry[]> => {
++    const firstPage = await getAllSessionsAPI(
++      base,
++      type,
++      componentId,
++      dbId,
++      authToken,
++      { page: 1, limit: lookupLimit, signal: options.signal }
++    )
++    const remainingPages = await Promise.all(
++      Array.from(
++        { length: Math.max(0, (firstPage.meta?.total_pages ?? 1) - 1) },
++        (_, index) => getAllSessionsAPI(
++          base,
++          type,
++          componentId,
++          dbId,
++          authToken,
++          { page: index + 2, limit: lookupLimit, signal: options.signal }
++        )
++      )
++    )
++
++    return [firstPage, ...remainingPages].flatMap((result) => result.data ?? [])
++  }
++
++  const [workflowSessions, agentSessions, teamSessions] = await Promise.all([
++    loadAllSessions('workflow', workflowId),
++    loadAllSessions('agent'),
++    loadAllSessions('team')
++  ])
++  const relatedSessions = [
++    ...agentSessions
++      .filter((session) => session.workflow_id === workflowId)
++      .map((session) => ({ ...session, session_type: session.session_type || 'agent' })),
++    ...teamSessions
++      .filter((session) => session.workflow_id === workflowId)
++      .map((session) => ({ ...session, session_type: session.session_type || 'team' })),
++    ...workflowSessions
++  ]
++  const sessionsById = new Map<string, SessionEntry>()
++  for (const session of relatedSessions) sessionsById.set(session.session_id, session)
++
++  const allSessions = [...sessionsById.values()].sort(
++    (left, right) => right.created_at - left.created_at
++  )
++  const totalCount = allSessions.length
++  const totalPages = Math.ceil(totalCount / limit)
++
++  return {
++    data: allSessions.slice((page - 1) * limit, page * limit),
++    meta: {
++      page,
++      limit,
++      total_count: totalCount,
++      total_pages: totalPages
+     }
+-    return response.json()
+-  } catch {
+-    return { data: [] }
+   }
+ }
+ 
 +export const getSessionRunsAPI = async (
 +  base: string,
 +  type: SessionComponentType,
@@ -817,10 +1076,7 @@ index 83fd325..24b990c 100644
 +      const numeric = Number(trimmed)
 +      const seconds = Math.abs(numeric) >= 1_000_000_000_000 ? numeric / 1000 : numeric
 +      return String(Math.floor(seconds))
-     }
--    return response.json()
--  } catch {
--    return { data: [] }
++    }
 +
 +    const milliseconds = Date.parse(value)
 +    if (Number.isNaN(milliseconds)) {
@@ -841,7 +1097,7 @@ index 83fd325..24b990c 100644
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
-   }
++  }
 +
 +  return response.json()
 +}
@@ -906,10 +1162,12 @@ index 83fd325..24b990c 100644
 +  }
 +
 +  return response.json()
- }
- 
++}
++
  export const getSessionAPI = async (
-@@ -212,13 +1003,15 @@ export const deleteSessionAPI = async (
+   base: string,
+   type: 'agent' | 'team',
+@@ -212,13 +1254,15 @@ export const deleteSessionAPI = async (
  
  export const getTeamsAPI = async (
    endpoint: string,
@@ -927,7 +1185,7 @@ index 83fd325..24b990c 100644
      })
      if (!response.ok) {
        toast.error(`Failed to fetch  teams: ${response.statusText}`)
-@@ -228,7 +1021,7 @@ export const getTeamsAPI = async (
+@@ -228,7 +1272,7 @@ export const getTeamsAPI = async (
  
      return data
    } catch {
@@ -936,7 +1194,7 @@ index 83fd325..24b990c 100644
      return []
    }
  }
-@@ -251,14 +1044,248 @@ export const getWorkflowsAPI = async (
+@@ -251,14 +1295,248 @@ export const getWorkflowsAPI = async (
    return response.json()
  }
  
@@ -1187,7 +1445,7 @@ index 83fd325..24b990c 100644
      {
        method: 'GET',
        headers: createHeaders(authToken),
-@@ -274,7 +1301,8 @@ export const getWorkflowDefinitionAPI = async (
+@@ -274,7 +1552,8 @@ export const getWorkflowDefinitionAPI = async (
      )
    }
  
@@ -1197,7 +1455,7 @@ index 83fd325..24b990c 100644
  }
  
  export const getFactoryRevisionAPI = async (
-@@ -295,6 +1323,62 @@ export const getFactoryRevisionAPI = async (
+@@ -295,6 +1574,62 @@ export const getFactoryRevisionAPI = async (
    return response.json()
  }
  
@@ -1261,10 +1519,10 @@ index 83fd325..24b990c 100644
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
-index 0bbf6af..cf1bab5 100644
+index 0bbf6af..b8eb443 100644
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,118 @@
+@@ -1,29 +1,121 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1294,7 +1552,10 @@ index 0bbf6af..cf1bab5 100644
 +  GetAgents: (agentOSUrl: string) => api(agentOSUrl, '/agents'),
 +  GetConfig: (agentOSUrl: string) => api(agentOSUrl, '/config'),
 +  GetApprovals: (agentOSUrl: string) => api(agentOSUrl, '/approvals'),
-+  GetQueue: (agentOSUrl: string) => api(agentOSUrl, '/queue'),
++  GetQueue: (agentOSUrl: string) => api(agentOSUrl, '/queue/stats'),
++  GetSchedules: (agentOSUrl: string) => api(agentOSUrl, '/schedules'),
++  GetScheduleRuns: (agentOSUrl: string, scheduleId: string) =>
++    api(agentOSUrl, `/schedules/${encodeURIComponent(scheduleId)}/runs`),
 +  GetInfo: (agentOSUrl: string) => api(agentOSUrl, '/info'),
 +  GetModels: (agentOSUrl: string) => api(agentOSUrl, '/models'),
    GetAgentDetails: (agentOSUrl: string, agentId: string) =>
@@ -2529,9 +2790,18 @@ index f2fb13f..869e259 100644
            <ActionButton
              href={EXTERNAL_LINKS.documentation}
 diff --git a/src/components/chat/ChatArea/Messages/MessageItem.tsx b/src/components/chat/ChatArea/Messages/MessageItem.tsx
-index 62957ad..ac5bfba 100644
+index 62957ad..f37160a 100644
 --- a/src/components/chat/ChatArea/Messages/MessageItem.tsx
 +++ b/src/components/chat/ChatArea/Messages/MessageItem.tsx
+@@ -1,7 +1,7 @@
+ import Icon from '@/components/ui/icon'
+ import MarkdownRenderer from '@/components/ui/typography/MarkdownRenderer'
+ import { useStore } from '@/store'
+-import type { ChatMessage } from '@/types/os'
++import type { ChatMessage, InputMediaAttachment } from '@/types/os'
+ import Videos from './Multimedia/Videos'
+ import Images from './Multimedia/Images'
+ import Audios from './Multimedia/Audios'
 @@ -10,23 +10,49 @@ import AgentThinkingLoader from './AgentThinkingLoader'
  
  interface MessageProps {
@@ -2648,25 +2918,54 @@ index 62957ad..ac5bfba 100644
        </div>
      )
    }
-@@ -79,13 +126,69 @@ const AgentMessage = ({ message }: MessageProps) => {
+@@ -79,13 +126,106 @@ const AgentMessage = ({ message }: MessageProps) => {
  }
  
  const UserMessage = memo(({ message }: MessageProps) => {
++  const inlineContentUrl = (attachment: InputMediaAttachment) => {
++    const { content, mime_type: mimeType } = attachment
++    if (!content || content.length > 4 * 1024 * 1024 || !mimeType) return undefined
++
++    const normalizedMime = mimeType.split(';', 1)[0].trim().toLowerCase()
++    if (!/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(normalizedMime)) {
++      return undefined
++    }
++
++    if (
++      normalizedMime.startsWith('text/') ||
++      normalizedMime === 'application/json' ||
++      normalizedMime.endsWith('+json') ||
++      normalizedMime === 'application/xml' ||
++      normalizedMime.endsWith('+xml')
++    ) {
++      return `data:${normalizedMime};charset=utf-8,${encodeURIComponent(content)}`
++    }
++
++    const base64 = content.replace(/\s/g, '')
++    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 === 1) {
++      return undefined
++    }
++    return `data:${normalizedMime};base64,${base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')}`
++  }
++
++  const getAttachmentUrl = (attachment: InputMediaAttachment) =>
++    attachment.url || inlineContentUrl(attachment)
++
 +  const imageAttachments = (message.attachments ?? [])
-+    .filter((attachment) => attachment.kind === 'image' && attachment.url)
++    .filter((attachment) => attachment.kind === 'image' && getAttachmentUrl(attachment))
 +    .map((attachment) => ({
-+      url: attachment.url as string,
++      url: getAttachmentUrl(attachment) as string,
 +      revised_prompt: attachment.name
 +    }))
 +  const videoAttachments = (message.attachments ?? [])
-+    .filter((attachment) => attachment.kind === 'video' && attachment.url)
-+    .map((attachment, index) => ({ id: index, eta: 0, url: attachment.url as string }))
++    .filter((attachment) => attachment.kind === 'video' && getAttachmentUrl(attachment))
++    .map((attachment, index) => ({ id: index, eta: 0, url: getAttachmentUrl(attachment) as string }))
 +  const audioAttachments = (message.attachments ?? [])
-+    .filter((attachment) => attachment.kind === 'audio' && attachment.url)
++    .filter((attachment) => attachment.kind === 'audio' && getAttachmentUrl(attachment))
 +    .map((attachment) => ({
 +      id: attachment.name,
 +      mime_type: attachment.mime_type,
-+      url: attachment.url
++      url: getAttachmentUrl(attachment)
 +    }))
 +
    return (
@@ -2701,6 +3000,14 @@ index 62957ad..ac5bfba 100644
 +                    href={attachment.url}
 +                    target="_blank"
 +                    rel="noreferrer"
++                    className="max-w-56 truncate underline underline-offset-2"
++                  >
++                    {attachment.name}
++                  </a>
++                ) : inlineContentUrl(attachment) ? (
++                  <a
++                    href={inlineContentUrl(attachment)}
++                    download={attachment.name}
 +                    className="max-w-56 truncate underline underline-offset-2"
 +                  >
 +                    {attachment.name}
@@ -2846,7 +3153,7 @@ index 79152b1..803bf57 100644
                title="Clear token"
              >
 diff --git a/src/components/chat/Sidebar/EntitySelector.tsx b/src/components/chat/Sidebar/EntitySelector.tsx
-index 80f3970..9d20d72 100644
+index 80f3970..2286fea 100644
 --- a/src/components/chat/Sidebar/EntitySelector.tsx
 +++ b/src/components/chat/Sidebar/EntitySelector.tsx
 @@ -13,11 +13,13 @@ import { useQueryState } from 'nuqs'
@@ -2863,15 +3170,16 @@ index 80f3970..9d20d72 100644
    const [agentId, setAgentId] = useQueryState('agent', {
      parse: (value) => value || undefined,
      history: 'push'
-@@ -27,6 +29,7 @@ export function EntitySelector() {
+@@ -27,6 +29,8 @@ export function EntitySelector() {
      history: 'push'
    })
    const [, setSessionId] = useQueryState('session')
 +  const [, setRunId] = useQueryState('run_id')
++  const [, setDbId] = useQueryState('db_id')
  
    const currentEntities = mode === 'team' ? teams : agents
    const currentValue = mode === 'team' ? teamId : agentId
-@@ -48,7 +51,9 @@ export function EntitySelector() {
+@@ -48,7 +52,9 @@ export function EntitySelector() {
      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [currentValue, currentEntities, setSelectedModel, mode])
  
@@ -2882,7 +3190,11 @@ index 80f3970..9d20d72 100644
      const newValue = value === currentValue ? null : value
      const selectedEntity = currentEntities.find((item) => item.id === newValue)
  
-@@ -64,6 +69,7 @@ export function EntitySelector() {
+@@ -61,9 +67,11 @@ export function EntitySelector() {
+       setAgentId(newValue)
+       setTeamId(null)
+     }
++    setDbId(selectedEntity?.db_id || null)
  
      setMessages([])
      setSessionId(null)
@@ -2890,7 +3202,7 @@ index 80f3970..9d20d72 100644
  
      if (selectedEntity?.model?.provider) {
        focusChatInput()
-@@ -82,6 +88,7 @@ export function EntitySelector() {
+@@ -82,6 +90,7 @@ export function EntitySelector() {
  
    return (
      <Select
@@ -3249,7 +3561,7 @@ index 88421f7..4d14889 100644
                  session_id={entry?.session_id}
                  created_at={entry?.created_at}
 diff --git a/src/components/chat/Sidebar/Sidebar.tsx b/src/components/chat/Sidebar/Sidebar.tsx
-index 4968cbc..1a39c4a 100644
+index 4968cbc..ebfbf19 100644
 --- a/src/components/chat/Sidebar/Sidebar.tsx
 +++ b/src/components/chat/Sidebar/Sidebar.tsx
 @@ -3,19 +3,21 @@ import { Button } from '@/components/ui/button'
@@ -3313,7 +3625,7 @@ index 4968cbc..1a39c4a 100644
 +
 +const VIEW_QUERY_ALLOWLIST: Record<WorkspaceView, readonly RouteQueryKey[]> = {
 +  overview: ['overview_db'],
-+  chat: ['agent', 'team', 'session', 'run_id'],
++  chat: ['db_id', 'agent', 'team', 'session', 'run_id'],
 +  workflows: ['factory_kind', 'factory_id', 'db_id', 'session_id', 'run_id'],
 +  agents: ['factory_kind', 'factory_id', 'factory_return_team'],
 +  tools: ['catalog', 'factory_kind', 'factory_id'],
@@ -7423,10 +7735,10 @@ index 0000000..fe92abb
 +export default Overview
 diff --git a/src/components/runs/RunExplorer.tsx b/src/components/runs/RunExplorer.tsx
 new file mode 100644
-index 0000000..9733a3b
+index 0000000..7138965
 --- /dev/null
 +++ b/src/components/runs/RunExplorer.tsx
-@@ -0,0 +1,1369 @@
+@@ -0,0 +1,1400 @@
 +'use client'
 +
 +import { useEffect, useState } from 'react'
@@ -7436,6 +7748,7 @@ index 0000000..9733a3b
 +
 +import {
 +  getAllSessionsAPI,
++  getWorkflowSessionsAPI,
 +  getSessionComponentsAPI,
 +  getSessionDatabaseOptionsAPI,
 +  getSessionRunAPI,
@@ -7824,14 +8137,24 @@ index 0000000..9733a3b
 +      return () => controller.abort()
 +    }
 +
-+    getAllSessionsAPI(
-+      selectedEndpoint,
-+      componentType,
-+      selectedComponentId,
-+      dbId || undefined,
-+      authToken,
-+      { page, limit: PAGE_SIZE, signal: controller.signal }
-+    )
++    const sessionsRequest = componentType === 'workflow'
++      ? getWorkflowSessionsAPI(
++          selectedEndpoint,
++          selectedComponentId,
++          dbId || undefined,
++          authToken,
++          { page, limit: PAGE_SIZE, signal: controller.signal }
++        )
++      : getAllSessionsAPI(
++          selectedEndpoint,
++          componentType,
++          selectedComponentId,
++          dbId || undefined,
++          authToken,
++          { page, limit: PAGE_SIZE, signal: controller.signal }
++        )
++
++    sessionsRequest
 +      .then((response) => {
 +        if (controller.signal.aborted) return
 +        setSessions(response.data ?? [])
@@ -8020,7 +8343,22 @@ index 0000000..9733a3b
 +    setRunDetailsError('')
 +    setRunDetailsLoading(true)
 +
-+    if (!isEndpointActive || !selectedSessionId || !selectedRunId) {
++    const waitingForSession = Boolean(
++      selectedSessionId && !selectedSession && !directRunLookup
++    )
++    const waitingForRuns = Boolean(
++      selectedSession &&
++      (runsLoading || (runsLoadedKey !== runsQueryKey && !runsError))
++    )
++
++    if (
++      !isEndpointActive ||
++      !selectedSessionId ||
++      !selectedRunId ||
++      sessionsLoading ||
++      waitingForSession ||
++      waitingForRuns
++    ) {
 +      setRunDetailsLoading(false)
 +      return () => controller.abort()
 +    }
@@ -8065,7 +8403,7 @@ index 0000000..9733a3b
 +      })
 +
 +    return () => controller.abort()
-+  }, [selectedEndpoint, authToken, dbId, isEndpointActive, componentType, selectedComponentId, selectedSessionId, selectedRunId, refreshKey])
++  }, [selectedEndpoint, authToken, dbId, isEndpointActive, componentType, selectedComponentId, selectedSessionId, selectedSession, selectedRunId, sessionsLoading, directRunLookup, runsLoading, runsLoadedKey, runsQueryKey, runsError, refreshKey])
 +
 +  const databaseIds = Array.from(
 +    new Set([
@@ -8310,6 +8648,11 @@ index 0000000..9733a3b
 +                      <span className="mt-1 block break-all font-mono text-[10px] text-muted">
 +                        {session.session_id}
 +                      </span>
++                      {componentType === 'workflow' && session.session_type && session.session_type !== 'workflow' && (
++                        <span className="mt-1 block text-[10px] text-muted">
++                          Workflow runs are stored in a {session.session_type} session.
++                        </span>
++                      )}
 +                      <span className="mt-2 flex items-center gap-1 text-[10px] text-muted">
 +                        <Clock3 className="size-3 shrink-0" />
 +                        {formatTimestamp(session.created_at)}
@@ -8796,6 +9139,301 @@ index 0000000..9733a3b
 +}
 +
 +export default RunExplorer
+diff --git a/src/components/system/ManagementRecordsPanel.tsx b/src/components/system/ManagementRecordsPanel.tsx
+new file mode 100644
+index 0000000..554d845
+--- /dev/null
++++ b/src/components/system/ManagementRecordsPanel.tsx
+@@ -0,0 +1,289 @@
++'use client'
++
++import { useCallback, useEffect, useRef, useState } from 'react'
++import { Activity, CheckCircle2, Clock3, RefreshCw, ShieldCheck } from 'lucide-react'
++import { Button } from '@/components/ui/button'
++import {
++  getAgentOSApprovalsAPI,
++  getAgentOSQueueStatsAPI,
++  getAgentOSScheduleRunsAPI,
++  getAgentOSSchedulesAPI
++} from '@/api/os'
++import {
++  AgentOSApprovalPage,
++  AgentOSApprovalSummary,
++  AgentOSQueueStats,
++  AgentOSSchedulePage,
++  AgentOSScheduleRunPage,
++  AgentOSScheduleSummary
++} from '@/types/os'
++
++type LoadState<T> =
++  | { status: 'loading'; data?: T }
++  | { status: 'success'; data: T }
++  | { status: 'error'; error: string; data?: T }
++
++type Props = {
++  endpoint: string
++  authToken?: string
++  refreshKey: number
++}
++
++const pageSize = 20
++
++const errorMessage = (error: unknown) =>
++  error instanceof Error ? error.message : 'Unable to load this AgentOS capability.'
++
++const timestamp = (value?: number | null) =>
++  value != null && Number.isFinite(value) ? new Date(value * 1000).toLocaleString() : 'Not returned'
++
++const Panel = ({
++  title,
++  description,
++  icon: Icon,
++  state,
++  onRetry,
++  children
++}: {
++  title: string
++  description: string
++  icon: typeof Activity
++  state: LoadState<unknown>
++  onRetry: () => void
++  children: React.ReactNode
++}) => (
++  <section className="min-w-0 space-y-3 rounded-xl border border-primary/10 bg-card p-4">
++    <div className="flex min-w-0 items-start justify-between gap-3">
++      <div className="flex min-w-0 items-start gap-3">
++        <span className="rounded-lg border border-primary/10 bg-background p-2 text-primary"><Icon className="size-4" /></span>
++        <div className="min-w-0">
++          <h2 className="break-words text-sm font-medium text-primary">{title}</h2>
++          <p className="mt-1 break-words text-[11px] text-muted">{description}</p>
++        </div>
++      </div>
++      <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] uppercase ${state.status === 'success' ? 'border-positive/30 bg-positive/10 text-positive' : state.status === 'error' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-primary/20 bg-primary/5 text-muted'}`}>
++        {state.status === 'success' ? 'Loaded' : state.status === 'error' ? 'Error' : 'Loading'}
++      </span>
++    </div>
++    {state.status === 'error' && (
++      <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
++        <p className="break-words text-xs text-destructive">{state.error}</p>
++        <Button type="button" variant="outline" size="sm" onClick={onRetry} className="mt-2"><RefreshCw className="size-3.5" /> Retry</Button>
++      </div>
++    )}
++    {state.status === 'loading' && !state.data ? <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">Loading…</p> : state.data !== undefined ? children : null}
++  </section>
++)
++
++const Pager = ({
++  page,
++  totalPages,
++  totalCount,
++  onPage
++}: {
++  page: number
++  totalPages: number
++  totalCount: number
++  onPage: (page: number) => void
++}) => (
++  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
++    <p className="text-[10px] text-muted">Page {page} of {Math.max(totalPages, 1)} · {totalCount} total</p>
++    <div className="flex gap-2">
++      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
++      <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>Next</Button>
++    </div>
++  </div>
++)
++
++const componentTarget = (item: AgentOSApprovalSummary) => {
++  if (item.agent_id) return { type: 'agent', id: item.agent_id }
++  if (item.team_id) return { type: 'team', id: item.team_id }
++  if (item.workflow_id) return { type: 'workflow', id: item.workflow_id }
++  return undefined
++}
++
++const runHref = (input: {
++  type?: string
++  componentId?: string
++  sessionId?: string | null
++  runId?: string | null
++}) => {
++  if (!input.type || !input.componentId || !input.sessionId || !input.runId) return undefined
++  const query = new URLSearchParams({
++    view: 'runs',
++    type: input.type,
++    component_id: input.componentId,
++    session_id: input.sessionId,
++    run_id: input.runId
++  })
++  return `/?${query.toString()}`
++}
++
++const ApprovalCard = ({ item }: { item: AgentOSApprovalSummary }) => {
++  const target = componentTarget(item)
++  const href = runHref({ type: target?.type, componentId: target?.id, sessionId: item.session_id, runId: item.run_id })
++  return (
++    <li className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++      <div className="flex flex-wrap items-center justify-between gap-2">
++        <p className="break-words text-xs font-medium text-primary">{item.source_name || item.source_type || item.approval_type || 'Approval'}</p>
++        <span className="rounded-full border border-primary/10 px-2 py-1 text-[10px] text-muted">{item.status || 'Status not returned'}</span>
++      </div>
++      <dl className="mt-2 grid min-w-0 gap-2 text-[10px] sm:grid-cols-2">
++        <div><dt className="text-muted">Type</dt><dd className="mt-0.5 break-words text-primary">{item.approval_type || item.pause_type || 'Not returned'}</dd></div>
++        <div><dt className="text-muted">Created</dt><dd className="mt-0.5 break-words text-primary">{timestamp(item.created_at)}</dd></div>
++        {item.resolved_at != null && <div><dt className="text-muted">Resolved</dt><dd className="mt-0.5 break-words text-primary">{timestamp(item.resolved_at)}</dd></div>}
++        {item.resolved_by && <div><dt className="text-muted">Resolved by</dt><dd className="mt-0.5 break-all font-mono text-primary">{item.resolved_by}</dd></div>}
++      </dl>
++      {href && <a className="mt-2 inline-flex text-[11px] text-primary underline underline-offset-2" href={href}>Open related run</a>}
++      <p className="mt-2 break-all font-mono text-[9px] text-muted">Approval ID · {item.id}</p>
++    </li>
++  )
++}
++
++const ScheduleCard = ({
++  item,
++  history,
++  onLoadHistory
++}: {
++  item: AgentOSScheduleSummary
++  history?: LoadState<AgentOSScheduleRunPage>
++  onLoadHistory: (scheduleId: string) => void
++}) => {
++  const targetType = item.target_type === 'agent' || item.target_type === 'team' || item.target_type === 'workflow' ? item.target_type : undefined
++  const expanded = history !== undefined
++  return (
++    <li className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++      <div className="flex flex-wrap items-center justify-between gap-2">
++        <p className="break-words text-xs font-medium text-primary">{item.name || item.target_id || 'Unnamed schedule'}</p>
++        <span className="rounded-full border border-primary/10 px-2 py-1 text-[10px] text-muted">{item.enabled === true ? 'Enabled' : item.enabled === false ? 'Disabled' : 'State not returned'}</span>
++      </div>
++      {item.description && <p className="mt-1 break-words text-[11px] text-muted">{item.description}</p>}
++      <dl className="mt-2 grid min-w-0 gap-2 text-[10px] sm:grid-cols-2">
++        <div><dt className="text-muted">Target</dt><dd className="mt-0.5 break-all font-mono text-primary">{item.target_type || 'Not returned'}{item.target_id ? ` · ${item.target_id}` : ''}</dd></div>
++        <div><dt className="text-muted">Schedule</dt><dd className="mt-0.5 break-words text-primary">{item.cron_expr || 'Not returned'} · {item.timezone || 'Timezone not returned'}</dd></div>
++        <div><dt className="text-muted">Next run</dt><dd className="mt-0.5 break-words text-primary">{timestamp(item.next_run_at)}</dd></div>
++        {item.disabled_reason && <div><dt className="text-muted">Disabled reason</dt><dd className="mt-0.5 break-words text-primary">{item.disabled_reason}</dd></div>}
++      </dl>
++      <div className="mt-3 border-t border-primary/10 pt-3">
++        <Button type="button" variant="outline" size="sm" aria-expanded={expanded} onClick={() => onLoadHistory(item.id)}>
++          <Clock3 className="size-3.5" /> {expanded ? 'Refresh run history' : 'Load run history'}
++        </Button>
++        {history?.status === 'error' && <p className="mt-2 break-words text-[11px] text-destructive">{history.error}</p>}
++        {history?.status === 'loading' && <p className="mt-2 text-[11px] text-muted">Loading schedule history…</p>}
++        {history?.data && (
++          <div className="mt-2 space-y-2">
++            {history.data.data.map((run) => {
++              const href = runHref({ type: targetType, componentId: item.target_id, sessionId: run.session_id, runId: run.run_id })
++              return <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/10 p-2 text-[10px]">
++                <span className="text-primary">{run.status || 'Status not returned'} · {timestamp(run.triggered_at || run.completed_at)}{run.attempt != null ? ` · attempt ${run.attempt}` : ''}</span>
++                {href && <a className="text-primary underline underline-offset-2" href={href}>Open run</a>}
++              </div>
++            })}
++            {history.data.data.length === 0 && <p className="rounded-md border border-primary/10 p-2 text-[11px] text-muted">No schedule runs were returned.</p>}
++            {history.data.data.length > 0 && <p className="text-[10px] text-muted">Showing {history.data.data.length} of {history.data.meta.total_count} run(s).</p>}
++          </div>
++        )}
++      </div>
++      <p className="mt-2 break-all font-mono text-[9px] text-muted">Schedule ID · {item.id}</p>
++    </li>
++  )
++}
++
++const ManagementRecordsPanel = ({ endpoint, authToken, refreshKey }: Props) => {
++  const [approvalPage, setApprovalPage] = useState(1)
++  const [schedulePage, setSchedulePage] = useState(1)
++  const [approvals, setApprovals] = useState<LoadState<AgentOSApprovalPage>>({ status: 'loading' })
++  const [schedules, setSchedules] = useState<LoadState<AgentOSSchedulePage>>({ status: 'loading' })
++  const [queue, setQueue] = useState<LoadState<AgentOSQueueStats>>({ status: 'loading' })
++  const [scheduleRuns, setScheduleRuns] = useState<Record<string, LoadState<AgentOSScheduleRunPage>>>({})
++  const requestSequence = useRef(0)
++  const controller = useRef<AbortController | null>(null)
++  const historyControllers = useRef<Record<string, AbortController>>({})
++
++  const reload = useCallback(async () => {
++    controller.current?.abort()
++    Object.values(historyControllers.current).forEach((item) => item.abort())
++    historyControllers.current = {}
++    setScheduleRuns({})
++    const requestController = new AbortController()
++    controller.current = requestController
++    const sequence = ++requestSequence.current
++    setApprovals((current) => ({ status: 'loading', data: current.data }))
++    setSchedules((current) => ({ status: 'loading', data: current.data }))
++    setQueue((current) => ({ status: 'loading', data: current.data }))
++    const results = await Promise.allSettled([
++      getAgentOSApprovalsAPI(endpoint, { page: approvalPage, limit: pageSize }, authToken, requestController.signal),
++      getAgentOSSchedulesAPI(endpoint, { page: schedulePage, limit: pageSize }, authToken, requestController.signal),
++      getAgentOSQueueStatsAPI(endpoint, authToken, requestController.signal)
++    ])
++    if (requestController.signal.aborted || sequence !== requestSequence.current) return
++    const apply = <T,>(result: PromiseSettledResult<T>, setter: (next: LoadState<T>) => void) => {
++      if (result.status === 'fulfilled') setter({ status: 'success', data: result.value })
++      else setter({ status: 'error', error: errorMessage(result.reason) })
++    }
++    apply(results[0], setApprovals)
++    apply(results[1], setSchedules)
++    apply(results[2], setQueue)
++  }, [endpoint, authToken, approvalPage, schedulePage])
++
++  const loadScheduleHistory = useCallback(async (scheduleId: string) => {
++    historyControllers.current[scheduleId]?.abort()
++    const requestController = new AbortController()
++    historyControllers.current[scheduleId] = requestController
++    setScheduleRuns((current) => ({ ...current, [scheduleId]: { status: 'loading', data: current[scheduleId]?.data } }))
++    try {
++      const data = await getAgentOSScheduleRunsAPI(endpoint, scheduleId, { page: 1, limit: 10 }, authToken, requestController.signal)
++      if (requestController.signal.aborted) return
++      setScheduleRuns((current) => ({ ...current, [scheduleId]: { status: 'success', data } }))
++    } catch (error) {
++      if (requestController.signal.aborted) return
++      setScheduleRuns((current) => ({ ...current, [scheduleId]: { status: 'error', error: errorMessage(error), data: current[scheduleId]?.data } }))
++    }
++  }, [endpoint, authToken])
++
++  useEffect(() => {
++    void reload()
++    return () => {
++      controller.current?.abort()
++      requestSequence.current += 1
++      Object.values(historyControllers.current).forEach((item) => item.abort())
++      historyControllers.current = {}
++    }
++  }, [reload, refreshKey])
++
++  const approvalData = approvals.data
++  const scheduleData = schedules.data
++  const queueCounts = queue.data?.counts ?? {}
++  const queueEntries = Object.entries(queueCounts)
++
++  return (
++    <>
++      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
++        <Panel title="Approvals · F14" description="Read-only approval records. Context, requirements and tool arguments are omitted." icon={ShieldCheck} state={approvals} onRetry={() => void reload()}>
++          {approvalData && <div className="space-y-3">
++            {approvalData.data.length > 0 ? <ul className="space-y-2">{approvalData.data.map((item) => <ApprovalCard key={item.id} item={item} />)}</ul> : <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">No approval records were returned.</p>}
++            <Pager page={approvalData.meta.page || approvalPage} totalPages={approvalData.meta.total_pages} totalCount={approvalData.meta.total_count} onPage={setApprovalPage} />
++          </div>}
++        </Panel>
++
++        <Panel title="Schedules · F15" description="Read-only schedule metadata and on-demand recent run history. Payload and run input/output are omitted." icon={Clock3} state={schedules} onRetry={() => void reload()}>
++          {scheduleData && <div className="space-y-3">
++            {scheduleData.data.length > 0 ? <ul className="space-y-2">{scheduleData.data.map((item) => <ScheduleCard key={item.id} item={item} history={scheduleRuns[item.id]} onLoadHistory={(id) => void loadScheduleHistory(id)} />)}</ul> : <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">No schedules were returned.</p>}
++            <Pager page={scheduleData.meta.page || schedulePage} totalPages={scheduleData.meta.total_pages} totalCount={scheduleData.meta.total_count} onPage={setSchedulePage} />
++          </div>}
++        </Panel>
++      </div>
++
++      <Panel title="Background queue · F17" description="GET /queue/stats aggregate only; no run inputs or outputs are loaded." icon={Activity} state={queue} onRetry={() => void reload()}>
++        {queue.data && (queueEntries.length > 0 || queue.data.oldest_queued_age_seconds != null ? (
++          <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
++            {queueEntries.map(([key, value]) => <div key={key} className="rounded-lg border border-primary/10 bg-background p-3"><p className="text-[10px] uppercase text-muted">{key.replace(/_/g, ' ')}</p><p className="mt-1 text-lg font-semibold text-primary">{value}</p></div>)}
++            {queue.data.oldest_queued_age_seconds != null && <div className="rounded-lg border border-primary/10 bg-background p-3"><p className="text-[10px] uppercase text-muted">Oldest queued age · seconds</p><p className="mt-1 text-lg font-semibold text-primary">{queue.data.oldest_queued_age_seconds}</p></div>}
++          </div>
++        ) : <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted"><CheckCircle2 className="mr-1 inline size-3.5 text-positive" />Queue is available; no background jobs are currently recorded.</p>)}
++      </Panel>
++    </>
++  )
++}
++
++export default ManagementRecordsPanel
 diff --git a/src/components/system/RegistryPanel.tsx b/src/components/system/RegistryPanel.tsx
 new file mode 100644
 index 0000000..2e61255
@@ -8990,10 +9628,10 @@ index 0000000..2e61255
 +export default RegistryPanel
 diff --git a/src/components/system/SystemExplorer.tsx b/src/components/system/SystemExplorer.tsx
 new file mode 100644
-index 0000000..fd51fd0
+index 0000000..7f20616
 --- /dev/null
 +++ b/src/components/system/SystemExplorer.tsx
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,608 @@
 +'use client'
 +
 +import { useCallback, useEffect, useRef, useState } from 'react'
@@ -9016,6 +9654,7 @@ index 0000000..fd51fd0
 +} from '@/types/os'
 +import { useStore } from '@/store'
 +import RegistryPanel from '@/components/system/RegistryPanel'
++import ManagementRecordsPanel from '@/components/system/ManagementRecordsPanel'
 +
 +type RequestState<T> =
 +  | { status: 'loading'; data?: T }
@@ -9044,7 +9683,7 @@ index 0000000..fd51fd0
 +  { feature: 'Approvals · F14', path: '/approvals' },
 +  { feature: 'Schedules · F15', path: '/schedules' },
 +  { feature: 'Components · F17', path: '/components' },
-+  { feature: 'Queue · F17', path: '/queue' },
++  { feature: 'Queue · F17', path: '/queue/stats' },
 +  { feature: 'Service accounts · F17', path: '/service-accounts' },
 +  { feature: 'Registry · F17', path: '/registry' },
 +] as const
@@ -9166,6 +9805,7 @@ index 0000000..fd51fd0
 +  const [external, setExternal] = useState<RequestState<ExternalCheck[]>>({ status: 'loading' })
 +  const [lastChecked, setLastChecked] = useState<string | null>(null)
 +  const [registryRefreshKey, setRegistryRefreshKey] = useState(0)
++  const [managementRecordsRefreshKey, setManagementRecordsRefreshKey] = useState(0)
 +  const deploymentSequence = useRef(0)
 +  const deploymentController = useRef<AbortController | null>(null)
 +  const configSequence = useRef(0)
@@ -9436,7 +10076,7 @@ index 0000000..fd51fd0
 +              <p className="mt-1 break-all font-mono text-[10px] text-muted">{selectedEndpoint}</p>
 +            </div>
 +          </div>
-+          <Button type="button" variant="outline" size="sm" onClick={() => { void load(); void checkManagement(); void checkExternal(); setRegistryRefreshKey((value) => value + 1) }}>
++          <Button type="button" variant="outline" size="sm" onClick={() => { void load(); void checkManagement(); void checkExternal(); setRegistryRefreshKey((value) => value + 1); setManagementRecordsRefreshKey((value) => value + 1) }}>
 +            <RefreshCw className="size-3.5" /> Refresh all
 +          </Button>
 +        </header>
@@ -9505,7 +10145,7 @@ index 0000000..fd51fd0
 +            {configData?.interfaces.length ? configData.interfaces.map((item, index) => <div key={`${item.id || item.name || 'interface'}-${index}`} className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-primary">{item.name || item.id || item.type || 'Interface'}{item.type ? ` · ${item.type}` : ''}</div>) : configData && <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">No AgentOS interfaces are registered in this configuration.</p>}
 +          </Panel>
 +
-+          <Panel title="Management capability routes" description="Read-only HTTP status checks; response records are not loaded" icon={Settings2} state={management} onRetry={() => void checkManagement()}>
++          <Panel title="Management capability routes" description="Read-only HTTP availability checks; safe summaries are shown below" icon={Settings2} state={management} onRetry={() => void checkManagement()}>
 +            <div className="space-y-2">
 +              {management.data?.map((item) => (
 +                <div key={item.path} className="min-w-0 rounded-lg border border-primary/10 bg-background p-3 text-xs">
@@ -9524,6 +10164,8 @@ index 0000000..fd51fd0
 +              ))}
 +            </div>
 +          </Panel>
++
++          <ManagementRecordsPanel endpoint={selectedEndpoint} authToken={authToken} refreshKey={managementRecordsRefreshKey} />
 +
 +          <RegistryPanel refreshKey={registryRefreshKey} />
 +
@@ -10898,10 +11540,10 @@ index 0101ef9..19b8dc6 100644
                <div className="space-y-2 rounded-xl border border-primary/10 bg-accent p-3">
 diff --git a/src/components/workflows/WorkflowRunLauncher.tsx b/src/components/workflows/WorkflowRunLauncher.tsx
 new file mode 100644
-index 0000000..47c2dfa
+index 0000000..e1a9987
 --- /dev/null
 +++ b/src/components/workflows/WorkflowRunLauncher.tsx
-@@ -0,0 +1,944 @@
+@@ -0,0 +1,964 @@
 +'use client'
 +
 +import { FormEvent, useEffect, useRef, useState } from 'react'
@@ -10986,6 +11628,14 @@ index 0000000..47c2dfa
 +  if (/started|running|continued/i.test(eventName)) return 'RUNNING'
 +  return ''
 +}
++
++const workflowLifecycleEvents = new Set([
++  'WorkflowStarted',
++  'WorkflowCompleted',
++  'WorkflowPaused',
++  'WorkflowCancelled',
++  'WorkflowError'
++])
 +
 +const readResponseError = async (response: Response) => {
 +  const body = await response.text()
@@ -11148,7 +11798,11 @@ index 0000000..47c2dfa
 +    }
 +  }, [workflowId, initialRun?.runId, initialRun?.sessionId])
 +
-+  const applyRunPayload = (payload: unknown, eventName = '') => {
++  const applyRunPayload = (
++    payload: unknown,
++    eventName = '',
++    authoritativeRunResponse = false
++  ) => {
 +    const outer = isRecord(payload) ? payload : {}
 +    const data = isRecord(outer.data) ? outer.data : outer
 +    const run = isRecord(data.run) ? data.run : data
@@ -11158,9 +11812,17 @@ index 0000000..47c2dfa
 +    const eventLabel = eventName || 'message'
 +    const eventIndex = integerField(data, 'event_index') ?? integerField(outer, 'event_index')
 +    const previousContext = runContextRef.current
++    const isRootRunEvent =
++      authoritativeRunResponse ||
++      workflowLifecycleEvents.has(eventName) ||
++      (Boolean(nextRunId) && nextRunId === previousContext.runId)
 +    const runContext: RunContext = {
-+      runId: nextRunId || previousContext.runId,
-+      sessionId: nextSessionId || previousContext.sessionId || sessionId.trim(),
++      runId:
++        previousContext.runId ||
++        (authoritativeRunResponse || workflowLifecycleEvents.has(eventName) ? nextRunId : '') ||
++        '',
++      sessionId:
++        previousContext.sessionId || (isRootRunEvent ? nextSessionId : '') || sessionId.trim(),
 +      lastEventIndex:
 +        eventIndex === undefined
 +          ? previousContext.lastEventIndex
@@ -11182,7 +11844,7 @@ index 0000000..47c2dfa
 +    setReceipt((current) => ({
 +      runId: runContext.runId || current.runId,
 +      sessionId: runContext.sessionId || current.sessionId,
-+      status: nextStatus || current.status,
++      status: isRootRunEvent ? nextStatus || current.status : current.status,
 +      events: [...current.events, eventLabel].slice(-8),
 +      lastEventIndex: runContext.lastEventIndex
 +    }))
@@ -11233,11 +11895,11 @@ index 0000000..47c2dfa
 +    setPhase('finished')
 +  }
 +
-+  const applyResponseBody = async (response: Response) => {
++  const applyResponseBody = async (response: Response, authoritativeRunResponse = false) => {
 +    const body = await response.text()
 +    if (body) {
 +      try {
-+        applyRunPayload(JSON.parse(body) as unknown)
++        applyRunPayload(JSON.parse(body) as unknown, '', authoritativeRunResponse)
 +      } catch {
 +        setReceipt((current) => ({
 +          ...current,
@@ -11268,7 +11930,7 @@ index 0000000..47c2dfa
 +    if (response.headers.get('content-type')?.includes('text/event-stream')) {
 +      await readEventStream(response)
 +    } else {
-+      await applyResponseBody(response)
++      await applyResponseBody(response, true)
 +      setPhase('finished')
 +    }
 +  }
@@ -11382,7 +12044,7 @@ index 0000000..47c2dfa
 +        setPhase('streaming')
 +        return
 +      }
-+      await applyResponseBody(response)
++      await applyResponseBody(response, true)
 +      setReceipt((current) => ({
 +        ...current,
 +        status: current.status === 'Response received; verify the run in Runs'
@@ -11497,7 +12159,7 @@ index 0000000..47c2dfa
 +        const body = await response.text()
 +        if (body) {
 +          try {
-+            applyRunPayload(JSON.parse(body) as unknown)
++            applyRunPayload(JSON.parse(body) as unknown, '', true)
 +          } catch {
 +            setReceipt((current) => ({
 +              ...current,
@@ -11946,7 +12608,7 @@ index c4390e7..b230ac4 100644
          } else {
            onError(new Error(String(error)))
 diff --git a/src/hooks/useAIStreamHandler.tsx b/src/hooks/useAIStreamHandler.tsx
-index cff3c9a..9e3b475 100644
+index cff3c9a..888eb4a 100644
 --- a/src/hooks/useAIStreamHandler.tsx
 +++ b/src/hooks/useAIStreamHandler.tsx
 @@ -1,6 +1,7 @@
@@ -12141,7 +12803,7 @@ index cff3c9a..9e3b475 100644
    const updateMessagesWithErrorState = useCallback(() => {
      setMessages((prevMessages) => {
        const newMessages = [...prevMessages]
-@@ -99,9 +261,502 @@ const useAIChatStreamHandler = () => {
+@@ -99,9 +261,541 @@ const useAIChatStreamHandler = () => {
      [processToolCall]
    )
  
@@ -12222,15 +12884,32 @@ index cff3c9a..9e3b475 100644
 +          requestBody: formBody,
 +          signal: streamController.signal,
 +          onChunk: (chunk: RunResponse) => {
-+            if (chunk.run_id) {
-+              activeRun = { ...activeRun, runId: chunk.run_id }
-+              setActiveChatRun(activeRun)
-+              setRunId(chunk.run_id)
++            const isRootStartEvent =
++              chunk.event ===
++              (activeRun.mode === 'team'
++                ? RunEvent.TeamRunStarted
++                : RunEvent.RunStarted)
++            if (
++              chunk.run_id &&
++              (chunk.run_id === activeRun.runId ||
++                (!activeRun.runId && isRootStartEvent))
++            ) {
++              if (activeRun.runId !== chunk.run_id) {
++                activeRun = { ...activeRun, runId: chunk.run_id }
++                setActiveChatRun(activeRun)
++                setRunId(chunk.run_id)
++              }
 +            }
-+            if (chunk.session_id) {
-+              activeRun = { ...activeRun, sessionId: chunk.session_id }
-+              setActiveChatRun(activeRun)
-+              setSessionId(chunk.session_id)
++            if (
++              chunk.session_id &&
++              (chunk.session_id === activeRun.sessionId ||
++                (!activeRun.sessionId && isRootStartEvent))
++            ) {
++              if (activeRun.sessionId !== chunk.session_id) {
++                activeRun = { ...activeRun, sessionId: chunk.session_id }
++                setActiveChatRun(activeRun)
++                setSessionId(chunk.session_id)
++              }
 +            }
 +            if (typeof chunk.event_index === 'number') {
 +              saveChatRunCursor(activeRun, chunk.event_index)
@@ -12312,7 +12991,8 @@ index cff3c9a..9e3b475 100644
 +              chunk.event === RunEvent.TeamRunCancelled
 +            ) {
 +              setPausedChatRun(null)
-+              updateMessagesWithErrorState()
++              setRecoverableChatRun(null)
++              clearChatRunCursor(activeRun)
 +              setStreamingErrorMessage('Run cancelled')
 +              setStreamingActivityMessage('')
 +            } else if (
@@ -12452,15 +13132,32 @@ index cff3c9a..9e3b475 100644
 +        requestBody: formBody,
 +        signal: streamController.signal,
 +        onChunk: (chunk: RunResponse) => {
-+          if (chunk.run_id) {
-+            activeRun = { ...activeRun, runId: chunk.run_id }
-+            setActiveChatRun(activeRun)
-+            setRunId(chunk.run_id)
++          const isRootStartEvent =
++            chunk.event ===
++            (activeRun.mode === 'team'
++              ? RunEvent.TeamRunStarted
++              : RunEvent.RunStarted)
++          if (
++            chunk.run_id &&
++            (chunk.run_id === activeRun.runId ||
++              (!activeRun.runId && isRootStartEvent))
++          ) {
++            if (activeRun.runId !== chunk.run_id) {
++              activeRun = { ...activeRun, runId: chunk.run_id }
++              setActiveChatRun(activeRun)
++              setRunId(chunk.run_id)
++            }
 +          }
-+          if (chunk.session_id) {
-+            activeRun = { ...activeRun, sessionId: chunk.session_id }
-+            setActiveChatRun(activeRun)
-+            setSessionId(chunk.session_id)
++          if (
++            chunk.session_id &&
++            (chunk.session_id === activeRun.sessionId ||
++              (!activeRun.sessionId && isRootStartEvent))
++          ) {
++            if (activeRun.sessionId !== chunk.session_id) {
++              activeRun = { ...activeRun, sessionId: chunk.session_id }
++              setActiveChatRun(activeRun)
++              setSessionId(chunk.session_id)
++            }
 +          }
 +          if (typeof chunk.event_index === 'number') {
 +            saveChatRunCursor(activeRun, chunk.event_index)
@@ -12535,9 +13232,7 @@ index cff3c9a..9e3b475 100644
 +            setStreamingActivityMessage('')
 +          } else if (
 +            chunk.event === RunEvent.RunError ||
-+            chunk.event === RunEvent.TeamRunError ||
-+            chunk.event === RunEvent.RunCancelled ||
-+            chunk.event === RunEvent.TeamRunCancelled
++            chunk.event === RunEvent.TeamRunError
 +          ) {
 +            setPausedChatRun(null)
 +            setRecoverableChatRun(null)
@@ -12546,11 +13241,17 @@ index cff3c9a..9e3b475 100644
 +            setStreamingErrorMessage(
 +              typeof chunk.content === 'string'
 +                ? chunk.content
-+                : chunk.event === RunEvent.RunCancelled ||
-+                    chunk.event === RunEvent.TeamRunCancelled
-+                  ? 'Run cancelled'
-+                  : 'Error during run'
++                : 'Error during run'
 +            )
++            setStreamingActivityMessage('')
++          } else if (
++            chunk.event === RunEvent.RunCancelled ||
++            chunk.event === RunEvent.TeamRunCancelled
++          ) {
++            setPausedChatRun(null)
++            setRecoverableChatRun(null)
++            clearChatRunCursor(activeRun)
++            setStreamingErrorMessage('Run cancelled')
 +            setStreamingActivityMessage('')
 +          } else if (
 +            chunk.event === RunEvent.RunCompleted ||
@@ -12644,7 +13345,7 @@ index cff3c9a..9e3b475 100644
  
        const formData = input instanceof FormData ? input : new FormData()
        if (typeof input === 'string') {
-@@ -126,6 +781,17 @@ const useAIChatStreamHandler = () => {
+@@ -126,6 +820,17 @@ const useAIChatStreamHandler = () => {
        addMessage({
          role: 'user',
          content: formData.get('message') as string,
@@ -12662,7 +13363,7 @@ index cff3c9a..9e3b475 100644
          created_at: Math.floor(Date.now() / 1000)
        })
  
-@@ -137,11 +803,8 @@ const useAIChatStreamHandler = () => {
+@@ -137,11 +842,8 @@ const useAIChatStreamHandler = () => {
          created_at: Math.floor(Date.now() / 1000) + 1
        })
  
@@ -12674,7 +13375,7 @@ index cff3c9a..9e3b475 100644
          let RunUrl: string | null = null
  
          if (mode === 'team' && teamId) {
-@@ -156,7 +819,10 @@ const useAIChatStreamHandler = () => {
+@@ -156,7 +858,10 @@ const useAIChatStreamHandler = () => {
          if (!RunUrl) {
            updateMessagesWithErrorState()
            setStreamingErrorMessage('Please select an agent or team first.')
@@ -12685,20 +13386,38 @@ index cff3c9a..9e3b475 100644
            return
          }
  
-@@ -173,7 +839,20 @@ const useAIChatStreamHandler = () => {
+@@ -173,7 +878,38 @@ const useAIChatStreamHandler = () => {
            apiUrl: RunUrl,
            headers,
            requestBody: formData,
 +          signal: streamController.signal,
            onChunk: (chunk: RunResponse) => {
-+            if (chunk.run_id) {
-+              activeRun = { ...activeRun, runId: chunk.run_id }
-+              setActiveChatRun(activeRun)
-+              setRunId(chunk.run_id)
++            const isRootStartEvent =
++              chunk.event ===
++              (activeRun.mode === 'team'
++                ? RunEvent.TeamRunStarted
++                : RunEvent.RunStarted)
++            if (
++              chunk.run_id &&
++              (chunk.run_id === activeRun.runId ||
++                (!activeRun.runId && isRootStartEvent))
++            ) {
++              if (activeRun.runId !== chunk.run_id) {
++                activeRun = { ...activeRun, runId: chunk.run_id }
++                setActiveChatRun(activeRun)
++                setRunId(chunk.run_id)
++              }
 +            }
-+            if (chunk.session_id) {
-+              activeRun = { ...activeRun, sessionId: chunk.session_id }
-+              setActiveChatRun(activeRun)
++            if (
++              chunk.session_id &&
++              (chunk.session_id === activeRun.sessionId ||
++                (!activeRun.sessionId && isRootStartEvent))
++            ) {
++              if (activeRun.sessionId !== chunk.session_id) {
++                activeRun = { ...activeRun, sessionId: chunk.session_id }
++                setActiveChatRun(activeRun)
++                setSessionId(chunk.session_id)
++              }
 +            }
 +            if (typeof chunk.event_index === 'number') {
 +              saveChatRunCursor(activeRun, chunk.event_index)
@@ -12706,7 +13425,7 @@ index cff3c9a..9e3b475 100644
              if (
                chunk.event === RunEvent.RunStarted ||
                chunk.event === RunEvent.TeamRunStarted ||
-@@ -181,6 +860,11 @@ const useAIChatStreamHandler = () => {
+@@ -181,6 +917,11 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.TeamReasoningStarted
              ) {
                newSessionId = chunk.session_id as string
@@ -12718,7 +13437,7 @@ index cff3c9a..9e3b475 100644
                setSessionId(chunk.session_id as string)
                if (
                  (!sessionId || sessionId !== chunk.session_id) &&
-@@ -222,6 +906,7 @@ const useAIChatStreamHandler = () => {
+@@ -222,6 +963,7 @@ const useAIChatStreamHandler = () => {
                chunk.event === RunEvent.RunContent ||
                chunk.event === RunEvent.TeamRunContent
              ) {
@@ -12726,7 +13445,7 @@ index cff3c9a..9e3b475 100644
                setMessages((prevMessages) => {
                  const newMessages = [...prevMessages]
                  const lastMessage = newMessages[newMessages.length - 1]
-@@ -230,9 +915,7 @@ const useAIChatStreamHandler = () => {
+@@ -230,9 +972,7 @@ const useAIChatStreamHandler = () => {
                    lastMessage.role === 'agent' &&
                    typeof chunk.content === 'string'
                  ) {
@@ -12737,7 +13456,7 @@ index cff3c9a..9e3b475 100644
  
                    // Handle tool calls streaming
                    lastMessage.tool_calls = processChunkToolCalls(
-@@ -273,7 +956,6 @@ const useAIChatStreamHandler = () => {
+@@ -273,7 +1013,6 @@ const useAIChatStreamHandler = () => {
                    const jsonBlock = getJsonMarkdown(chunk?.content)
  
                    lastMessage.content += jsonBlock
@@ -12745,13 +13464,13 @@ index cff3c9a..9e3b475 100644
                  } else if (
                    chunk.response_audio?.transcript &&
                    typeof chunk.response_audio?.transcript === 'string'
-@@ -325,12 +1007,18 @@ const useAIChatStreamHandler = () => {
+@@ -324,15 +1063,15 @@ const useAIChatStreamHandler = () => {
+               })
              } else if (
                chunk.event === RunEvent.RunError ||
-               chunk.event === RunEvent.TeamRunError ||
+-              chunk.event === RunEvent.TeamRunError ||
 -              chunk.event === RunEvent.TeamRunCancelled
-+              chunk.event === RunEvent.TeamRunCancelled ||
-+              chunk.event === RunEvent.RunCancelled
++              chunk.event === RunEvent.TeamRunError
              ) {
 +              setStreamingActivityMessage('')
 +              setPausedChatRun(null)
@@ -12759,15 +13478,35 @@ index cff3c9a..9e3b475 100644
 +              clearChatRunCursor(activeRun)
                updateMessagesWithErrorState()
                const errorContent =
-                 (chunk.content as string) ||
+-                (chunk.content as string) ||
 -                (chunk.event === RunEvent.TeamRunCancelled
-+                (chunk.event === RunEvent.TeamRunCancelled ||
-+                chunk.event === RunEvent.RunCancelled
-                   ? 'Run cancelled'
-                   : 'Error during run')
+-                  ? 'Run cancelled'
+-                  : 'Error during run')
++                (chunk.content as string) || 'Error during run'
                setStreamingErrorMessage(errorContent)
-@@ -344,14 +1032,33 @@ const useAIChatStreamHandler = () => {
+               if (newSessionId) {
+                 setSessionsData(
+@@ -342,16 +1081,52 @@ const useAIChatStreamHandler = () => {
+                     ) ?? null
+                 )
                }
++            } else if (
++              chunk.event === RunEvent.TeamRunCancelled ||
++              chunk.event === RunEvent.RunCancelled
++            ) {
++              setStreamingActivityMessage('')
++              setPausedChatRun(null)
++              setRecoverableChatRun(null)
++              clearChatRunCursor(activeRun)
++              setStreamingErrorMessage('Run cancelled')
++              if (newSessionId) {
++                setSessionsData(
++                  (prevSessionsData) =>
++                    prevSessionsData?.filter(
++                      (session) => session.session_id !== newSessionId
++                    ) ?? null
++                )
++              }
              } else if (
                chunk.event === RunEvent.UpdatingMemory ||
 +              chunk.event === RunEvent.MemoryUpdateStarted ||
@@ -12801,7 +13540,7 @@ index cff3c9a..9e3b475 100644
                setMessages((prevMessages) => {
                  const newMessages = prevMessages.map((message, index) => {
                    if (
-@@ -396,8 +1103,14 @@ const useAIChatStreamHandler = () => {
+@@ -396,8 +1171,14 @@ const useAIChatStreamHandler = () => {
              }
            },
            onError: (error) => {
@@ -12816,7 +13555,7 @@ index cff3c9a..9e3b475 100644
              if (newSessionId) {
                setSessionsData(
                  (prevSessionsData) =>
-@@ -410,10 +1123,16 @@ const useAIChatStreamHandler = () => {
+@@ -410,10 +1191,16 @@ const useAIChatStreamHandler = () => {
            onComplete: () => {}
          })
        } catch (error) {
@@ -12836,7 +13575,7 @@ index cff3c9a..9e3b475 100644
          if (newSessionId) {
            setSessionsData(
              (prevSessionsData) =>
-@@ -423,8 +1142,13 @@ const useAIChatStreamHandler = () => {
+@@ -423,8 +1210,13 @@ const useAIChatStreamHandler = () => {
            )
          }
        } finally {
@@ -12852,7 +13591,7 @@ index cff3c9a..9e3b475 100644
        }
      },
      [
-@@ -438,16 +1162,29 @@ const useAIChatStreamHandler = () => {
+@@ -438,16 +1230,29 @@ const useAIChatStreamHandler = () => {
        teamId,
        mode,
        setStreamingErrorMessage,
@@ -13126,7 +13865,7 @@ index 0000000..2600279
 +
 +export default usePrepareChatTransition
 diff --git a/src/hooks/useSessionLoader.tsx b/src/hooks/useSessionLoader.tsx
-index 947eaf0..2d1fc7c 100644
+index 947eaf0..36e00bf 100644
 --- a/src/hooks/useSessionLoader.tsx
 +++ b/src/hooks/useSessionLoader.tsx
 @@ -1,8 +1,14 @@
@@ -13147,7 +13886,7 @@ index 947eaf0..2d1fc7c 100644
  import { getJsonMarkdown } from '@/lib/utils'
  
  interface SessionResponse {
-@@ -17,6 +23,61 @@ interface SessionResponse {
+@@ -17,6 +23,66 @@ interface SessionResponse {
    agent_data: Record<string, unknown>
  }
  
@@ -13188,6 +13927,10 @@ index 947eaf0..2d1fc7c 100644
 +        typeof record.mime_type === 'string' ? record.mime_type : undefined
 +      const size = typeof record.size === 'number' ? record.size : undefined
 +      const id = typeof record.id === 'string' ? record.id : undefined
++      const content =
++        typeof record.content === 'string' && record.content.length <= 4 * 1024 * 1024
++          ? record.content
++          : undefined
 +
 +      return [
 +        {
@@ -13199,7 +13942,8 @@ index 947eaf0..2d1fc7c 100644
 +            `${kind} ${index + 1}`,
 +          mime_type: mimeType,
 +          size,
-+          url
++          url,
++          content
 +        }
 +      ]
 +    })
@@ -13209,7 +13953,7 @@ index 947eaf0..2d1fc7c 100644
  interface LoaderArgs {
    entityType: 'agent' | 'team' | null
    agentId?: string | null
-@@ -25,19 +86,38 @@ interface LoaderArgs {
+@@ -25,19 +91,38 @@ interface LoaderArgs {
  }
  
  const useSessionLoader = () => {
@@ -13249,7 +13993,7 @@ index 947eaf0..2d1fc7c 100644
  
          const sessions = await getAllSessionsAPI(
            selectedEndpoint,
-@@ -46,15 +126,27 @@ const useSessionLoader = () => {
+@@ -46,15 +131,27 @@ const useSessionLoader = () => {
            dbId,
            authToken
          )
@@ -13281,7 +14025,7 @@ index 947eaf0..2d1fc7c 100644
    )
  
    const getSession = useCallback(
-@@ -62,6 +154,7 @@ const useSessionLoader = () => {
+@@ -62,6 +159,7 @@ const useSessionLoader = () => {
        { entityType, agentId, teamId, dbId }: LoaderArgs,
        sessionId: string
      ) => {
@@ -13289,7 +14033,7 @@ index 947eaf0..2d1fc7c 100644
        const selectedId = entityType === 'agent' ? agentId : teamId
        if (
          !selectedEndpoint ||
-@@ -80,15 +173,19 @@ const useSessionLoader = () => {
+@@ -80,15 +178,19 @@ const useSessionLoader = () => {
            dbId,
            authToken
          )
@@ -13309,7 +14053,7 @@ index 947eaf0..2d1fc7c 100644
                    created_at: run.created_at
                  })
                }
-@@ -120,6 +217,7 @@ const useSessionLoader = () => {
+@@ -120,6 +222,7 @@ const useSessionLoader = () => {
                  filteredMessages.push({
                    role: 'agent',
                    content: (run.content as string) ?? '',
@@ -13317,7 +14061,7 @@ index 947eaf0..2d1fc7c 100644
                    tool_calls: toolCalls.length > 0 ? toolCalls : undefined,
                    extra_data: run.extra_data,
                    images: run.images,
-@@ -159,6 +257,7 @@ const useSessionLoader = () => {
+@@ -159,6 +262,7 @@ const useSessionLoader = () => {
              return processedMessages
            }
          }
@@ -13325,7 +14069,7 @@ index 947eaf0..2d1fc7c 100644
        } catch {
          return null
        }
-@@ -166,7 +265,12 @@ const useSessionLoader = () => {
+@@ -166,7 +270,12 @@ const useSessionLoader = () => {
      [selectedEndpoint, authToken, setMessages]
    )
  
@@ -13340,13 +14084,36 @@ index 947eaf0..2d1fc7c 100644
  
  export default useSessionLoader
 diff --git a/src/store.ts b/src/store.ts
-index 4cb1b8b..7c0f03e 100644
+index 4cb1b8b..f8cde30 100644
 --- a/src/store.ts
 +++ b/src/store.ts
-@@ -8,13 +8,25 @@ import {
+@@ -8,13 +8,48 @@ import {
    type ChatMessage
  } from '@/types/os'
  
++const SESSION_AUTH_TOKEN_KEY = 'agentos-auth-token'
++
++const readSessionAuthToken = (): string => {
++  if (typeof window === 'undefined') return ''
++
++  try {
++    return window.sessionStorage.getItem(SESSION_AUTH_TOKEN_KEY) ?? ''
++  } catch {
++    return ''
++  }
++}
++
++const writeSessionAuthToken = (authToken: string) => {
++  if (typeof window === 'undefined') return
++
++  try {
++    if (authToken) window.sessionStorage.setItem(SESSION_AUTH_TOKEN_KEY, authToken)
++    else window.sessionStorage.removeItem(SESSION_AUTH_TOKEN_KEY)
++  } catch {
++    // Keep the in-memory token usable if session storage is unavailable.
++  }
++}
++
 +type ActiveChatRun = {
 +  endpoint: string
 +  mode: 'agent' | 'team'
@@ -13371,7 +14138,7 @@ index 4cb1b8b..7c0f03e 100644
    endpoints: {
      endpoint: string
      id__endpoint: string
-@@ -27,6 +39,16 @@ interface Store {
+@@ -27,6 +62,16 @@ interface Store {
    ) => void
    isStreaming: boolean
    setIsStreaming: (isStreaming: boolean) => void
@@ -13388,7 +14155,7 @@ index 4cb1b8b..7c0f03e 100644
    isEndpointActive: boolean
    setIsEndpointActive: (isActive: boolean) => void
    isEndpointLoading: boolean
-@@ -39,6 +61,7 @@ interface Store {
+@@ -39,6 +84,7 @@ interface Store {
    selectedEndpoint: string
    setSelectedEndpoint: (selectedEndpoint: string) => void
    authToken: string
@@ -13396,7 +14163,7 @@ index 4cb1b8b..7c0f03e 100644
    setAuthToken: (authToken: string) => void
    agents: AgentDetails[]
    setAgents: (agents: AgentDetails[]) => void
-@@ -56,6 +79,8 @@ interface Store {
+@@ -56,6 +102,8 @@ interface Store {
    ) => void
    isSessionsLoading: boolean
    setIsSessionsLoading: (isSessionsLoading: boolean) => void
@@ -13405,7 +14172,7 @@ index 4cb1b8b..7c0f03e 100644
  }
  
  export const useStore = create<Store>()(
-@@ -68,10 +93,24 @@ export const useStore = create<Store>()(
+@@ -68,10 +116,24 @@ export const useStore = create<Store>()(
        streamingErrorMessage: '',
        setStreamingErrorMessage: (streamingErrorMessage) =>
          set(() => ({ streamingErrorMessage })),
@@ -13430,7 +14197,7 @@ index 4cb1b8b..7c0f03e 100644
        isEndpointActive: false,
        setIsEndpointActive: (isActive) =>
          set(() => ({ isEndpointActive: isActive })),
-@@ -89,7 +128,33 @@ export const useStore = create<Store>()(
+@@ -89,7 +151,34 @@ export const useStore = create<Store>()(
        setSelectedEndpoint: (selectedEndpoint) =>
          set(() => ({ selectedEndpoint })),
        authToken: '',
@@ -13438,6 +14205,7 @@ index 4cb1b8b..7c0f03e 100644
 +      authVersion: 0,
 +      setAuthToken: (authToken) =>
 +        set((state) => {
++          writeSessionAuthToken(authToken)
 +          if (state.authToken === authToken) return state
 +
 +          state.streamController?.abort()
@@ -13465,7 +14233,7 @@ index 4cb1b8b..7c0f03e 100644
        agents: [],
        setAgents: (agents) => set({ agents }),
        teams: [],
-@@ -108,7 +173,9 @@ export const useStore = create<Store>()(
+@@ -108,7 +197,9 @@ export const useStore = create<Store>()(
          })),
        isSessionsLoading: false,
        setIsSessionsLoading: (isSessionsLoading) =>
@@ -13476,8 +14244,17 @@ index 4cb1b8b..7c0f03e 100644
      }),
      {
        name: 'endpoint-storage',
+@@ -117,6 +208,8 @@ export const useStore = create<Store>()(
+         selectedEndpoint: state.selectedEndpoint
+       }),
+       onRehydrateStorage: () => (state) => {
++        const sessionAuthToken = readSessionAuthToken()
++        if (sessionAuthToken) state?.setAuthToken(sessionAuthToken)
+         state?.setHydrated?.()
+       }
+     }
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..99bcb43 100644
+index bd29c3a..166f5a0 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
 @@ -137,6 +137,7 @@ export interface RunResponseContent {
@@ -13504,7 +14281,7 @@ index bd29c3a..99bcb43 100644
    streamingError?: boolean
    created_at: number
    tool_calls?: ToolCall[]
-@@ -209,6 +212,15 @@ export interface ChatMessage {
+@@ -209,6 +212,16 @@ export interface ChatMessage {
    videos?: VideoData[]
    audio?: AudioData[]
    response_audio?: ResponseAudio
@@ -13517,10 +14294,11 @@ index bd29c3a..99bcb43 100644
 +  mime_type?: string
 +  size?: number
 +  url?: string
++  content?: string
  }
  
  export interface AgentDetails {
-@@ -234,6 +246,7 @@ export type WorkflowStepType =
+@@ -234,6 +247,7 @@ export type WorkflowStepType =
    | 'executor'
    | 'condition'
    | 'parallel'
@@ -13528,7 +14306,7 @@ index bd29c3a..99bcb43 100644
  
  export interface WorkflowStepDefinition {
    name: string
-@@ -251,20 +264,102 @@ export interface WorkflowSummary {
+@@ -251,20 +265,165 @@ export interface WorkflowSummary {
  
  export interface WorkflowDefinition extends WorkflowSummary {
    steps: WorkflowStepDefinition[]
@@ -13608,6 +14386,69 @@ index bd29c3a..99bcb43 100644
 +  provider?: string
 +}
 +
++export interface AgentOSApprovalSummary {
++  id: string
++  status?: string
++  approval_type?: string
++  pause_type?: string
++  source_type?: string
++  source_name?: string
++  agent_id?: string | null
++  team_id?: string | null
++  workflow_id?: string | null
++  run_id?: string | null
++  session_id?: string | null
++  user_id?: string | null
++  resolved_by?: string | null
++  created_at?: number | null
++  resolved_at?: number | null
++}
++
++export interface AgentOSApprovalPage {
++  data: AgentOSApprovalSummary[]
++  meta: Pagination
++}
++
++export interface AgentOSScheduleSummary {
++  id: string
++  name?: string
++  description?: string
++  target_type?: string
++  target_id?: string
++  cron_expr?: string
++  timezone?: string
++  enabled?: boolean
++  disabled_reason?: string | null
++  next_run_at?: number | null
++  created_at?: number | null
++  updated_at?: number | null
++}
++
++export interface AgentOSSchedulePage {
++  data: AgentOSScheduleSummary[]
++  meta: Pagination
++}
++
++export interface AgentOSScheduleRunSummary {
++  id: string
++  status?: string
++  attempt?: number
++  triggered_at?: number | null
++  completed_at?: number | null
++  run_id?: string | null
++  session_id?: string | null
++}
++
++export interface AgentOSScheduleRunPage {
++  data: AgentOSScheduleRunSummary[]
++  meta: Pagination
++}
++
++export interface AgentOSQueueStats {
++  counts: Record<string, number>
++  oldest_queued_age_seconds?: number | null
++}
++
  export interface FactorySkillDefinition {
    id: string
    description: string
@@ -13632,7 +14473,7 @@ index bd29c3a..99bcb43 100644
  export interface FactoryAgentDefinition {
    id: string
    name: string
-@@ -297,6 +392,7 @@ export interface FactoryTeamDefinition {
+@@ -297,6 +456,7 @@ export interface FactoryTeamDefinition {
  export interface RuntimeTool {
    name?: string
    description?: string
@@ -13640,7 +14481,7 @@ index bd29c3a..99bcb43 100644
  }
  
  export interface RuntimeToolCollection {
-@@ -358,6 +454,46 @@ export interface SessionEntry {
+@@ -358,6 +518,46 @@ export interface SessionEntry {
    session_name: string
    created_at: number
    updated_at?: number
@@ -13687,13 +14528,14 @@ index bd29c3a..99bcb43 100644
  }
  
  export interface Pagination {
-@@ -365,13 +501,186 @@ export interface Pagination {
+@@ -365,13 +565,186 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number
 +  search_time_ms?: number
-+}
-+
+ }
+ 
+-export interface Sessions extends SessionEntry {
 +export interface RegistryRecord {
 +  id: string
 +  name: string
@@ -13705,9 +14547,8 @@ index bd29c3a..99bcb43 100644
 +export interface RegistryPage {
 +  data: RegistryRecord[]
 +  meta: Pagination
- }
- 
--export interface Sessions extends SessionEntry {
++}
++
 +export interface EvaluationRun {
 +  id: string
 +  agent_id?: string | null

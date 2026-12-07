@@ -1,10 +1,10 @@
 # Agno AgentOS 3.2.1 OpenAPI operation inventory
 
-Refreshed from the running Docker AgentOS on 2026-12-05 (Taipei time). OpenAPI 3.1.0; 95 paths; 136 HTTP operations; 164 component schemas. The live app includes POC-local `/factory/catalog` and `/factory/work-items` extensions in addition to upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
+Refreshed from the running Docker AgentOS on 2026-12-06 (Taipei time). OpenAPI 3.1.0; 115 paths; 147 HTTP operations; 196 component schemas. The live app includes POC-local /factory/catalog and /factory/work-items extensions in addition to upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
 
 The table records path/query parameters and schema references only. It does not store request/response examples, credentials, prompts, or raw configuration. The OpenAPI security column records the document declaration; runtime authorization must still be verified separately.
 
-| Method | Path | operationId | Tags | Parameters (`in:name`) | Request schema | Success response schema | OpenAPI security |
+| Method | Path | operationId | Tags | Parameters (in:name) | Request schema | Success response schema | OpenAPI security |
 |---|---|---|---|---|---|---|---|
 | GET | `/agents` | `get_agents` | Agents | none | none | inline | operation |
 | GET | `/agents/{agent_id}` | `get_agent` | Agents | path:agent_id | none | #/components/schemas/AgentResponse | operation |
@@ -18,30 +18,39 @@ The table records path/query parameters and schema references only. It does not 
 | POST | `/agents/{agent_id}/runs/{run_id}/resume` | `resume_agent_run_stream` | Agents | path:agent_id, path:run_id | #/components/schemas/Body_resume_agent_run_stream | inline | operation |
 | POST | `/agents/{agent_id}/sessions/{session_id}/compact` | `compact_agent_session` | Agents | path:agent_id, path:session_id, query:user_id | none | inline | operation |
 | POST | `/agents/{agent_id}/sessions/{session_id}/fork` | `fork_agent_session` | Agents | path:agent_id, path:session_id, query:user_id | none | inline | operation |
-| DELETE | `/approvals` | `disabled_approvals_delete` | Approvals | none | none | inline | not declared |
-| GET | `/approvals` | `disabled_approvals_get` | Approvals | none | none | inline | not declared |
-| PATCH | `/approvals` | `disabled_approvals_patch` | Approvals | none | none | inline | not declared |
-| POST | `/approvals` | `disabled_approvals_post` | Approvals | none | none | inline | not declared |
-| PUT | `/approvals` | `disabled_approvals_put` | Approvals | none | none | inline | not declared |
-| DELETE | `/components` | `disabled_components_delete` | Components | none | none | inline | not declared |
-| GET | `/components` | `disabled_components_get` | Components | none | none | inline | not declared |
-| PATCH | `/components` | `disabled_components_patch` | Components | none | none | inline | not declared |
-| POST | `/components` | `disabled_components_post` | Components | none | none | inline | not declared |
-| PUT | `/components` | `disabled_components_put` | Components | none | none | inline | not declared |
+| GET | `/approvals` | `list_approvals_approvals_get` | Approvals | query:status, query:source_type, query:approval_type, query:pause_type, query:agent_id, query:team_id, query:workflow_id, query:user_id, query:schedule_id, query:run_id, query:limit, query:page | none | #/components/schemas/PaginatedResponse_ApprovalResponse_ | operation |
+| GET | `/approvals/count` | `get_approval_count_approvals_count_get` | Approvals | query:user_id | none | #/components/schemas/ApprovalCountResponse | operation |
+| DELETE | `/approvals/{approval_id}` | `delete_approval_approvals__approval_id__delete` | Approvals | path:approval_id | none | none | operation |
+| GET | `/approvals/{approval_id}` | `get_approval_approvals__approval_id__get` | Approvals | path:approval_id | none | #/components/schemas/ApprovalResponse | operation |
+| POST | `/approvals/{approval_id}/resolve` | `resolve_approval_approvals__approval_id__resolve_post` | Approvals | path:approval_id | #/components/schemas/ApprovalResolve | #/components/schemas/ApprovalResponse | operation |
+| GET | `/approvals/{approval_id}/status` | `get_approval_status_approvals__approval_id__status_get` | Approvals | path:approval_id | none | #/components/schemas/ApprovalStatusResponse | operation |
+| GET | `/components` | `list_components` | Components | query:component_type, query:page, query:limit, query:include_deleted | none | #/components/schemas/PaginatedResponse_ComponentResponse_ | operation |
+| POST | `/components` | `create_component` | Components | none | #/components/schemas/ComponentCreate | #/components/schemas/ComponentResponse | operation |
+| DELETE | `/components/{component_id}` | `delete_component` | Components | path:component_id, query:expected_current_version | inline | none | operation |
+| GET | `/components/{component_id}` | `get_component` | Components | path:component_id, query:include_deleted | none | #/components/schemas/ComponentResponse | operation |
+| PATCH | `/components/{component_id}` | `update_component` | Components | path:component_id | #/components/schemas/ComponentUpdate | #/components/schemas/ComponentResponse | operation |
+| GET | `/components/{component_id}/configs` | `list_configs` | Components | path:component_id, query:include_config | none | inline | operation |
+| POST | `/components/{component_id}/configs` | `create_config` | Components | path:component_id | #/components/schemas/ConfigCreate | #/components/schemas/ComponentConfigResponse | operation |
+| GET | `/components/{component_id}/configs/current` | `get_current_config` | Components | path:component_id | none | #/components/schemas/ComponentConfigResponse | operation |
+| DELETE | `/components/{component_id}/configs/{version}` | `delete_config` | Components | path:component_id, path:version | none | none | operation |
+| GET | `/components/{component_id}/configs/{version}` | `get_config` | Components | path:component_id, path:version | none | #/components/schemas/ComponentConfigResponse | operation |
+| PATCH | `/components/{component_id}/configs/{version}` | `update_config` | Components | path:component_id, path:version | #/components/schemas/ConfigUpdate | #/components/schemas/ComponentConfigResponse | operation |
+| POST | `/components/{component_id}/configs/{version}/set-current` | `set_current_config` | Components | path:component_id, path:version | inline | #/components/schemas/ComponentResponse | operation |
+| POST | `/components/{component_id}/restore` | `restore_component` | Components | path:component_id | none | #/components/schemas/ComponentResponse | operation |
 | GET | `/config` | `get_config` | Core | none | none | #/components/schemas/ConfigResponse | operation |
 | POST | `/databases/all/migrate` | `migrate_all_databases` | Database | query:target_version | none | inline | operation |
 | POST | `/databases/{db_id}/migrate` | `migrate_database` | Database | path:db_id, query:target_version | none | inline | operation |
-| DELETE | `/eval-runs` | `delete_eval_runs` | Evals | query:db_id, query:table | #/components/schemas/DeleteEvalRunsRequest | no body | operation |
+| DELETE | `/eval-runs` | `delete_eval_runs` | Evals | query:db_id, query:table | #/components/schemas/DeleteEvalRunsRequest | none | operation |
 | GET | `/eval-runs` | `get_eval_runs` | Evals | query:agent_id, query:team_id, query:workflow_id, query:model_id, query:type, query:limit, query:page, query:sort_by, query:sort_order, query:db_id, query:table, query:eval_types | none | #/components/schemas/PaginatedResponse_EvalSchema_ | operation |
 | POST | `/eval-runs` | `run_eval` | Evals | query:db_id, query:table | #/components/schemas/EvalRunInput | #/components/schemas/EvalSchema | operation |
 | GET | `/eval-runs/{eval_run_id}` | `get_eval_run` | Evals | path:eval_run_id, query:db_id, query:table | none | #/components/schemas/EvalSchema | operation |
 | PATCH | `/eval-runs/{eval_run_id}` | `update_eval_run` | Evals | path:eval_run_id, query:db_id, query:table | #/components/schemas/UpdateEvalRunRequest | #/components/schemas/EvalSchema | operation |
-| GET | `/factory/agents/{agent_id}` | `factory_agent_definition_factory_agents__agent_id__get` |  | path:agent_id | none | inline | not declared |
-| GET | `/factory/catalog` | `factory_catalog_factory_catalog_get` |  | none | none | inline | not declared |
-| GET | `/factory/revision` | `factory_revision_factory_revision_get` |  | none | none | inline | not declared |
-| GET | `/factory/teams/{team_id}` | `factory_team_definition_factory_teams__team_id__get` |  | path:team_id | none | inline | not declared |
-| GET | `/factory/work-items` | `factory_work_items_factory_work_items_get` |  | none | none | inline | not declared |
-| GET | `/factory/workflows/{workflow_id}` | `factory_workflow_factory_workflows__workflow_id__get` |  | path:workflow_id | none | inline | not declared |
+| GET | `/factory/agents/{agent_id}` | `factory_agent_definition_factory_agents__agent_id__get` | untagged | path:agent_id | none | inline | not declared |
+| GET | `/factory/catalog` | `factory_catalog_factory_catalog_get` | untagged | none | none | inline | not declared |
+| GET | `/factory/revision` | `factory_revision_factory_revision_get` | untagged | none | none | inline | not declared |
+| GET | `/factory/teams/{team_id}` | `factory_team_definition_factory_teams__team_id__get` | untagged | path:team_id | none | inline | not declared |
+| GET | `/factory/work-items` | `factory_work_items_factory_work_items_get` | untagged | none | none | inline | not declared |
+| GET | `/factory/workflows/{workflow_id}` | `factory_workflow_factory_workflows__workflow_id__get` | untagged | path:workflow_id | none | inline | not declared |
 | GET | `/filesystem/content` | `read_filesystem_content` | FileSystem | query:namespace, query:agent_id, query:path, query:user_id, query:offset, query:limit | none | #/components/schemas/FileSystemContentResponse | operation |
 | GET | `/filesystem/entries` | `list_filesystem_entries` | FileSystem | query:namespace, query:agent_id, query:directory, query:sort_by, query:sort_order, query:page, query:limit | none | #/components/schemas/FileSystemListResponse | operation |
 | GET | `/filesystem/files` | `list_filesystem_files` | FileSystem | query:agent_id, query:namespace, query:query, query:sort_by, query:sort_order, query:page, query:limit | none | #/components/schemas/FileSystemTableResponse | operation |
@@ -64,14 +73,14 @@ The table records path/query parameters and schema references only. It does not 
 | GET | `/learnings` | `list_learnings` | Learnings | query:learning_type, query:user_id, query:agent_id, query:team_id, query:session_id, query:namespace, query:entity_id, query:entity_type, query:limit, query:page, query:sort_by, query:sort_order, query:db_id, query:table | none | #/components/schemas/PaginatedResponse_LearningResponse_ | operation |
 | POST | `/learnings` | `create_learning` | Learnings | query:db_id, query:table | #/components/schemas/LearningCreate | #/components/schemas/LearningResponse | operation |
 | GET | `/learnings/users` | `list_learning_users` | Learnings | query:learning_type, query:user_id, query:limit, query:page, query:sort_by, query:sort_order, query:db_id, query:table | none | #/components/schemas/PaginatedResponse_LearningUserStats_ | operation |
-| DELETE | `/learnings/users/{user_id}` | `delete_learning_user` | Learnings | path:user_id, query:learning_type, query:db_id, query:table | none | no body | operation |
-| DELETE | `/learnings/{learning_id}` | `delete_learning` | Learnings | path:learning_id, query:db_id, query:table | none | no body | operation |
+| DELETE | `/learnings/users/{user_id}` | `delete_learning_user` | Learnings | path:user_id, query:learning_type, query:db_id, query:table | none | none | operation |
+| DELETE | `/learnings/{learning_id}` | `delete_learning` | Learnings | path:learning_id, query:db_id, query:table | none | none | operation |
 | GET | `/learnings/{learning_id}` | `get_learning` | Learnings | path:learning_id, query:db_id, query:table | none | #/components/schemas/LearningResponse | operation |
 | PATCH | `/learnings/{learning_id}` | `update_learning` | Learnings | path:learning_id, query:db_id, query:table | #/components/schemas/LearningUpdate | #/components/schemas/LearningResponse | operation |
-| DELETE | `/memories` | `delete_memories` | Memory | query:db_id, query:table | #/components/schemas/DeleteMemoriesRequest | no body | operation |
+| DELETE | `/memories` | `delete_memories` | Memory | query:db_id, query:table | #/components/schemas/DeleteMemoriesRequest | none | operation |
 | GET | `/memories` | `get_memories` | Memory | query:user_id, query:agent_id, query:team_id, query:search_content, query:limit, query:page, query:sort_by, query:sort_order, query:db_id, query:table, query:topics | none | #/components/schemas/PaginatedResponse_UserMemorySchema_ | operation |
 | POST | `/memories` | `create_memory` | Memory | query:db_id, query:table | #/components/schemas/UserMemoryCreateSchema | #/components/schemas/UserMemorySchema | operation |
-| DELETE | `/memories/{memory_id}` | `delete_memory` | Memory | path:memory_id, query:user_id, query:db_id, query:table | none | no body | operation |
+| DELETE | `/memories/{memory_id}` | `delete_memory` | Memory | path:memory_id, query:user_id, query:db_id, query:table | none | none | operation |
 | GET | `/memories/{memory_id}` | `get_memory` | Memory | path:memory_id, query:user_id, query:db_id, query:table | none | #/components/schemas/UserMemorySchema | operation |
 | PATCH | `/memories/{memory_id}` | `update_memory` | Memory | path:memory_id, query:db_id, query:table | #/components/schemas/UserMemoryCreateSchema | #/components/schemas/UserMemorySchema | operation |
 | GET | `/memory_topics` | `get_memory_topics` | Memory | query:user_id, query:db_id, query:table | none | inline | operation |
@@ -87,28 +96,30 @@ The table records path/query parameters and schema references only. It does not 
 | GET | `/os/metrics/sessions` | `get_os_session_metrics` | Metrics | query:starting_date, query:ending_date, query:user_id, query:db_id, query:timeout_seconds | none | #/components/schemas/OSSessionMetricsResponse | operation |
 | GET | `/os/metrics/tokens` | `get_os_token_metrics` | Metrics | query:starting_date, query:ending_date, query:user_id, query:db_id, query:timeout_seconds | none | #/components/schemas/OSTokenMetricsResponse | operation |
 | GET | `/os/metrics/users` | `get_os_user_metrics` | Metrics | query:starting_date, query:ending_date | none | #/components/schemas/OSUserMetricsResponse | operation |
-| DELETE | `/queue` | `disabled_queue_delete` | Queue | none | none | inline | not declared |
-| GET | `/queue` | `disabled_queue_get` | Queue | none | none | inline | not declared |
-| PATCH | `/queue` | `disabled_queue_patch` | Queue | none | none | inline | not declared |
-| POST | `/queue` | `disabled_queue_post` | Queue | none | none | inline | not declared |
-| PUT | `/queue` | `disabled_queue_put` | Queue | none | none | inline | not declared |
+| GET | `/queue/jobs` | `list_queue_jobs` | Queue | query:status, query:session_id, query:user_id, query:limit, query:page, query:sort_by, query:sort_order | none | #/components/schemas/PaginatedResponse_QueueJobSchema_ | operation |
+| GET | `/queue/jobs/{job_id}` | `get_queue_job` | Queue | path:job_id | none | #/components/schemas/QueueJobSchema | operation |
+| POST | `/queue/jobs/{job_id}/requeue` | `requeue_queue_job` | Queue | path:job_id, query:clear_cancellation, query:force | none | #/components/schemas/QueueJobSchema | operation |
+| GET | `/queue/stats` | `get_queue_stats` | Queue | none | none | inline | operation |
 | GET | `/registry` | `list_registry` | Registry | query:resource_type, query:name, query:page, query:limit | none | #/components/schemas/PaginatedResponse_RegistryContentResponse_ | operation |
-| DELETE | `/schedules` | `disabled_schedules_delete` | Schedules | none | none | inline | not declared |
-| GET | `/schedules` | `disabled_schedules_get` | Schedules | none | none | inline | not declared |
-| PATCH | `/schedules` | `disabled_schedules_patch` | Schedules | none | none | inline | not declared |
-| POST | `/schedules` | `disabled_schedules_post` | Schedules | none | none | inline | not declared |
-| PUT | `/schedules` | `disabled_schedules_put` | Schedules | none | none | inline | not declared |
-| DELETE | `/service-accounts` | `disabled_service-accounts_delete` | Service Accounts | none | none | inline | not declared |
-| GET | `/service-accounts` | `disabled_service-accounts_get` | Service Accounts | none | none | inline | not declared |
-| PATCH | `/service-accounts` | `disabled_service-accounts_patch` | Service Accounts | none | none | inline | not declared |
-| POST | `/service-accounts` | `disabled_service-accounts_post` | Service Accounts | none | none | inline | not declared |
-| PUT | `/service-accounts` | `disabled_service-accounts_put` | Service Accounts | none | none | inline | not declared |
-| DELETE | `/sessions` | `delete_sessions` | Sessions | query:user_id, query:db_id, query:table, query:delete_media | #/components/schemas/DeleteSessionRequest | no body | operation |
+| GET | `/schedules` | `list_schedules_schedules_get` | Schedules | query:enabled, query:limit, query:page | none | #/components/schemas/PaginatedResponse_ScheduleResponse_ | operation |
+| POST | `/schedules` | `create_schedule_schedules_post` | Schedules | none | #/components/schemas/ScheduleCreate | #/components/schemas/ScheduleResponse | operation |
+| DELETE | `/schedules/{schedule_id}` | `delete_schedule_schedules__schedule_id__delete` | Schedules | path:schedule_id | none | none | operation |
+| GET | `/schedules/{schedule_id}` | `get_schedule_schedules__schedule_id__get` | Schedules | path:schedule_id | none | #/components/schemas/ScheduleResponse | operation |
+| PATCH | `/schedules/{schedule_id}` | `update_schedule_schedules__schedule_id__patch` | Schedules | path:schedule_id | #/components/schemas/ScheduleUpdate | #/components/schemas/ScheduleResponse | operation |
+| POST | `/schedules/{schedule_id}/disable` | `disable_schedule_schedules__schedule_id__disable_post` | Schedules | path:schedule_id | none | #/components/schemas/ScheduleStateResponse | operation |
+| POST | `/schedules/{schedule_id}/enable` | `enable_schedule_schedules__schedule_id__enable_post` | Schedules | path:schedule_id | none | #/components/schemas/ScheduleStateResponse | operation |
+| GET | `/schedules/{schedule_id}/runs` | `list_schedule_runs_schedules__schedule_id__runs_get` | Schedules | path:schedule_id, query:limit, query:page | none | #/components/schemas/PaginatedResponse_ScheduleRunResponse_ | operation |
+| GET | `/schedules/{schedule_id}/runs/{run_id}` | `get_schedule_run_schedules__schedule_id__runs__run_id__get` | Schedules | path:schedule_id, path:run_id | none | #/components/schemas/ScheduleRunResponse | operation |
+| POST | `/schedules/{schedule_id}/trigger` | `trigger_schedule_schedules__schedule_id__trigger_post` | Schedules | path:schedule_id | none | #/components/schemas/ScheduleRunResponse | operation |
+| GET | `/service-accounts` | `list_service_accounts_service_accounts_get` | Service Accounts | query:include_revoked, query:limit, query:page, query:sort_by, query:sort_order | none | #/components/schemas/PaginatedResponse_ServiceAccountResponse_ | operation |
+| POST | `/service-accounts` | `create_service_account_service_accounts_post` | Service Accounts | none | #/components/schemas/ServiceAccountCreate | #/components/schemas/ServiceAccountCreateResponse | operation |
+| DELETE | `/service-accounts/{service_account_id}` | `revoke_service_account_service_accounts__service_account_id__delete` | Service Accounts | path:service_account_id | none | none | operation |
+| DELETE | `/sessions` | `delete_sessions` | Sessions | query:user_id, query:db_id, query:table, query:delete_media | #/components/schemas/DeleteSessionRequest | none | operation |
 | GET | `/sessions` | `get_sessions` | Sessions | query:type, query:component_id, query:user_id, query:session_name, query:limit, query:page, query:sort_by, query:sort_order, query:db_id, query:table | none | #/components/schemas/PaginatedResponse_SessionSchema_ | operation |
 | POST | `/sessions` | `create_session` | Sessions | query:type, query:db_id | #/components/schemas/CreateSessionRequest | inline | operation |
 | GET | `/sessions/filter-schema` | `get_sessions_filter_schema` | Sessions | none | none | #/components/schemas/FilterSchemaResponse | operation |
 | POST | `/sessions/search` | `search_sessions` | Sessions | query:db_id, query:table | #/components/schemas/SessionSearchRequest | #/components/schemas/PaginatedResponse_SessionSchema_ | operation |
-| DELETE | `/sessions/{session_id}` | `delete_session` | Sessions | path:session_id, query:user_id, query:db_id, query:table, query:delete_media | none | no body | operation |
+| DELETE | `/sessions/{session_id}` | `delete_session` | Sessions | path:session_id, query:user_id, query:db_id, query:table, query:delete_media | none | none | operation |
 | GET | `/sessions/{session_id}` | `get_session_by_id` | Sessions | path:session_id, query:type, query:user_id, query:db_id, query:table | none | inline | operation |
 | PATCH | `/sessions/{session_id}` | `update_session` | Sessions | path:session_id, query:type, query:user_id, query:db_id, query:table | #/components/schemas/UpdateSessionRequest | inline | operation |
 | GET | `/sessions/{session_id}/compactions` | `get_session_compactions` | Sessions | path:session_id, query:type, query:user_id, query:db_id, query:table | none | inline | operation |

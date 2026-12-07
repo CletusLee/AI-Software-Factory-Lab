@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from agno.agent import Agent
 from agno.models.openai import OpenAIChat
 from agno.db.postgres import PostgresDb
-from agno.os import AgentOS
+from agno.os import AgentOS, QueueConfig
 from integration.registry import load
 from agno.skills import Skills, LocalSkills
 from native_workflows import (find_candidate_evidence, make_agents, make_teams,
@@ -128,9 +128,11 @@ demo_teams = make_teams(demo_agents, db)
 demo_workflows = build_workflows(demo_agents, demo_teams, db)
 
 agent_os = AgentOS(
+    db=db,
     agents=[factory_agent, *demo_agents.values()],
     teams=demo_teams,
     workflows=demo_workflows,
+    queue=QueueConfig(durable=True),
     telemetry=False,
 )
 app = agent_os.get_app()

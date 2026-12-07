@@ -2,6 +2,77 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-07 接續 checkpoint（Team Stop、背景 Resume 與附件 Session 還原已驗）
+
+- [x] 依使用者指示透過 Docker CLI 啟動預設 Compose，`up -d --wait --no-build` 完成；既有 fixture/dev orphan containers 保留。AgentOS health、UI health proxy 與同源 proxy 恢復 HTTP 200。
+- [x] `.env` 的 `OS_SECURITY_KEY` 已輸入 ChatGPT in-app browser 內 Agent UI 的遮罩欄位並儲存於該 tab 的 `sessionStorage`；未寫入文件或 terminal。Overview 首次載入在 AgentOS ready 前遇到 502，刷新後 health／version 正常，System Explorer 顯示 26 Agents、3 Teams、2 Workflows、69 Registry entries。Management read routes 與整合 health probes HTTP 200；Approvals／Schedules 0 records、Queue empty。
+- [x] Team Stop live pass：Observability Team run 在 stream 中按 Stop，Chat 顯示 `Run cancelled`；Runs deep link 顯示 saved parent `CANCELLED`（2 messages／4 events）。Reload 精確深連結後仍保留 CANCELLED detail。IDs、prompt、model output 未保存。
+- [x] Background Agent resume live pass：勾選 `Allow reconnect after a connection drop` 後開始 Agent run；收到 run/session URL 即 reload，UI 還原 saved user message 並提供 `Resume stream`；按下後重新接回 SSE，回覆完成。Runs saved detail 為 `COMPLETED`、7 messages、2 tool calls、13 events。回覆期間顯示的 2 tool calls 是本機唯讀工具；沒有檔案或外部服務操作。IDs、prompt、output 未保存。
+- [x] Attachment live pass：以 87-byte synthetic `.txt` 透過 ChatGPT in-app browser 的 Agent composer 上傳。使用者訊息、Run input 均顯示 `text/plain` 檔名；離開後從 AgentOS Sessions 重新選取同一 Session，附件 metadata chip 完整還原。AgentOS 回覆確認收件，但同時呼叫兩個本機唯讀工具，並指出工作目錄沒有該 synthetic work item；故只驗 multipart 接受與 UI saved-session metadata restoration，不宣稱模型讀取附件 bytes。測試檔已刪除。未保存 run/session IDs、prompt、output、token 或附件內容。
+- [x] Attachment rendering completion：patch 將 `input_media.files[].content` 保留至 4 MiB，saved message 以 data URL 產生下載連結。重新載入 saved Agent Session 後，browser DOM 確認 `text/plain` 檔名與下載連結存在。AgentOS media GET 回 503（此部署未設定 media storage），未驗 rich-media playback 或模型解析 bytes。
+- [x] Production image `sha256:54b9689588f348ab1cc97a4d6091aba091fb61b37cfbff4bd994a54ee949f56a` build／deploy 完成，Docker production compile、lint／TypeScript、static generation 通過；容器 running、UI health endpoint HTTP 200。現行桌面側欄 9 個目的地已在 ChatGPT in-app browser 核對。
+- [ ] 現行導覽截圖有從 browser 擷取並檢視，但安全政策拒絕透過 `data:` URL 匯出到工作區；未用替代路徑繞過。README 保留九個現行目的地清單且標示後續圖片為歷史圖，待支援的截圖匯出方式再補圖。Mobile polish 延後統一做。
+- [x] GET-only PAUSED census：透過 AgentOS 容器中的既有 `.env` key 查詢三類 Sessions 與 Runs，只輸出狀態計數。Agent 13 sessions／19 runs、Team 17／31、Workflow 32／74（Workflow 也查 Team-typed sessions）；合計 Agent 1 CANCELLED／18 COMPLETED、Team 6／25、Workflow 6／68。未發現 PAUSED／PENDING／RUNNING run，沒有輸出或保留 IDs、prompts 或 bodies。因沒有可續行 fixture，本 checkpoint 不假稱 Continue 已驗。
+- [ ] 續接待辦：取得可用 PAUSED fixture 後驗 Agent／Team／Workflow Continue 與 Workflow background resume；附件 bytes 被模型實際解析及 image／video／audio 播放；正向 Approval／Schedule、Knowledge／Memory／Learning／Trace／Eval 資料；完整 GET query／DB／pagination 邊界、真實 TCP abort／request-log 隔離、鍵盤／125% zoom。新桌面 screenshot file export 無 Browser 支援寫檔 API；README 先以現行 9 個桌面目的地和明確的歷史截圖註記避免誤讀。Mobile polish 延後。
+
+## 收尾 checkpoint（2026-12-06；等待 ChatGPT browser 授權後續驗）
+
+- [x] 已部署的 `factory-agent-ui` image 為 `sha256:f1da34ea4ca9a21d6e337c3f862fdb059cda61902ea6d548a8c83ad17d63ed70`，Docker inspect 確認容器 `running`。`factory-agentos` 使用 `cletus/agno-agentos:3.2.1`，容器亦為 `running`（image ID `sha256:833882bc1e024e1acbc6ad9ce953c5b4b1bb0239451ea85f28a1ab17f8b013f2`）。本次只讀狀態檢查已確認兩個容器，不重啟或替換服務。
+- [x] AgentOS 已以既有 PostgresDb 與 durable Queue 啟用 Approvals、Schedules、Components、Service Accounts 及 `/queue/stats`。管理清單目前是成功空集合；沒有建立／解析 approval、建立或觸發 schedule、重排 queue job 或啟動模型 run。UI 的分頁安全摘要、按需 schedule history 與 Queue aggregate counts 已包含在 production build 並部署。
+- [x] API 契約及 OpenAPI inventory 已更新至 live 3.2.1 的 115 paths／147 operations／196 schemas；capability plan、README、實作紀錄與驗收證據均有 2026-12-06 最新狀態。
+- [x] ChatGPT in-app browser 已停在 `http://localhost:3000/` 的 Agent UI。畫面可讀到 AgentOS health `OK`／Agno `3.2.1`；Factory revision、Sessions、Pending work sources 與 Registered components 顯示 401，AUTH TOKEN 欄位尚未授權。瀏覽器 URL policy 明確拒絕 `file://`，因此無法由瀏覽器讀取 `.env`；已呼叫 browser authentication takeover，接續需由使用者在該 UI 欄位手動貼上 `pocs/agno/.env` 的 `OS_SECURITY_KEY` 並按 Save。憑證沒有寫入終端或文件。
+- [ ] 授權後先用 ChatGPT browser 重查 System Explorer 的 Approvals／Schedules／Components／Service Accounts／Queue；之後依能力計畫重驗 Team Stop 的取消畫面與 saved Run。最新取消 SSE 修正尚未做 Team live pass。不得將目前空集合當作正向資料驗收。
+- [ ] 其餘待辦依[能力計畫](agent-ui-capability-plan.md)追蹤：PAUSED Continue 與背景中斷／Resume；正向 Approval／Schedule／Queue fixture；Knowledge instance／內容；Memory／Learning／Trace／Eval 非空資料；完整 runtime GET/query／DB／pagination sampling；真實 TCP abort／request-log 隔離；125% zoom／跨頁鍵盤驗收及新版截圖匯出。Mobile polish 依使用者指示延後。
+
+## 接續點（2026-12-06；取消 SSE 錯誤呈現修正已部署）
+
+- [x] `useAIStreamHandler` 的 create／continue／resume 對 `RunCancelled` 與 `TeamRunCancelled` 分流：清除暫停／可恢復狀態與 event cursor，不走一般 `RunError` 的 message error 更新路徑。最新 image `sha256:b7783f3b7ff9ee036f5839984502089771a6c24eb65ed58d9063207886859ede` 已由 Docker inspect 確認為目前 `factory-agent-ui` 執行 image，容器狀態 `running`。
+- [x] 瀏覽器授權狀態已核對：目前 ChatGPT in-app browser 的 token 尚未輸入，授權 `/config` 回 401；先前 image 上 Team cancel 的資料庫 parent 狀態曾保存為 `CANCELLED`，但畫面顯示一般 stream error。不得把最新修正記成 Team Stop live pass。
+- [x] 以 AgentOS 容器中既有 OS_SECURITY_KEY 作唯讀狀態抽查，僅列 status／集合計數：`/config`、Agents、Teams、Workflows、Sessions、Memories、Learnings、Eval runs、Traces、Registry 回 200；Memories、Learnings、Eval runs、Traces 的 `data` 都是空陣列。Knowledge config 無 `db_id` 回 503、指定唯一 session DB 回 404。Approvals、Schedules、Components、Queue、Service Accounts 回 503。容器內 UI `/` 與 `/api/agentos/health` 都回 200。Token 與 API 記錄內容未輸出。
+- [ ] 待 ChatGPT in-app browser 輸入 `.env` 的 UI token 後，重做一次 Team Stop：確認 stream 以取消完成狀態結束、沒有通用 `Oops!` 錯誤呈現，並由精確 Run deep link／reload 確認 saved parent 為 `CANCELLED`。Token 不得寫入文件或終端輸出。其餘 paused Continue、background stream reconnect/reload catch-up、附件上傳與 saved media 仍依能力計畫追蹤。
+
+## 接續點（2026-12-06；管理 API 與唯讀列表已啟用並部署）
+
+- [x] AgentOS 原本將管理功能回 503 的原因是 `AgentOS(...)` 沒有傳入已使用的 PostgresDb。現在 `pocs/agno/app.py` 設定 `db=db`、`queue=QueueConfig(durable=True)`；queue 使用 AgentOS DB，scheduler 背景執行仍關閉。AgentOS 容器已重啟，Health HTTP 200。
+- [x] Authenticated read-only routes `/approvals`、`/schedules`、`/components`、`/service-accounts`、`/queue/stats` 均由 503 轉為 200；四個 paginated lists 的 `data` 現為 0 筆，Queue stats 為空 counts。`/queue` root 路徑回 404，實際 API 是 `/queue/stats`。
+- [x] Agent UI System Explorer 新增 Approvals／Schedules 列表、分頁與狀態、建立／解析時間等安全摘要；敏感的 approval context／requirements／tool args、schedule payload、schedule run input／output 不投影進畫面。Schedule history 依使用者點選才讀取最近 10 筆，能建立有 run/session/component 資料時的 Runs 深連結。Queue 面板顯示 aggregate counts，不讀取 queue run body。原 Queue status probe 改為 `/queue/stats`。
+- [x] Docker production build 通過 Next compile、lint／TypeScript、static generation；image `sha256:f1da34ea4ca9a21d6e337c3f862fdb059cda61902ea6d548a8c83ad17d63ed70` 已部署。容器內首頁及 `/api/agentos/health` 回 200；透過新版同源 UI proxy 的 `/config`、`/approvals`、`/schedules`、`/components`、`/service-accounts`、`/queue/stats` 回 200。
+- [ ] ChatGPT in-app browser 尚未輸入目前 tab 的 Token，授權 `/config` 仍回 401；最新 System 頁及空列表畫面待 browser 覆驗。沒有送出 approval resolution、schedule create／trigger／enable／disable、queue requeue 或 model run。
+- [ ] F14／F15 正向資料欄位及 schedule history 仍缺真實 fixture；管理清單目前 0 筆。Knowledge 未配置 `contents_db`：無 DB 指定回 503，唯一 session DB 指定後回 404，需有實際 Knowledge instance 與內容來源才能完成。
+
+## 新增接續點（2026-12-06；Agent Chat Stop 已 live 驗收並部署）
+
+- [x] **修正 Agent／Team root run identity。** `useAIStreamHandler` 的 create、continue、resume handlers 現在只從 mode 對應的 `RunStarted`／`TeamRunStarted` 取得 root run ID；已有 root ID 後只接受相同 ID，不讓巢狀 Team member／Agent events 覆寫 cancel target。先前 Agent Stop 的一次嘗試在舊 image 回 `Failed to fetch` 並讓 run 完成，沒有算作成功；此後的驗收在新 image 成功。
+- [x] **Agent Stop browser acceptance。** ChatGPT in-app browser 以有效同分頁 Token 建立一筆短 Agent Chat run，在生成期間按 Stop。Chat stream 停止，UI 顯示 `Run cancelled` 並提供精確 View run link；從該 link 進入 Runs，saved run detail 顯示 `CANCELLED`。重載同一 Runs 深連結後，Session、Run、DB filter 與 `CANCELLED` detail 都還原。沒有保留 run/session ID、提示或模型輸出。
+- [x] **Build／部署。** `agent-ui.patch` 重新從鎖定 fork base `817a009b3d7e407b17b48872f5bbf1c5055b5955` 產生。Docker production build 的 patch apply、Next compile、lint／TypeScript 與 static generation 全部通過。image `sha256:81ea3eab17584f99941e036b91c0f047342c9ab66cbfce530f1b107725bbefc4` 已以 `up -d --no-deps agent-ui` 部署；container 為 running，`/api/agentos/health` 回 HTTP 200。
+- [ ] **仍待 live 驗收。** Team Stop、Agent／Team／Workflow paused Continue、Chat background disconnect 後 UI Resume/reload catch-up、實際附件上傳與帶 media 的 saved Session 還原尚未驗。先前直接 AgentOS background resume probe 只證明 API resume，不替代 UI 驗收。
+
+## 新增接續點（2026-12-06；Chat DB deep link、Agent/Team stream 驗收已部署）
+
+- [x] **Chat `db_id` deep link 修正。** AgentOS 的 `/agents` list 對有配置 DB 的 Agent 回傳 `db_id`，但 Chat view 的全域 canonical query allowlist 未包含 `db_id`，故初始化／元件選取設定的 DB filter 會被立即清除，Session list 顯示「Select a session database」。Chat allowlist 已加入 `db_id`，切換 Agent／Team 時同步所選 entity 的 `db_id`，清除選取時移除 filter。
+- [x] **Agent Chat 實際對話及 saved history reload。** ChatGPT browser 透過同分頁 `.env` Token 送出一筆無外部工具指示的短訊息；UI 收到 Agent 完整回覆，Run ID link 出現。修正後 Chat URL 保留 Agent 的 DB ID，Sessions list 載入歷史；選取該 session 並重新整理後，user 與 assistant 兩則 saved message 正確還原。Token 未輸出或寫入紀錄。
+- [x] **Team delegation 實際驗收。** ChatGPT browser 對 Observability Team 要求 member 級簡短職責摘要並明確禁止外部服務／檔案／業務寫入。串流觸發 4 次 `DELEGATE_TASK_TO_MEMBER`，Team 回覆完成；精確 session 的 Team Runs 清單顯示 5 runs，選取本次 parent 後 detail 顯示 COMPLETED、8 messages、4 tool calls、35 events。Chat→Runs 深連結保留 Team type、component、session、run 與 DB filter；沒有記錄 ID、使用者提示或 output。
+- [x] **Build／部署。** `agent-ui.patch` 對鎖定 fork base `817a009b3d7e407b17b48872f5bbf1c5055b5955` 乾淨套用；Docker production build 的 Next compile、lint／TypeScript、static generation 通過。Image `sha256:de29c3ace4b5657301dee94891dd9bce65a3b7ec59647bcac24a7d23d37b610c` 已以 `up -d --no-deps agent-ui` 部署，只替換 Agent UI。未新增或執行測試。
+- [ ] **該 checkpoint 後續仍開放的項目。** Agent Stop 已由本文件最新接續點 live 驗收。附件與多媒體上傳／還原、Team Stop、Chat paused Continue、背景 stream disconnect 後 UI reconnect/reload catch-up，及 Workflow PAUSED continue 尚待驗收；Workflow create/cancel checkpoint 見下一節。
+
+## 新增接續點（2026-12-06；Workflow UI create/cancel identity 修正已部署）
+
+- [x] **ChatGPT in-app browser 實際 create 與 cancel。** 在 Software Delivery 的 PAY-482 `ready` launcher 檢視完整預覽後，由使用者明確操作 Run once 建立一筆 Workflow；串流進行時按 `Cancel this run`。唯讀 AgentOS API 確認 Workflow parent 已保存在所選的 Team-typed session，狀態為 `CANCELLED`。沒有 approve、publish 或 deploy；不保存 run/session ID、訊息內容或模型輸出。
+- [x] **修正並驗證 parent/child event identity。** 首次 live browser stream 暴露巢狀 Agent／Team SSE events 可把 Run ID 與 status 誤套到 Workflow parent，造成深連結 404／狀態未確認。Workflow root identity 現只由 authoritative Workflow API response 或五種精確 Workflow lifecycle event 更新；child events 仍顯示在近期 event 摘要，但不能覆寫 root ID/status/session。取消後重載原始精確 session/run URL，Browser 顯示已保存的 `CANCELLED` parent、58 events 與 Run Details，不再回 404。
+- [x] **Build 與部署。** 基於鎖定 fork 的完整 37-file patch 通過 Docker production build（patch apply、Next compile、lint／TypeScript、static generation）。Agent UI image `sha256:0c02584dab7f0794cea05db60ad98592c14049fb9d1497abe87843b0426932b6` 已以 `up -d --no-deps agent-ui` 部署，Docker inspect 顯示 container running；AgentOS 未重啟。未新增或執行測試。
+- [ ] **F08 其餘狀態仍待 live 驗收。** 尚未從 UI 親自確認 PAUSED Workflow continue 或 Agent／Team continue、背景中斷後 UI Resume/reconnect 與 tab reload catch-up；目前可用 PAY-482 `ready` browser 操作只覆蓋 create、stream cancel、saved status 與 parent deep-link reload。
+
+## 新增接續點（2026-12-06；Workflow Sessions 合併與 Run ID browser 驗收）
+
+- [x] **根因已由唯讀資料比對確認。** AgentOS `/sessions?type=workflow` 依 `agno_sessions.session_type` 篩選；資料庫有 42 個不同的 Workflow run session IDs，其中 32 筆 session row 標記為 `workflow`、10 筆標記為 `team`，沒有缺少 session row。這解釋 Workflow run 可由該 Session 的 Runs GET 查到，卻不出現在 `type=workflow` Sessions list 的現象。沒有輸出或保存 ID、run data、prompt 或 model output。
+- [x] **Runs Explorer 已恢復跨型別 Workflow Sessions。** Workflow 模式同時載入 `workflow`、`agent`、`team` session lists，選出 `workflow_id` 與目前 Workflow 相同的跨型別列，依 session ID 去重、按建立時間排序後套用 UI 分頁，並明確標示 runs 儲存在 Agent／Team session。維持同一 type／DB 的精確 Run deep-link fallback。
+- [x] **Live API acceptance。** Software Delivery 的 `GET /sessions?type=workflow&component_id=software-delivery` 回 16 列；Agent／Team 清單中的相關列另有 6 筆 Team sessions，六筆皆有 `workflow_id=software-delivery`，且各自的 `GET /sessions/{id}/runs?type=workflow` 都回傳對應 Workflow run。same-origin UI proxy 授權 GET 驗證合併後 22 個唯一 sessions；未授權 GET 回 HTTP 401。`.env` 的 `OS_SECURITY_KEY` 只在 request header 使用，未列印或寫入紀錄。
+- [x] **Production build 與部署。** 固定基底 `817a009b3d7e407b17b48872f5bbf1c5055b5955` 上的 37 檔 `agent-ui.patch` 通過乾淨 worktree apply check。Docker production build 的 patch apply、Next 編譯、lint／TypeScript 和 static generation 均通過；新 image `sha256:feb9173d5f89773f1b65db27ba35e99f95b2da43dda9486d26dbfaead3ba2bdc` 已以 `up -d --no-deps agent-ui` 部署，只替換 Agent UI。Agent UI 與 AgentOS 容器維持 running；既有 orphan containers 未移除。
+- [x] **同分頁授權與 Run ID reload 已修正。** AgentOS key 僅寫入 `sessionStorage`；Run detail 查詢等 session／run list 完成後再執行。Docker production build 通過 Next compile、lint／TypeScript 與 static generation；image `sha256:2a7955fab7bf6e5e301d170fbf71ea51b068ae36da94c08b1ffd9fea9f13e3a8` 已只更新 Agent UI。ChatGPT browser 重整後 token 保持遮罩，授權資料與精確 Run detail 自動恢復。
+- [x] **ChatGPT browser 已驗 F07 合併 UI。** Software Delivery Runs 顯示 22 筆／5 頁；跨型別列標示 Workflow runs 儲存在 Team session，所選 session 載入 6 筆 Workflow runs。選取 session／run URL 經 browser reload 後，Runs 清單與 Run detail 恢復。
+- [x] **Workflow launcher preview 與 UI create/cancel 已驗。** 預覽選取 PAY-482 `ready` 的 work item/scenario 與完整訊息後，本 checkpoint 已由 UI 明確建立一次 run 並在 streaming 時取消；parent 保存為 `CANCELLED`，正確 reload 與 root/child event 修正的詳細證據見最新接續點。
+- [ ] **F08 其他 lifecycle 仍待驗。** PAUSED continue、background resume/reconnect 與 reload catch-up 仍需 live acceptance。其他資料／服務／裝置缺口依[能力計畫](agent-ui-capability-plan.md)追蹤。
+
 ## 接手續作（2026-12-06；Agent UI 精確 Run 深連結修正已部署）
 
 - [x] Docker CLI 已以 `docker compose -f pocs/agno/docker-compose.yml up -d --wait --no-build` 啟動預設 POC；Compose health wait 完成，未重建 images、未移除既有 fixture/dev orphan containers。AgentOS、Agent UI、Agno DB、Langfuse DB／Redis／ClickHouse／MinIO 等健康狀態可由 `docker compose ... ps --all` 查得。

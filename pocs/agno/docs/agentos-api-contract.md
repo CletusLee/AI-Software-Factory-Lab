@@ -1,15 +1,39 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
-最後更新：2026-12-06（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
+最後更新：2026-12-07（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
 
 ## 快照摘要
 
-- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；95 paths、136 HTTP operations、164 schemas（含本機 Factory `/factory/catalog` 與 `/factory/work-items` extensions）。
+## 3.2.1 live lifecycle／attachment acceptance (2026-12-07)
+
+ChatGPT in-app browser acceptance confirmed Team Stop is rendered as `Run cancelled` and that the exact saved parent remains `CANCELLED` after opening and reloading its Runs deep link. An Agent background run recovered after a Chat tab reload using its saved run/session URL and `Resume stream`; it completed with a saved `COMPLETED` run. The run response used two local read-only tools, so this is UI reconnect acceptance only.
+
+A synthetic 87-byte `text/plain` attachment was submitted through Agent Chat. AgentOS accepted the multipart request; the user message and saved Run input showed the filename, and selecting the saved Session again restored the attachment metadata chip. The model did not echo file content and called two local read-only tools. This confirms upload transport and saved UI metadata restoration, not that the model parsed the bytes. No IDs, prompt, output, attachment body, or key were retained; the local fixture was removed.
+
+The saved Run's `input_media.files` item also included inline string `content` for this text fixture. The UI now preserves inline content up to 4 MiB and restores the saved file as a download link after a page reload. An authenticated GET to `/sessions/{session_id}/media/{storage_key}` returned HTTP 503 because no media storage is configured in this deployment. No API schema changed; image／audio／video playback and model parsing remain unverified.
+
+A GET-only authenticated status census covered Agent (13 sessions／19 runs), Team (17／31), and Workflow (32／74; including Workflow runs stored under Team sessions). Aggregate statuses were Agent 1 CANCELLED／18 COMPLETED, Team 6／25, Workflow 6／68. No PAUSED, PENDING, or RUNNING run was available to test Continue or Workflow background resume. The census printed only counts and did not retain record identifiers or bodies.
+
+## 3.2.1 Chat cancellation SSE interpretation (2026-12-06; live rechecked 2026-12-07)
+
+AgentOS Agent／Team streams include terminal `RunCancelled`／`TeamRunCancelled` events. The deployed UI treats these as cancellation completion in create／continue／resume handlers, clears paused/recoverable state and the reconnect cursor, and avoids routing them through generic streaming error-message state. This is a client-side event interpretation change; no AgentOS endpoint, request schema, or response schema changed. Image `sha256:b7783f3b7ff9ee036f5839984502089771a6c24eb65ed58d9063207886859ede` is running. The 2026-12-07 browser pass on this deployment confirmed Team Stop shows `Run cancelled` and the saved parent remains `CANCELLED` after a deep-link reload; see [current acceptance evidence](agent-ui-verification-evidence.md#2026-12-07-chatgpt-in-app-browser-lifecycle-and-system-verification).
+
+- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；115 paths、147 HTTP operations、196 schemas（含本機 Factory `/factory/catalog` 與 `/factory/work-items` extensions，以及已啟用的 management／queue routes）。
 - **歷史基線：** Agno 2.9.0；OpenAPI 1.0.0；75 paths、112 HTTP operations。後續路由 inventory 僅供 v2 比較，不能代表目前部署。
-- 3.2.1 live 全部 136 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extensions，不能當作上游 AgentOS package 的原生路由清單。
+- 3.2.1 live 全部 147 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extensions，不能當作上游 AgentOS package 的原生路由清單。
 - Security schemes：HTTPBearer。Agno runtime 仍可能以 middleware 保護未在 operation 上宣告 security 的路由；下表的 OpenAPI 欄位不取代實際 HTTP 驗證。
 - AgentOS 使用 PostgresDb，compose 掛載 Factory definitions；POC Langfuse OTel exporter 已啟動。
 - 對照功能代碼：F02 對話 · F03 Agents · F04 Teams · F05 Workflows · F07 Sessions/Runs · F09 Knowledge · F10 Memory/Learnings · F11 Traces · F12 Metrics · F13 Evaluations · F14 Approvals · F15 Schedules · F16 System。各頁完整規格見 agent-ui-capability-plan.md。
+
+## 3.2.1 pre-configuration availability diagnosis (2026-12-06)
+
+Authenticated GETs were issued from inside the running `factory-agentos` container. `/config`, `/agents`, `/teams`, `/workflows`, `/sessions`, `/memories`, `/learnings`, `/eval-runs`, `/traces`, and `/registry` returned HTTP 200. The response `data` arrays for `/memories`, `/learnings`, `/eval-runs`, and `/traces` each contained zero records. `/knowledge/config` without `db_id` returned 503; with the sole configured session DB it returned 404. `/approvals`, `/schedules`, `/components`, `/queue`, and `/service-accounts` returned 503. These are endpoint availability/data-state observations only; no record body was emitted. The 200 empty responses, Knowledge 404/503 states, and management-route 503 states have different meanings and must remain distinct in UI copy.
+
+## 3.2.1 management and durable queue routes enabled (2026-12-06)
+
+The 503 responses above were caused by the AgentOS constructor omitting its existing `PostgresDb`. The POC now passes `db=db` to `AgentOS` and configures `QueueConfig(durable=True)`, using the same DB for the durable queue. The background scheduler runner remains disabled, so enabling `/schedules` routes does not start schedule execution. The AgentOS process was restarted; authenticated GETs to `/approvals`, `/schedules`, `/components`, `/service-accounts`, and `/queue/stats` now return HTTP 200. The four paginated lists are currently empty; queue counts are empty. `/queue` returns 404 because the valid stats route is `/queue/stats`.
+
+The refreshed OpenAPI now has 115 paths, 147 HTTP operations, and 196 component schemas; [the operation inventory](agentos-api-openapi-3.2.1.md) was regenerated from this runtime. Agent UI reads approval and schedule lists with page/limit, renders only safe status/target/timestamp fields, and fetches the latest 10 schedule runs only when requested. It does not render approval context, requirements, tool args, schedule payload, or run input/output. No write operation was sent. Knowledge remains unavailable because this AgentOS has no `Knowledge(contents_db=...)` instance: `/knowledge/config` returns 503 without a DB selector and 404 for the sole session DB.
 
 ## 3.2.1 live contract checks
 
@@ -22,9 +46,11 @@
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
-| `GET /approvals`, `/schedules`, `/components`, `/queue`, `/service-accounts` | 503 with a valid local token | The operations are unavailable in this deployment; a 503 is not an empty collection. |
+| `GET /approvals`, `/schedules`, `/components`, `/service-accounts` | 200 with a valid local token | Routes are enabled by `AgentOS(db=db)`; their current paginated lists are empty (`data: []`). |
+| `GET /queue/stats` | 200 with a valid local token | Durable queue is enabled with `QueueConfig(durable=True)`; current counts are empty. `/queue` itself returns 404. |
+| `GET /knowledge/config` | 503 without `db_id`; 404 for the only session DB | No Knowledge instance with a `contents_db` is configured in this AgentOS. |
 | `GET /registry?limit=100` | 200 with a valid local token | Returns 69 registry records on one page. The UI requests smaller pages for its paginated view. |
-| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 95 paths, 136 HTTP operations, and 164 component schemas, including the local Factory extensions. |
+| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 115 paths, 147 HTTP operations, and 196 component schemas, including the local Factory extensions and enabled management/queue routes. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
 
 ## 3.2.1 Workflow work-item run acceptance (2026-12-06)
@@ -33,7 +59,41 @@
 
 With a caller-supplied unique `session_id`, the ready request returned HTTP 200 and 3,765 SSE frames (16 step starts/completions, 15 Agent completions, 1 Team completion, no RunError). Exact-session `GET /sessions/{session_id}/runs?type=workflow` returned the matching parent as `COMPLETED`. The saved run has two top-level step results; the Readiness condition contains nested execution. Isolated candidate evidence reports baseline `EXPECTED_FAIL` and candidate `PASS`, exit code 0. The final workflow gate remains `UNKNOWN` pending human review; no approval or release operation was submitted.
 
-The same exact parent was not present in `GET /sessions?type=workflow&limit=100` (total_count 32; newest listed timestamp `2026-12-06T03:52:39Z`), even though the exact-session Runs GET returned it. A later authenticated census returned 8 Agent, 13 Team, and 32 Workflow sessions with the type filters matching their requested types, so cross-type filtering does not explain the missing Workflow parent. This session-list discrepancy is unresolved; direct run lookup and session enumeration should be tracked separately. No run/session IDs, prompts, or model output are retained here.
+At the initial acceptance check, the exact parent was not present in `GET /sessions?type=workflow&limit=100` (total_count 32; newest listed timestamp `2026-12-06T03:52:39Z`), even though the exact-session Runs GET returned it. The later aggregate reconciliation below explains the list behavior. The identity of that particular historical parent remains uncorrelated because its ID was not retained. No run/session IDs, prompts, or model output are retained here.
+
+## 3.2.1 Workflow runs in AgentOS sessions of another type (2026-12-06)
+
+AgentOS `GET /sessions?type=...` filters indexed session rows by `agno_sessions.session_type`; it does not search for any matching run type within every session. A session row typed `team` can therefore contain Workflow run records that remain retrievable through `GET /sessions/{session_id}/runs?type=workflow`.
+
+A read-only database aggregate found 42 distinct session IDs in Workflow run rows: 32 had a matching `session_type=workflow` row and 10 had a `session_type=team` row. No Workflow run session was missing its session row. This reconciles the earlier API result of 32 Workflow sessions without indicating a lost database index. The authenticated Session census remained 8 Agent, 13 Team, and 32 Workflow rows, with each filter returning its requested session type.
+
+For `software-delivery`, `GET /sessions?type=workflow&component_id=software-delivery` returned 16 rows. The unfiltered Team Sessions list contained six rows with `workflow_id=software-delivery`; all six returned their matching Workflow runs from the exact-session Runs GET. The deployed Runs Explorer now unions matching Agent/Team session metadata with the selected Workflow's own typed Sessions, deduplicates by session ID, sorts and paginates the result, and labels the session's stored type. A same-origin proxy check returned 16+6=22 unique sessions; the no-Authorization request returned 401.
+
+ChatGPT in-app browser acceptance confirmed the same 22-session union across five pages, including a Team-typed row whose Workflow runs loaded in the detail view. The exact selected session/run URL restored its Run detail after browser reload. Agent UI keeps the authorization token in tab-scoped `sessionStorage` for that reload; the AgentOS API contract and type-specific filtering remain unchanged. The Workflow launcher preview was verified with PAY-482 `ready`, but no new create-run request was submitted.
+
+The historical PAY-482 ready parent cannot be individually matched to a cross-type row because its ID was not retained. No IDs, session contents, prompts, or model output were recorded in this reconciliation.
+
+## 3.2.1 Workflow UI create/cancel verification (2026-12-06)
+
+The ChatGPT in-app browser submitted one explicit PAY-482 `ready` Workflow run through the deployed Agent UI and cancelled it while streaming. The selected Team-typed session's read-only `GET /sessions/{session_id}/runs?type=workflow` returned the saved Workflow parent with status `CANCELLED`. No approval, publish, or deploy operation was submitted, and no identifiers, prompts, or outputs were retained.
+
+The live stream also confirmed that nested Agent/Team lifecycle events carry child run identities. The UI now updates the Workflow root run ID/status only from an authoritative Workflow API response or exact Workflow lifecycle event; this is a client-side event interpretation fix and does not change the AgentOS API contract. After deploying image `sha256:0c02584dab7f0794cea05db60ad98592c14049fb9d1497abe87843b0426932b6`, reloading the original session/run URL displayed the saved CANCELLED parent details and 58 events without a 404.
+
+This check does not verify Workflow PAUSED continuation, background resume/reconnect, or Agent/Team Chat browser operations. The earlier browser checkpoint below documents the launcher preview before this create/cancel pass.
+
+## 3.2.1 Agent/Team Chat browser acceptance (2026-12-06)
+
+The ChatGPT in-app browser submitted one short Agent message and one Observability Team request through the Agent UI. The Agent response was displayed and its saved user/assistant history restored after selecting the Session and reloading. The Team stream completed after four `DELEGATE_TASK_TO_MEMBER` calls; the saved Team parent was `COMPLETED` and its UI Run detail reported eight messages, four tool calls, and 35 events. No IDs, prompts, or output were retained.
+
+This browser acceptance exposed a Chat URL bug: Chat's canonical query allowlist removed `db_id`, so the Sessions view could not query persisted history even when the selected Agent had an attached DB. The allowlist now preserves `db_id`, and component selection synchronizes the selected Agent/Team DB. This changes only client URL state; AgentOS endpoint schemas and request contracts are unchanged. Image `sha256:de29c3ace4b5657301dee94891dd9bce65a3b7ec59647bcac24a7d23d37b610c` contains the fix.
+
+That earlier browser pass did not exercise Agent/Team cancellation, attachment upload/media restore, background disconnect/reconnect, or paused-run continuation. Agent cancellation was verified separately below; the other behaviors remain open.
+
+## 3.2.1 Agent Chat Stop and saved-run identity (2026-12-06)
+
+The deployed UI captures the Agent root run ID from `RunStarted`, or the Team root run ID from `TeamRunStarted`, in each create/continue/resume stream. Once captured, a different nested member event ID does not replace the root ID used by the corresponding AgentOS cancel endpoint. This is a client-side identity guard; the AgentOS OpenAPI request/response contract did not change.
+
+In ChatGPT's in-app browser, one short Agent Chat run was stopped while streaming. The UI showed `Run cancelled`; its exact View run link opened Runs detail with status `CANCELLED`. Reloading the same `session_id`/`run_id` URL preserved the selected database and the saved `CANCELLED` status. A Stop attempt on the older image had failed with `Failed to fetch`; it was not counted as a pass. The corrected image `sha256:81ea3eab17584f99941e036b91c0f047342c9ab66cbfce530f1b107725bbefc4` is deployed. This verifies Agent cancellation only; Team cancellation, paused continuation, and browser disconnect/reconnect remain unverified.
 
 ## 3.2.1 Agent/Team paused-run continuation contract (2026-12-05)
 
