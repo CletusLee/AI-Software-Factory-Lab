@@ -6,8 +6,8 @@
 
 ## 2026-12-07 進度補記
 
-- [x] F13 功能面補齊：AgentOS 增加 Bearer 保護的 read-only Langfuse dataset run 清單／詳情 API；Observability → Evaluations 加入 A/B run 選擇、以 dataset／target／dimension／split／agent 範圍配對、按 dataset item ID 對照輸入／評審答案／實際輸出／score 與理由／版本／trace，含單側結果、版本差異提示、數值 paired mean／B−A delta 及 categorical 分佈。選擇寫入 URL；頁面不建立 dataset、不執行評估。Docker production build 通過並部署 image `sha256:172ae5bdf73e272a6f6b3c2a77d89da41205edba05366c3313c5e90dce094bf2`；HTTP same-origin proxy 授權查詢回 200／0 datasets／0 matching runs。Langfuse v3.227.1 有 0 datasets，Experiments API 回 404（僅 v4 write mode 提供）；正向 A/B 資料驗收仍待資料，F13 主項不勾選。
-- [ ] 本輪沒有在瀏覽器輸入 key；ChatGPT in-app browser 顯示 `NO TOKEN SET`，因此未以可見 UI 驗證授權後的成功空狀態或實際比較列。Container-side API／same-origin proxy 已帶 `.env` key 驗證，key 未輸出或寫入文件。
+- [x] F13 實作與 deterministic 正向驗收：AgentOS 提供 Bearer 保護的唯讀 Langfuse dataset run 清單／詳情 API；Observability → Evaluations 依 dataset／target／dimension／split／agent 配對，按 dataset item ID 對照輸入、expected／actual output、scores／comments、provenance、traces，保留單側結果並提供數值／類別摘要及 URL 選擇。Docker production image `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6` 已部署。`agno-factory-review-gate` 有兩個 A/B runs；兩側各 2 cases，合計 8 score records 與 4 trace links，容器內清單／詳情 GET 均回 200。這是直接呼叫本機 gate 的 deterministic benchmark，沒有模型呼叫或 Agno run ID。F13 主項仍未完成：model-backed Testing A/B、Agno run／trace 關聯與採用決策尚待驗。
+- [x] 2026-12-07 使用者重新輸入 token 後，在最新 production image 的 ChatGPT in-app browser 驗到遮罩 token、兩個 paired cases、scores／comments／outputs 與四個 trace links；provenance 顯示 `Configured model` 及巢狀欄位數量，展開可讀 runtime versions、model parameters、scenario revision 與 Langfuse image IDs。沒有保存 token 或截圖。
 - [x] 將 AgentOS `input_media.files[].content`（最多 4 MiB）保留至 Chat 訊息；有 inline content 的一般附件以 data URL 下載連結呈現。生產 Docker image `sha256:172ae5bdf73e272a6f6b3c2a77d89da41205edba05366c3313c5e90dce094bf2` 建置成功，production compile／lint／TypeScript／static generation 通過；部署後 Agent UI health HTTP 200。
 - [x] ChatGPT in-app browser 重載 saved Agent Session 後，87-byte 合成 `text/plain` 附件已還原為可下載連結；無需再次上傳。現行桌面側欄確認為 9 個入口（Overview、Chat、Workflows、Agents、Runs、Tools、Data、Observe、System）。
 - [ ] 現行桌面導覽截圖已在瀏覽器畫面檢視，但 browser URL policy 拒絕將截圖匯出至 repo；README 已標記舊圖為歷史資料，待取得支援的截圖匯出方式後補入。AgentOS media GET 目前 HTTP 503（未配置 media storage），因此 inline image／audio／video 播放及模型解析附件 bytes 尚未驗。
@@ -109,7 +109,7 @@
 
 ## 功能清單與逐頁驗收
 
-每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F02 已於 ChatGPT browser 驗 Agent 與 Team 實際 stream、Team delegation 和保存對話重載。F08 已有明確 UI Workflow create/cancel、保存後 parent identity／狀態與精確 Runs 詳情 reload；PAUSED continue 和 background reconnect UI 仍待驗。F13 現有原生 Evals 唯讀清單與本機實驗 runner，但尚無已執行的 Langfuse A/B 結果。下方階段表記錄已交付的子項與剩餘驗收。
+每項是一個可獨立驗收的頁面或頁籤。「可用」以所選部署、資料庫與使用者的實際回應判斷。F01 的 Overview 已驗 DB reload、canonical URL／Browser Back、逐來源 401／Retry／恢復、成功空 state 的合成 fixture，以及 Approvals／Queue 的實際設定不可用狀態；目前真實部署有近期 sessions，沒有 production empty response 可觀察。F03～F05、F07～F17 的完整交付依各項缺口追蹤；F06 的唯讀 Tools／Skills／Models 目錄、schema、反向查詢及 29/29 runtime components 覆蓋已完成。F02 已於 ChatGPT browser 驗 Agent 與 Team 實際 stream、Team delegation 和保存對話重載。F08 已有明確 UI Workflow create/cancel、保存後 parent identity／狀態與精確 Runs 詳情 reload；PAUSED continue 和 background reconnect UI 仍待驗。F13 現有原生 Evals 唯讀清單與 A/B comparator；review-gate deterministic pair 已有 Langfuse runs，model-backed Testing A/B／Agno run 關聯仍待驗。下方階段表記錄已交付的子項與剩餘驗收。
 
 - [x] **F01 總覽與能力**　工作區名稱、版本、Agents／Teams／Workflows 數量、最近 Runs、需處理項目。各區可獨立重試。
 
@@ -241,8 +241,8 @@
   資料與驗收：使用 Langfuse dataset run 取得 A/B 結果，依 dataset、item、split、比較維度與對應試次配對，列出不相符的案例／程式／模型版本，缺一側則保留單側結果。Agent 或 Workflow 有回傳才連 Agno run；review-gate 是本機 gate 評估，可以只有實驗 trace。開放的案例輸入與評審答案各自授權，聊天與執行輸入不帶 holdout 答案。[A/B 規劃與現況](langfuse-ab-evaluation.md)
   - [x] 新增 Observability → Evaluations 唯讀頁：`GET /eval-runs` 支援所選 DB、evaluation type、component type／ID、model ID 與分頁；清單可用 `/eval-runs/{id}` 載入詳情，輸入及結果 JSON 預設收合。頁面不提供 eval create／run 動作，也不製造分數。
   - [x] 在本機 AgentOS 3.2.1 對所選 DB 實查 `GET /eval-runs?limit=10&page=1` 為 HTTP 200、0 筆，meta 為 page 1／total_count 0／total_pages 0；ChatGPT in-app browser 顯示成功空狀態、1 頁、Token 遮罩。生產 build／部署 image `sha256:9d41d8585e5e3828a11217bd638589789df10529278eb06539001f8ceb20f245` 已在該頁確認 Filter 為深色 outline。
-  - [x] 2026-12-07 部署 read-only A/B runs list/detail API 與 paired comparison UI，提供 URL run selection、item pairing、score/comment、provenance、trace／Agno run links、缺一側保留和數值／類別摘要；production image `sha256:172ae5bdf73e272a6f6b3c2a77d89da41205edba05366c3313c5e90dce094bf2`。僅驗授權 API／proxy 的成功空集合；browser token 未輸入，非空 UI／正向 A/B 尚待驗。
-  - [ ] 目前沒有原生 eval-run 資料，也沒有驗證過的 Langfuse dataset run；因此無法在真實輸出上比對 A／B、評分理由、定義／模型版本、Agno run 與 trace。完成條件仍需一次經授權且可重查的實驗結果；不以 JSON fixture 假扮已執行結果。
+  - [x] 2026-12-07 部署 read-only A/B runs list/detail API 與 paired comparison UI，提供 URL run selection、item pairing、score/comment、provenance、trace／Agno run links、缺一側保留和數值／類別摘要；最新 production image `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6`。ChatGPT in-app browser 已驗到非空 paired A/B 案例與新版 provenance 摘要／JSON disclosure。
+  - [ ] 目前沒有原生 AgentOS eval-run 資料或 model-backed Testing A/B runs。review-gate pair 是執行過的 deterministic gate benchmark，已驗案例輸出、score／comment、provenance 與 Langfuse traces，但沒有模型行為或 Agno run ID；仍需完成 Testing A/B 與 AgentOS run／trace 關聯，才能比較模型／skill 效果及決定採用組合。
 
 - [ ] **F14 Approvals／HITL**　列待處理、已處理、發起者、動作、依據與關聯 run。Agno 原生可續跑的 paused run 與 POC 業務審查各有狀態文字。
 
@@ -350,8 +350,8 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   - [x] 依 live OpenAPI 確認六個 `/os/metrics/*` operation，實查 5 個成功資料端點及 users 未配置的 503，並已整合至 Observability Metrics UI。Image `sha256:c2f78c7…` 的 `/os/metrics/runs` 單日 1 run／100% success 顯示 0% failure；零 runs 顯示 0 與 `N/A` failure。`/metrics` 單日有 1 row、0 tokens，另一日期為空資料。2026-11-22 mock 已驗 2 runs／0% success 的 failure-rate 呈現及缺失 `total_tokens` 欄位時不估算。同版 AgentOS source 顯示兩種 Metrics API 的 date endpoints 為 inclusive calendar days；真實失敗 run 與其他 timezone 語義仍待驗。[驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)
 - [ ] **P2.3 上線 F13。** 原生 eval-run 用自己的類型及結果。Factory A/B 使用 [案例](../evals)、[runner](../native_experiment_run.py) 和 [實驗交接](langfuse-ab-evaluation.md)。公開的 fixture 與已執行 dataset run 分開；同一案例能依 variant、版本、run 與 trace 比對。Langfuse 尚無已驗證結果時顯示現況。
   - [x] 原生 Evals 列表／篩選／分頁／詳情已接到 AgentOS 3.2.1；live GET 成功空集合與 UI 狀態已驗。這不驗證任何寫入 operation。
-  - [x] 2026-12-07 新增只讀 Langfuse A/B comparator 與 `/factory/experiments/runs`、`/factory/experiments/runs/{dataset_name}/{run_name}`；UI 依 dataset／target／dimension／split／agent 配對 item ID，顯示雙側／單側輸出、score comment、版本、trace 與可用 Agno run。程式已部署；正向結果資料與 run／trace correlation 尚待實際 dataset run。
-  - [ ] 2026-12-07 唯讀查詢 Langfuse v3.227.1：datasets 0、traces 17,373；`/api/public/experiments` 回 404，因該 API 僅在 v4 write mode 提供。尚無已執行 dataset run、score 或 AgentOS run／trace 關聯；本輪未建立 dataset、執行評估或呼叫模型。
+  - [x] 2026-12-07 新增只讀 Langfuse A/B comparator 與 `/factory/experiments/runs`、`/factory/experiments/runs/{dataset_name}/{run_name}`；UI 依 dataset／target／dimension／split／agent 配對 item ID，顯示雙側／單側輸出、score comment、版本、trace 與可用 Agno run。deterministic review-gate A/B 已有 2 paired cases、scores、provenance 與 trace links；model-backed Testing run／Agno run correlation 尚待驗。
+  - [x] 2026-12-07 Langfuse v3.227.1 的 deterministic review-gate dataset 查到 2 runs；授權 list/detail 均回 200，合計 4 cases、8 score records 與 4 trace links。`/api/public/experiments` 回 404（該端點需 v4 write mode）；這兩個 runs 不呼叫模型，也不建立 AgentOS run／trace 關聯。
 - [x] **P2.4 完成覆蓋盤點。** 已核對模型、工具、Skills、DB、介面與整合的頁面歸屬，21 個唯一標準 OpenAPI tags 與當時 5 個 POC Factory extension operations 均有對照；現行 inventory 新增兩個 experiment-run operations，共 7 個 Factory operations。Tag family 狀態分為可讀得資料、成功空集合、未配置、只確認路由及 disabled 503；逐 operation 的完整 runtime query／DB／pagination sampling 仍由 P0.3 追蹤。Langfuse trace→run 關聯與外部 outage isolation 是 F16／V04b 的驗收缺口，不屬於覆蓋盤點，見下方續列；Backstage Catalog Graph 已另列驗收結果。
   - [x] F16 System Explorer 已在 Docker 的 Agno 3.2.1 環境完成桌面覆驗。顯示 health、runtime 版本、元件數、session DB、模型摘要、interfaces、Factory revision、六個管理路由的 HTTP status，以及三個外部健康端點狀態與時間。無 Token 時管理路由為 401；使用者輸入 Token 後前五個 management routes 為 503、Registry 為 200；外部探測為 200。[3.2.1 驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)
   - [x] F17 Registry 已由單純狀態探測擴充成只讀清單；production image `sha256:0052fa5430b7eed45fc2d78eb0e29f04f71c7cb76c57252fb28eb7927ade7967` 的 ChatGPT browser 驗收讀到 69 筆／7 頁，翻至第 2 頁可見不同資料；`team` 篩選為 3 筆、`Governance` 名稱搜尋為 1 筆，Clear 還原 69 筆／7 頁。畫面只顯示白名單摘要，未保存 registry names／IDs。
@@ -376,7 +376,7 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   | Components | F17 | 無 Authorization 回 401；帶 Authorization 的 GET 回 503 並含 configuration-dependent `detail`。沒有管理 UI；不能將此 503 解讀成成功空集合。 |
   | Core | F01／F06／F16 | `/config`、`/info` 已讀；支援 Overview、目錄與 System 摘要。 |
   | Database | F16／F17 | migration operations 只確認路由；沒有 UI 或 migration 操作驗收。Session DB 選項來自 `/config`。 |
-  | Evals | F13 | `GET /eval-runs` 已授權實查 200／0 items，並由新 Evals UI 顯示成功空狀態；create/detail/update/delete 的非空資料與寫入行為未驗。POC runner／公開 fixtures 存在，但沒有 Langfuse dataset run、A/B score 或 trace correlation。 |
+| Evals | F13 | `GET /eval-runs` 已授權實查 200／0 items，並由新 Evals UI 顯示成功空狀態；create/detail/update/delete 的非空資料與寫入行為未驗。Langfuse review-gate pair 有 8 score records 與 trace links；model-backed Testing runs／AgentOS run correlation 仍開放。 |
 | FileSystem | F02／F17 | OpenAPI 為 4 個唯讀 GET：entries／files／search／content，search 的 `query` 與 content 的 `path` 必填，且需 namespace 或 agent_id。未指定 scope 的 `/filesystem/files` 回 200／空陣列；帶 `agent_id=factory-09` 的四個 route 均回 404 `This agent does not have a filesystem`，不代表成功空內容。 |
   | Health | F01／F16 | `/health` 實測 200；Overview 與 System 可讀。 |
   | Knowledge | F09 | `/knowledge/config`、`/knowledge/content` 未帶 `db_id` 回 503；指定已選 DB 後回 404，符合沒有可用 Knowledge instance。沒有內容／搜尋結果；UI 已呈現未配置狀態。 |
@@ -392,7 +392,7 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   | Teams | F04／F07／F08 | Team detail 與 Team Runs 有抽驗；執行及控制操作尚未驗。 |
   | Traces | F11 | Traces／session stats 成功回 0；未知 trace 404 已驗。真實 trace detail 與正向 run 關聯未驗。 |
   | Workflows | F05／F07／F08 | Workflow definition、sessions／runs／detail 已抽驗；run controls 已實作，但送出、續跑、取消與 resume 的 POST response 尚未驗。 |
-  | POC Factory extension（無 tag） | F01／F03～F06／F13 | `/factory/revision`、`/factory/catalog`、Agent／Team／Workflow definitions，以及 read-only `/factory/experiments/runs` 清單／詳情已實作。Catalog 與 experiment-run routes 無 Token 401；有 token 的 experiment list 回 200、目前為空。 |
+| POC Factory extension（無 tag） | F01／F03～F06／F13 | `/factory/revision`、`/factory/catalog`、Agent／Team／Workflow definitions，以及 read-only `/factory/experiments/runs` 清單／詳情已實作。Catalog 與 experiment-run routes 無 Token 401；有 token 的 experiment list 回 200、目前回傳兩個 deterministic runs。 |
 
 ### P3　按實際需求開放操作
 

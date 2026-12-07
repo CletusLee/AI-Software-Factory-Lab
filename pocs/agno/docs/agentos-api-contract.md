@@ -6,7 +6,7 @@
 
 - 目前 runtime 為 Agno 3.2.1、OpenAPI 3.1.0：117 paths、149 HTTP operations、196 schemas。POC Factory extension 包含 catalog、definitions、work-items 與 read-only experiment-run routes。
 - `/factory/experiments/runs` 及詳情路由沒有 OpenAPI operation-level security 宣告；AgentOS middleware 實際要求 Bearer，無 Authorization 回 401，授權清單回 200。
-- 本機 Langfuse 為 v3.227.1；目前有 0 datasets、17,373 traces。`/api/public/experiments` 回 404；此 Experiments API 需 Langfuse v4 write mode。本輪沒有建立 dataset 或執行評估。
+- 本機 Langfuse 為 v3.227.1；目前有 1 個 POC dataset、2 個 deterministic review-gate runs。`/api/public/experiments` 回 404；該 Experiments API 需 Langfuse v4 write mode。本地 v3 SDK runner 已產生可查詢的 runs，沒有呼叫模型或建立 AgentOS run。
 
 ## 3.2.1 local Langfuse experiment-run API (2026-12-07)
 
@@ -15,7 +15,7 @@ AgentOS 提供兩個只讀 Factory 路由，供 Agent UI 的 Evaluations A/B com
 - `GET /factory/experiments/runs` 列出 metadata 標記 `poc=agno` 的 runs。`meta` 回傳 `dataset_count`、`returned_count` 與 `truncated`。
 - `GET /factory/experiments/runs/{dataset_name}/{run_name}` 回傳有界的 dataset item、input／expected／actual output、scores 與 comments、trace ID／URL，以及可取得的 Agno run/session/component/status identifiers 和白名單 provenance 欄位。
 - 查詢上限為 100 datasets、每個 dataset 100 runs、總計 500 rows；詳情最多回 100 items。任意 Langfuse metadata 不會原樣送到 UI。
-- Live 驗證：無 token 回 401；容器內授權 GET 與同源 UI proxy 回 200，`dataset_count=0`、`returned_count=0`、`truncated=false`。目前沒有資料可驗正向 A/B 配對；未呼叫寫入 API、建立 dataset 或執行模型。
+- Live 驗證：無 Authorization 回 401；容器內授權清單 GET 回 200、`dataset_count=1`、`returned_count=2`、`truncated=false`；兩筆詳情各回 200、2 items／4 scores／2 trace links。資料來自 deterministic review-gate A/B runs，未呼叫模型。
 
 ## 3.2.1 live lifecycle／attachment acceptance (2026-12-07)
 
@@ -63,8 +63,8 @@ The refreshed OpenAPI now has 115 paths, 147 HTTP operations, and 196 component 
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
-| `GET /factory/experiments/runs` | 200 with token; 401 without Authorization | Read-only list of the POC Langfuse dataset runs, currently empty. |
-| `GET /factory/experiments/runs/{dataset_name}/{run_name}` | Route present; authorized lookup contract is documented above | Read-only bounded run detail; the current deployment has no dataset/run fixture for a positive detail response. |
+| `GET /factory/experiments/runs` | 200 with token; 401 without Authorization | Read-only list returns the local deterministic review-gate dataset and two runs. |
+| `GET /factory/experiments/runs/{dataset_name}/{run_name}` | 200 for both authorized runs | Each bounded detail contains two items, four score records, and two trace links; these deterministic gate runs have no Agno run ID. |
 | `GET /approvals`, `/schedules`, `/components`, `/service-accounts` | 200 with a valid local token | Routes are enabled by `AgentOS(db=db)`; their current paginated lists are empty (`data: []`). |
 | `GET /queue/stats` | 200 with a valid local token | Durable queue is enabled with `QueueConfig(durable=True)`; current counts are empty. `/queue` itself returns 404. |
 | `GET /knowledge/config` | 503 without `db_id`; 404 for the only session DB | No Knowledge instance with a `contents_db` is configured in this AgentOS. |

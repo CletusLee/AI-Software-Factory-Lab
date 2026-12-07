@@ -322,7 +322,7 @@ def run_experiment(langfuse, target, variant, dimension, agent_id, split, run_la
         },
         'runtime_code_revision': content_revision((
             Path(__file__), Path('/app/app.py'), Path('/app/native_workflows.py'),
-            Path('/app/integration/registry.py'), Path('/app/requirements.txt'),
+            Path('/app/integration/registry.py'), Path('/app/requirements.lock'),
         )),
         'case_file_revision': content_revision((DATASETS[key],)),
         'scenario_revisions': scenario_revisions(spec),

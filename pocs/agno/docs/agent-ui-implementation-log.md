@@ -2,6 +2,14 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-07 F13 deterministic A/B and provenance acceptance
+
+- The local `agno-factory-review-gate` dataset has two A/B runs, each with two cases. Authenticated AgentOS list/detail GETs returned HTTP 200; the details contain 4 cases, 8 score records and 4 Langfuse trace links in total. The ChatGPT in-app browser displayed 2 matched cases, 0 one-sided cases, paired score means and B−A deltas, case inputs/expected/actual outputs, comments, and trace links.
+- This target calls `pending_approval()` directly. It did not call the configured model or create an AgentOS run, so these traces have no Agno run IDs and do not verify Testing skill quality. The dataset is a deterministic integration acceptance fixture, not a model-quality result.
+- The latest deployed UI image is `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6`. Browser acceptance confirmed the masked token, `Configured model` label, nested metadata count summaries, and expandable runtime versions／model parameters／scenario revision／Langfuse image IDs. No token or screenshot was saved.
+- Fixed the runner's container revision hash to read `/app/requirements.lock` (the image does not contain `/app/requirements.txt`); both deterministic variants then completed and became re-queryable.
+- F13 remains open for model-backed Testing A/B, AgentOS run／trace correlation, and an evidence-based adoption decision.
+
 ## 2026-12-07 F13 read-only Langfuse A/B comparison delivery
 
 - Added AgentOS read-only `GET /factory/experiments/runs` and `GET /factory/experiments/runs/{dataset_name}/{run_name}`. Both inherit AgentOS Bearer middleware, expose only runs whose whitelisted metadata has `poc=agno`, and return run/item inputs, expected/actual outputs, scores/comments, provenance, trace links and available Agno run/session identifiers. No dataset is created and no evaluation or model run is started.
@@ -9,7 +17,7 @@
 - Regenerated `pocs/agno/agent-ui.patch` from the pinned upstream base. `git diff --check` and reverse apply-check passed. Docker production build completed Next compile, lint, TypeScript validation and static generation. Image `sha256:172ae5bdf73e272a6f6b3c2a77d89da41205edba05366c3313c5e90dce094bf2` is running; UI HTTP health returned 200. AgentOS was restarted to register the two routes.
 - Authorized `GET /factory/experiments/runs` returned HTTP 200 with `dataset_count=0`, `returned_count=0`, `truncated=false`; no Authorization returned 401. The same-origin Agent UI proxy returned HTTP 200 with the same aggregate metadata. OpenAPI is 3.1.0 with 117 paths／149 operations／196 schemas; the two routes have no operation-level `security` field, but live middleware enforces Bearer auth.
 - Langfuse server is 3.227.1. Its public datasets endpoint returned 0 datasets (read-only query); the v4 `/experiments` API returned 404 because that API is only available in v4 write mode. Current traces count was 17,373. No seed, model call or evaluation write was performed.
-- The ChatGPT in-app browser tab has no token and shows `NO TOKEN SET`／`Connect to AgentOS`; it could not verify the authorized UI empty state or a non-empty comparison. The new panel is present in the deployed build, and the API plus same-origin proxy were verified from inside Docker. F13 remains open until a real, re-queryable dataset run enables paired output/score/trace verification.
+- After the user entered the token in the ChatGPT in-app browser, the masked token field remained visible and native Evals showed its successful empty state. The Langfuse panel displayed `No Agno POC dataset runs were returned by Langfuse` with 0 datasets／0 matching runs; pressing Refresh returned the same state. This verifies authorized browser empty-state rendering only. The earlier automatic-review rejection concerned staging the token in a temporary public UI file; no such file was created. No screenshot or token was saved. F13 remains open until a real, re-queryable dataset run enables paired output/score/trace verification.
 
 ## 2026-12-07 Workflow saved-result nested step mapping 修正與部署
 
