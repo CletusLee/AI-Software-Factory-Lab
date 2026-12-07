@@ -1,8 +1,14 @@
 # Agno Factory 的 agent、專案 skill 與 workflow A/B 評估
 
-這份交接以 `pocs/agno` 的 Langfuse 版本為研究對象。研究問題是，Coder 或 Testing 取得專案專用 skill 之後，能否多找出真正的問題、少報錯誤，並改善最後的交付判斷？先用兩個專案的固定案例驗證。建議用離線成對重跑比較，第一輪只動一個角色。本文是實作計畫，尚無 A/B 實測結果。
+這份交接以 `pocs/agno` 的 Langfuse 版本為研究對象。研究問題是，Coder 或 Testing 取得專案專用 skill 之後，能否多找出真正的問題、少報錯誤，並改善最後的交付判斷？先用兩個專案的固定案例驗證。建議用離線成對重跑比較，第一輪只動一個角色。本文同時記錄交接設計與目前實作狀態；尚無 A/B 實測結果。
 
-Agno POC 已實作 per-work-item project skill context、PAY-482 與 INVENTORY-101 案例、Langfuse hosted dataset runner、A/B 評分和 Reviewer gate。尚未對執行中的 Langfuse/AgentOS 做接線 smoke 或實際跑 A/B，採用組合仍未決定。
+Agno POC 已實作 per-work-item project skill context、PAY-482 與 INVENTORY-101 案例、Langfuse dataset runner、A/B 評分和 Reviewer gate。Agent UI 已部署 read-only Langfuse A/B comparator；目前缺少可用 dataset run，實際比較和採用組合仍待資料驗證。
+
+## 2026-12-07 current delivery status
+
+AgentOS now exposes authenticated, read-only list and detail routes for POC Langfuse experiment runs. The deployed Evaluations panel pairs runs within dataset／target／dimension／split／agent scope and aligns items by dataset item ID. It shows input, expected and actual output, score comments, provenance, trace links, one-sided rows, and paired score summaries when numeric scores are available.
+
+The authenticated API and same-origin UI proxy both returned HTTP 200, with zero datasets and zero runs. The local Langfuse server is v3.227.1 and has 17,373 traces; its `/api/public/experiments` route returns 404 because that Experiments API requires v4 write mode. No dataset, evaluation, model run, score, or trace correlation was created in this delivery. A real paired comparison, positive score display, and AgentOS run／trace correlation remain unverified.
 
 ## 現況與設計改動
 

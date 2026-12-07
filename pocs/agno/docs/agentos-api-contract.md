@@ -4,6 +4,19 @@
 
 ## 快照摘要
 
+- 目前 runtime 為 Agno 3.2.1、OpenAPI 3.1.0：117 paths、149 HTTP operations、196 schemas。POC Factory extension 包含 catalog、definitions、work-items 與 read-only experiment-run routes。
+- `/factory/experiments/runs` 及詳情路由沒有 OpenAPI operation-level security 宣告；AgentOS middleware 實際要求 Bearer，無 Authorization 回 401，授權清單回 200。
+- 本機 Langfuse 為 v3.227.1；目前有 0 datasets、17,373 traces。`/api/public/experiments` 回 404；此 Experiments API 需 Langfuse v4 write mode。本輪沒有建立 dataset 或執行評估。
+
+## 3.2.1 local Langfuse experiment-run API (2026-12-07)
+
+AgentOS 提供兩個只讀 Factory 路由，供 Agent UI 的 Evaluations A/B comparator 讀取 Langfuse dataset runs：
+
+- `GET /factory/experiments/runs` 列出 metadata 標記 `poc=agno` 的 runs。`meta` 回傳 `dataset_count`、`returned_count` 與 `truncated`。
+- `GET /factory/experiments/runs/{dataset_name}/{run_name}` 回傳有界的 dataset item、input／expected／actual output、scores 與 comments、trace ID／URL，以及可取得的 Agno run/session/component/status identifiers 和白名單 provenance 欄位。
+- 查詢上限為 100 datasets、每個 dataset 100 runs、總計 500 rows；詳情最多回 100 items。任意 Langfuse metadata 不會原樣送到 UI。
+- Live 驗證：無 token 回 401；容器內授權 GET 與同源 UI proxy 回 200，`dataset_count=0`、`returned_count=0`、`truncated=false`。目前沒有資料可驗正向 A/B 配對；未呼叫寫入 API、建立 dataset 或執行模型。
+
 ## 3.2.1 live lifecycle／attachment acceptance (2026-12-07)
 
 ChatGPT in-app browser acceptance confirmed Team Stop is rendered as `Run cancelled` and that the exact saved parent remains `CANCELLED` after opening and reloading its Runs deep link. An Agent background run recovered after a Chat tab reload using its saved run/session URL and `Resume stream`; it completed with a saved `COMPLETED` run. The run response used two local read-only tools, so this is UI reconnect acceptance only.
@@ -22,9 +35,9 @@ A read-only Workflow run detail response showed that saved `step_results` can co
 
 AgentOS Agent／Team streams include terminal `RunCancelled`／`TeamRunCancelled` events. The deployed UI treats these as cancellation completion in create／continue／resume handlers, clears paused/recoverable state and the reconnect cursor, and avoids routing them through generic streaming error-message state. This is a client-side event interpretation change; no AgentOS endpoint, request schema, or response schema changed. Image `sha256:b7783f3b7ff9ee036f5839984502089771a6c24eb65ed58d9063207886859ede` is running. The 2026-12-07 browser pass on this deployment confirmed Team Stop shows `Run cancelled` and the saved parent remains `CANCELLED` after a deep-link reload; see [current acceptance evidence](agent-ui-verification-evidence.md#2026-12-07-chatgpt-in-app-browser-lifecycle-and-system-verification).
 
-- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；115 paths、147 HTTP operations、196 schemas（含本機 Factory `/factory/catalog` 與 `/factory/work-items` extensions，以及已啟用的 management／queue routes）。
+- **目前 runtime：** Agno 3.2.1；OpenAPI 3.1.0；117 paths、149 HTTP operations、196 schemas（含本機 Factory `/factory/catalog`、`/factory/work-items`、`/factory/experiments/runs` extensions，以及已啟用的 management／queue routes）。
 - **歷史基線：** Agno 2.9.0；OpenAPI 1.0.0；75 paths、112 HTTP operations。後續路由 inventory 僅供 v2 比較，不能代表目前部署。
-- 3.2.1 live 全部 147 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extensions，不能當作上游 AgentOS package 的原生路由清單。
+- 3.2.1 live 全部 149 個 operation 的 route、parameters、schema refs 與 OpenAPI security 宣告另見[目前版 operation inventory](agentos-api-openapi-3.2.1.md)。此 runtime 快照包含 POC 本機 Factory extensions，不能當作上游 AgentOS package 的原生路由清單。
 - Security schemes：HTTPBearer。Agno runtime 仍可能以 middleware 保護未在 operation 上宣告 security 的路由；下表的 OpenAPI 欄位不取代實際 HTTP 驗證。
 - AgentOS 使用 PostgresDb，compose 掛載 Factory definitions；POC Langfuse OTel exporter 已啟動。
 - 對照功能代碼：F02 對話 · F03 Agents · F04 Teams · F05 Workflows · F07 Sessions/Runs · F09 Knowledge · F10 Memory/Learnings · F11 Traces · F12 Metrics · F13 Evaluations · F14 Approvals · F15 Schedules · F16 System。各頁完整規格見 agent-ui-capability-plan.md。
@@ -50,11 +63,13 @@ The refreshed OpenAPI now has 115 paths, 147 HTTP operations, and 196 component 
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
+| `GET /factory/experiments/runs` | 200 with token; 401 without Authorization | Read-only list of the POC Langfuse dataset runs, currently empty. |
+| `GET /factory/experiments/runs/{dataset_name}/{run_name}` | Route present; authorized lookup contract is documented above | Read-only bounded run detail; the current deployment has no dataset/run fixture for a positive detail response. |
 | `GET /approvals`, `/schedules`, `/components`, `/service-accounts` | 200 with a valid local token | Routes are enabled by `AgentOS(db=db)`; their current paginated lists are empty (`data: []`). |
 | `GET /queue/stats` | 200 with a valid local token | Durable queue is enabled with `QueueConfig(durable=True)`; current counts are empty. `/queue` itself returns 404. |
 | `GET /knowledge/config` | 503 without `db_id`; 404 for the only session DB | No Knowledge instance with a `contents_db` is configured in this AgentOS. |
 | `GET /registry?limit=100` | 200 with a valid local token | Returns 69 registry records on one page. The UI requests smaller pages for its paginated view. |
-| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 115 paths, 147 HTTP operations, and 196 component schemas, including the local Factory extensions and enabled management/queue routes. |
+| `GET /openapi.json` | 200 | OpenAPI 3.1.0; 117 paths, 149 HTTP operations, and 196 component schemas, including the local Factory extensions and enabled management/queue routes. |
 | `GET /sessions/{session_id}/compactions` for an existing Workflow session | 200 | Response is an empty JSON array (`0` records), a successful empty state rather than an error. |
 
 ## 3.2.1 Workflow work-item run acceptance (2026-12-06)

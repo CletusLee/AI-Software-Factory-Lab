@@ -3,6 +3,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -208,6 +209,206 @@ def factory_catalog():
         'revision': registry['revision'],
         'scope': 'complete Factory definition snapshot',
         'skills': skills,
+    }
+
+
+EXPERIMENT_RUN_METADATA_KEYS = {
+    'poc', 'target', 'dimension', 'split', 'variant', 'agent_id',
+    'definition_revision', 'runtime_versions', 'langfuse_server_version',
+    'langfuse_image_ids', 'runtime_code_revision', 'case_file_revision',
+    'scenario_revisions', 'model', 'model_parameters', 'cost_source', 'case_count',
+}
+
+
+def _langfuse_client_for_experiments():
+    if not pk or not sk:
+        raise HTTPException(status_code=503, detail='Langfuse dataset access is not configured.')
+    try:
+        from langfuse import get_client
+
+        return get_client()
+    except Exception as error:
+        raise HTTPException(status_code=503, detail='Langfuse dataset access is unavailable.') from error
+
+
+def _experiment_metadata(value):
+    if not isinstance(value, dict):
+        return {}
+    return {key: value[key] for key in EXPERIMENT_RUN_METADATA_KEYS if key in value}
+
+
+@app.get('/factory/experiments/runs')
+def factory_experiment_runs():
+    """List read-only Agno POC dataset runs from the configured Langfuse project."""
+    client = _langfuse_client_for_experiments()
+    try:
+        datasets_page = client.api.datasets.list(page=1, limit=100)
+        datasets = datasets_page.data
+        runs = []
+        dataset_count = getattr(datasets_page.meta, 'total_items', len(datasets))
+        truncated = getattr(datasets_page.meta, 'total_pages', 1) > 1
+        for dataset in datasets:
+            page = client.get_dataset_runs(dataset_name=dataset.name, page=1, limit=100)
+            truncated = truncated or getattr(page.meta, 'total_pages', 1) > 1
+            for run in page.data:
+                metadata = _experiment_metadata(run.metadata)
+                if metadata.get('poc') != 'agno':
+                    continue
+                runs.append({
+                    'id': run.id,
+                    'name': run.name,
+                    'description': run.description,
+                    'dataset_id': run.dataset_id,
+                    'dataset_name': run.dataset_name,
+                    'created_at': run.created_at,
+                    'updated_at': run.updated_at,
+                    'metadata': metadata,
+                })
+        runs.sort(key=lambda row: row['created_at'], reverse=True)
+        returned_count = len(runs)
+        if len(runs) > 500:
+            runs = runs[:500]
+            truncated = True
+        return {
+            'data': runs,
+            'meta': {
+                'dataset_count': dataset_count,
+                'returned_count': min(returned_count, 500),
+                'truncated': truncated,
+            },
+        }
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(status_code=503, detail='Langfuse dataset runs could not be loaded.') from error
+
+
+def _json_value(value):
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return value
+
+
+@app.get('/factory/experiments/runs/{dataset_name}/{run_name}')
+def factory_experiment_run_detail(dataset_name: str, run_name: str):
+    """Load one Agno POC dataset run with paired-case inputs, outputs, scores, and trace links."""
+    client = _langfuse_client_for_experiments()
+    try:
+        run = client.get_dataset_run(dataset_name=dataset_name, run_name=run_name)
+    except Exception as error:
+        raise HTTPException(status_code=404, detail='Langfuse dataset run was not found.') from error
+
+    metadata = _experiment_metadata(run.metadata)
+    if metadata.get('poc') != 'agno':
+        raise HTTPException(status_code=404, detail='Langfuse dataset run was not found.')
+
+    try:
+        run_items = client.api.dataset_run_items.list(
+            dataset_id=run.dataset_id,
+            run_name=run.name,
+            page=1,
+            limit=100,
+        )
+    except Exception as error:
+        raise HTTPException(status_code=503, detail='Langfuse dataset run items could not be loaded.') from error
+
+    items = []
+    for run_item in run_items.data:
+        try:
+            dataset_item = client.api.dataset_items.get(id=run_item.dataset_item_id)
+        except Exception:
+            dataset_item = None
+
+        observations = []
+        scores = []
+        if run_item.trace_id:
+            try:
+                observations = client.api.observations.get_many(
+                    trace_id=run_item.trace_id,
+                    limit=100,
+                    parse_io_as_json=True,
+                ).data
+            except Exception:
+                observations = []
+            try:
+                scores = client.api.scores.get_many(
+                    trace_id=run_item.trace_id,
+                    limit=100,
+                ).data
+            except Exception:
+                scores = []
+
+        observation = next(
+            (row for row in observations if row.id == run_item.observation_id),
+            None,
+        )
+        if observation is None:
+            observation = next((row for row in observations if row.is_root_observation), None)
+
+        output = _json_value(observation.output) if observation is not None else None
+        output_record = output if isinstance(output, dict) else {}
+        case_metadata = dataset_item.metadata if dataset_item and isinstance(dataset_item.metadata, dict) else {}
+        component_type = metadata.get('target') if metadata.get('target') in ('agent', 'workflow') else None
+        component_id = (
+            output_record.get('agent_id')
+            or output_record.get('workflow_id')
+            or metadata.get('agent_id')
+            or ('software-delivery' if component_type == 'workflow' else None)
+        )
+        trace_url = None
+        if run_item.trace_id:
+            try:
+                internal_url = client.get_trace_url(trace_id=run_item.trace_id)
+                if internal_url:
+                    trace_path = urlsplit(internal_url)
+                    public_base = os.getenv('LANGFUSE_PUBLIC_URL', 'http://127.0.0.1:3001').rstrip('/')
+                    trace_url = public_base + trace_path.path
+                    if trace_path.query:
+                        trace_url += '?' + trace_path.query
+            except Exception:
+                trace_url = None
+
+        items.append({
+            'dataset_item_id': run_item.dataset_item_id,
+            'metadata': case_metadata,
+            'input': dataset_item.input if dataset_item else None,
+            'expected_output': dataset_item.expected_output if dataset_item else None,
+            'actual_output': output,
+            'scores': [
+                {
+                    'id': score.id,
+                    'name': score.name,
+                    'value': score.value,
+                    'data_type': score.data_type,
+                    'comment': score.comment,
+                    'source': score.source,
+                    'created_at': score.created_at,
+                }
+                for score in scores
+                if (not score.observation_id or score.observation_id == run_item.observation_id)
+                and (not score.dataset_run_id or score.dataset_run_id == run.id)
+            ],
+            'trace_id': run_item.trace_id,
+            'trace_url': trace_url,
+            'agno_run_id': output_record.get('agno_run_id') or output_record.get('run_id'),
+            'session_id': output_record.get('session_id'),
+            'component_type': component_type,
+            'component_id': component_id,
+            'status': output_record.get('status'),
+        })
+
+    return {
+        'id': run.id,
+        'name': run.name,
+        'dataset_id': run.dataset_id,
+        'dataset_name': run.dataset_name,
+        'created_at': run.created_at,
+        'metadata': metadata,
+        'items': items,
+        'meta': {'returned_count': len(items), 'truncated': getattr(run_items.meta, 'total_pages', 1) > 1},
     }
 
 

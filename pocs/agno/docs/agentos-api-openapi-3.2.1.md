@@ -1,6 +1,6 @@
 # Agno AgentOS 3.2.1 OpenAPI operation inventory
 
-Refreshed from the running Docker AgentOS on 2026-12-06 (Taipei time). OpenAPI 3.1.0; 115 paths; 147 HTTP operations; 196 component schemas. The live app includes POC-local /factory/catalog and /factory/work-items extensions in addition to upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
+Refreshed from the running Docker AgentOS on 2026-12-07 (Taipei time). OpenAPI 3.1.0; 117 paths; 149 HTTP operations; 196 component schemas. The live app includes POC-local `/factory/catalog`, `/factory/work-items`, and read-only `/factory/experiments/runs` extensions in addition to upstream Agno 3.2.1 routes. The request uses the local container Bearer key in memory and does not print or save it.
 
 The table records path/query parameters and schema references only. It does not store request/response examples, credentials, prompts, or raw configuration. The OpenAPI security column records the document declaration; runtime authorization must still be verified separately.
 
@@ -47,6 +47,8 @@ The table records path/query parameters and schema references only. It does not 
 | PATCH | `/eval-runs/{eval_run_id}` | `update_eval_run` | Evals | path:eval_run_id, query:db_id, query:table | #/components/schemas/UpdateEvalRunRequest | #/components/schemas/EvalSchema | operation |
 | GET | `/factory/agents/{agent_id}` | `factory_agent_definition_factory_agents__agent_id__get` | untagged | path:agent_id | none | inline | not declared |
 | GET | `/factory/catalog` | `factory_catalog_factory_catalog_get` | untagged | none | none | inline | not declared |
+| GET | `/factory/experiments/runs` | `factory_experiment_runs_factory_experiments_runs_get` | untagged | none | none | inline | not declared |
+| GET | `/factory/experiments/runs/{dataset_name}/{run_name}` | `factory_experiment_run_detail_factory_experiments_runs__dataset_name___run_name__get` | untagged | path:dataset_name, path:run_name | none | inline | not declared |
 | GET | `/factory/revision` | `factory_revision_factory_revision_get` | untagged | none | none | inline | not declared |
 | GET | `/factory/teams/{team_id}` | `factory_team_definition_factory_teams__team_id__get` | untagged | path:team_id | none | inline | not declared |
 | GET | `/factory/work-items` | `factory_work_items_factory_work_items_get` | untagged | none | none | inline | not declared |

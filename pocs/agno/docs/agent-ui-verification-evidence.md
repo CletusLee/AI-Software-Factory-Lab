@@ -19,6 +19,13 @@
 - A GET-only authenticated census enumerated 13 Agent sessions／19 Agent runs, 17 Team sessions／31 Team runs, and 32 Workflow sessions／74 Workflow runs (including Workflow runs stored under Team sessions). Status totals were Agent 1 CANCELLED／18 COMPLETED, Team 6／25, Workflow 6／68; no PAUSED／PENDING／RUNNING runs were available. The script printed only aggregate counts and retained no identifiers or bodies.
 - No session/run IDs, key, prompt, or model output were retained. PAUSED Continue, Workflow background resume, image/video/audio playback, model attachment ingestion, positive management/data fixtures, full GET parameter boundary coverage, true TCP-abort/request-log isolation, 125% zoom and complete keyboard coverage remain open. The in-app browser screenshot was reviewed in tool output but could not be exported to a repository image file through a supported API.
 
+### 2026-12-07 F13 Langfuse A/B API and deployment
+
+- Docker production build completed Next compile, lint, TypeScript validation, and static generation; `factory-agent-ui` runs image `sha256:172ae5bdf73e272a6f6b3c2a77d89da41205edba05366c3313c5e90dce094bf2` and the container UI HTTP probe returned 200. The built source includes `ExperimentComparePanel` and no longer contains the static “no verified dataset” placeholder.
+- AgentOS was restarted. The two local experiment GET routes appear in OpenAPI 3.1.0 (117 paths／149 operations／196 schemas). Runtime GET without Authorization returned 401. Authorized `GET /factory/experiments/runs` returned 200 with `dataset_count=0`, `returned_count=0`, and `truncated=false`; the same-origin Agent UI proxy returned 200 with the same counts. No row IDs or content were printed.
+- Langfuse v3.227.1 returned 0 datasets and 17,373 traces; `/api/public/experiments` returned 404 because Experiments API is only available in v4 write mode. No dataset, score, evaluation, trace, or model run was created.
+- The ChatGPT in-app browser still has no token and shows `NO TOKEN SET`／`Connect to AgentOS`; it did not verify the authorized UI empty state or non-empty paired cases. Automatic approval review rejected a temporary publicly served token handoff because it would widen credential exposure; no token file was created. This browser-only positive UI check remains open. No screenshot file was saved.
+
 ### 2026-12-07 Workflow saved-result nested step mapping
 
 - The production patch recursively reads `steps` nested in saved Workflow `step_results`; the Graph mapper, selected-node detail, and outcome summary now use the flattened result set. `WorkflowStepResult` types the optional child array. Unique-name matching and the ambiguous-result guard remain in place.
