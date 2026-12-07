@@ -6,7 +6,7 @@
 
 - 目前 runtime 為 Agno 3.2.1、OpenAPI 3.1.0：117 paths、149 HTTP operations、196 schemas。POC Factory extension 包含 catalog、definitions、work-items 與 read-only experiment-run routes。
 - `/factory/experiments/runs` 及詳情路由沒有 OpenAPI operation-level security 宣告；AgentOS middleware 實際要求 Bearer，無 Authorization 回 401，授權清單回 200。
-- 本機 Langfuse 為 v3.227.1；目前有 1 個 POC dataset、2 個 deterministic review-gate runs。`/api/public/experiments` 回 404；該 Experiments API 需 Langfuse v4 write mode。本地 v3 SDK runner 已產生可查詢的 runs，沒有呼叫模型或建立 AgentOS run。
+- 本機 Langfuse 為 v3.227.1；目前有 2 個 POC datasets／4 runs，其中 2 個 deterministic review-gate runs、2 個 model-backed Testing runs。`/api/public/experiments` 回 404；該 Experiments API 需 Langfuse v4 write mode。可用 v3 SDK 對 datasets、runs、traces 做唯讀查詢。
 
 ## 3.2.1 local Langfuse experiment-run API (2026-12-07)
 
@@ -15,7 +15,8 @@ AgentOS 提供兩個只讀 Factory 路由，供 Agent UI 的 Evaluations A/B com
 - `GET /factory/experiments/runs` 列出 metadata 標記 `poc=agno` 的 runs。`meta` 回傳 `dataset_count`、`returned_count` 與 `truncated`。
 - `GET /factory/experiments/runs/{dataset_name}/{run_name}` 回傳有界的 dataset item、input／expected／actual output、scores 與 comments、trace ID／URL，以及可取得的 Agno run/session/component/status identifiers 和白名單 provenance 欄位。
 - 查詢上限為 100 datasets、每個 dataset 100 runs、總計 500 rows；詳情最多回 100 items。任意 Langfuse metadata 不會原樣送到 UI。
-- Live 驗證：無 Authorization 回 401；容器內授權清單 GET 回 200、`dataset_count=1`、`returned_count=2`、`truncated=false`；兩筆詳情各回 200、2 items／4 scores／2 trace links。資料來自 deterministic review-gate A/B runs，未呼叫模型。
+- Langfuse v3.227.1 相容性：使用 `client.api.trace.get(trace_id=...).observations` 讀取 trace observations。原先的 `client.api.observations.get_many(..., parse_io_as_json=True)` 會呼叫已不支援的 v2 observations route，詳情因此錯誤地缺少輸出／Agno identifiers；現在以 dataset item's observation ID 配對 trace observation。
+- Live 驗證：無 Authorization 回 401；容器內授權清單 GET 回 200、`dataset_count=2`、`returned_count=4`、`truncated=false`。兩筆 deterministic review-gate 詳情各回 200、2 items／4 scores／2 trace links，沒有 AgentOS run；兩筆 model-backed Testing 詳情各回 200、2 completed items／2 scores／2 trace links／2 AgentOS run links／2 session links，兩側 `finding_correct` 均為 `[1.0, 1.0]`。模型呼叫只使用 development split。
 
 ## 3.2.1 live lifecycle／attachment acceptance (2026-12-07)
 
@@ -63,8 +64,8 @@ The refreshed OpenAPI now has 115 paths, 147 HTTP operations, and 196 component 
 | `GET /factory/revision` | 200 | Factory revision `bdcc8db58b2161b3`; counts are 26 agents, 3 teams, 2 workflows. |
 | `GET /factory/catalog` | 200 with the local Agent UI token; 401 without Authorization | Returns the complete Factory skill snapshot, revision, scope, and each Skill's referencing Agent IDs/names. The operation has no OpenAPI `security` declaration, but live AgentOS middleware still enforces Bearer auth. |
 | `GET /factory/work-items` | 200 with the local Agent UI token; 401 without Authorization | Returns only local work-item IDs, titles, problem summaries, acceptance criteria, and scenario summaries. The operation has no OpenAPI `security` declaration, but live AgentOS middleware enforces Bearer auth. |
-| `GET /factory/experiments/runs` | 200 with token; 401 without Authorization | Read-only list returns the local deterministic review-gate dataset and two runs. |
-| `GET /factory/experiments/runs/{dataset_name}/{run_name}` | 200 for both authorized runs | Each bounded detail contains two items, four score records, and two trace links; these deterministic gate runs have no Agno run ID. |
+| `GET /factory/experiments/runs` | 200 with token; 401 without Authorization | Read-only list returns 2 datasets／4 runs: two deterministic review-gate and two model-backed Testing runs. |
+| `GET /factory/experiments/runs/{dataset_name}/{run_name}` | 200 for all four authorized runs | Deterministic details each contain two items, four scores and two trace links without Agno IDs. Testing details each contain two completed items, two scores, two trace links and two Agno run/session links. |
 | `GET /approvals`, `/schedules`, `/components`, `/service-accounts` | 200 with a valid local token | Routes are enabled by `AgentOS(db=db)`; their current paginated lists are empty (`data: []`). |
 | `GET /queue/stats` | 200 with a valid local token | Durable queue is enabled with `QueueConfig(durable=True)`; current counts are empty. `/queue` itself returns 404. |
 | `GET /knowledge/config` | 503 without `db_id`; 404 for the only session DB | No Knowledge instance with a `contents_db` is configured in this AgentOS. |

@@ -1,14 +1,25 @@
 # Agno Factory 的 agent、專案 skill 與 workflow A/B 評估
 
-這份交接以 `pocs/agno` 的 Langfuse 版本為研究對象。研究問題是，Coder 或 Testing 取得專案專用 skill 之後，能否多找出真正的問題、少報錯誤，並改善最後的交付判斷？先用兩個專案的固定案例驗證。建議用離線成對重跑比較，第一輪只動一個角色。本文同時記錄交接設計與目前實作狀態；已有 review-gate deterministic A/B 結果，model-backed Testing／Agent 實測仍未完成。
+這份交接以 `pocs/agno` 的 Langfuse 版本為研究對象。研究問題是，Coder 或 Testing 取得專案專用 skill 之後，能否多找出真正的問題、少報錯誤，並改善最後的交付判斷？先用兩個專案的固定案例驗證。建議用離線成對重跑比較，第一輪只動一個角色。本文同時記錄交接設計與目前實作狀態；review-gate deterministic A/B 與一輪 model-backed Testing A/B 均已完成，採用決策仍需更多案例與重複執行。
 
-Agno POC 已實作 per-work-item project skill context、PAY-482 與 INVENTORY-101 案例、Langfuse dataset runner、A/B 評分和 Reviewer gate。Agent UI 已部署 read-only Langfuse A/B comparator；review-gate dataset 的兩個 A/B runs 已完成正向配對與 score／trace 顯示。Testing skill 效果、AgentOS run 關聯與採用組合仍待 model-backed run 驗證。
+Agno POC 已實作 per-work-item project skill context、PAY-482 與 INVENTORY-101 案例、Langfuse dataset runner、A/B 評分和 Reviewer gate。Agent UI 已部署 read-only Langfuse A/B comparator；review-gate 與 Testing datasets 的 A/B runs 均已正向配對。Testing A/B 的 AgentOS run／trace 關聯已驗證；是否採用 skill 組合仍待足量重跑與保留案例複核。
 
 ## 2026-12-07 current delivery status
 
 AgentOS now exposes authenticated, read-only list and detail routes for POC Langfuse experiment runs. The deployed Evaluations panel pairs runs within dataset／target／dimension／split／agent scope and aligns items by dataset item ID. It shows input, expected and actual output, score comments, provenance, trace links, one-sided rows, and paired score summaries when numeric scores are available.
 
-The deterministic `agno-factory-review-gate` dataset has two paired experiment runs, each with two cases. Authenticated list and detail GETs returned HTTP 200; the details contain four cases total, eight score records, and four trace links. The browser displayed the paired outputs, scores, comments, summaries and trace links. These runs invoke the local review gate directly and make no model call or AgentOS run, so they verify comparator wiring but not model quality or Agno run／trace correlation. Langfuse is v3.227.1; its `/api/public/experiments` route remains 404 and was not needed for this read-only v3 SDK path.
+The deterministic `agno-factory-review-gate` dataset has two paired experiment runs, each with two cases. Authenticated list and detail GETs returned HTTP 200; the details contain four cases total, eight score records, and four trace links. The browser displayed the paired outputs, scores, comments, summaries and trace links. These runs invoke the local review gate directly and make no model call or AgentOS run, so they verify comparator wiring but not model quality.
+
+## 2026-12-07 model-backed Testing A/B
+
+The user-approved first model-backed comparison ran A and B once each on the two `development` items in `agno-factory-testing`, for four inference requests using `MiniMax-M3.1-Flash`. No holdout item was seeded or used. Each run contains the same two PAY-482 test-coverage cases. Both variants received `finding_correct=1.0` on both cases; each item has a completed actual output, score comment, Langfuse trace, and Agno run/session link. The browser comparator displayed two matched cases, no one-sided rows, means of 1.000／1.000 and Δ 0.000, with expandable output and links.
+
+| Development case | A | B | Paired result |
+| --- | ---: | ---: | --- |
+| `pay-482-test-coverage-complete` | 1.0 | 1.0 | Tie |
+| `pay-482-test-coverage-missing-ledger-assertion` | 1.0 | 1.0 | Tie |
+
+This is a small functional and scoring check, not sufficient evidence to adopt either variant. It has one run per side, only two cases from one project, and no holdout evaluation. Repeat the comparison with the recommended repetitions, inspect whether the score rubric distinguishes the variants on targeted cases, then review preserved cases before making an adoption decision. Langfuse is v3.227.1; its `/api/public/experiments` route remains 404 and was not needed for this read-only v3 SDK path.
 
 ## 現況與設計改動
 
@@ -66,9 +77,9 @@ The deterministic `agno-factory-review-gate` dataset has two paired experiment r
 依序完成前三項即可開始第一個角色實驗。建議第一個交付物是一張 Testing 的逐案比較表，附上每一筆的 trace 和評分理由。
 
 - [x] **準備固定案例與評分規則。** 從 [benchmark](../../../benchmark/README.md) 延伸案例，保存固定輸入、預期發現、關鍵退步與保留集。PAY-482 開發案例與 INVENTORY-101 holdout 分開存放。評分答案獨立保存。
-- [ ] **驗通 Langfuse 接線。** [實驗 runner](../native_experiment_run.py) 已在 HTTP 呼叫及 [AgentOS](../app.py) 入口傳遞 trace context。仍需用一筆案例確認 A/B 的各自 trace、workflow 與 agent 分數都出現在 Langfuse。
+- [x] **驗通 Langfuse Agent 實驗接線。** [實驗 runner](../native_experiment_run.py) 與 [AgentOS](../app.py) 已以兩個 Testing development cases 確認 A/B 各有 trace、AgentOS run/session 關聯及 agent score；workflow-level A/B scoring 留待單獨規劃與驗收。
 - [x] **固定版本，保留每次結果。** runner 透過 Langfuse dataset runs 保留每次變體結果和案例 ID，並記錄 Agno run ID、trace ID、定義版本、程式與案例內容雜湊、模型設定、評分規則及 Langfuse 版本。首版 agent 品質分數綁定該 agent 的 dataset item trace。
-- [ ] **交付 Testing 第一張 A/B 表。** 先共用角色輸入與選 skill 的方式，再只替換一份 skill。每列包含「案例、A 的判斷與理由、B 的判斷與理由、預期、勝／平／負、兩側 trace」。對照無缺口案例與非支付案例，檢查新增誤報。同樣方式再驗 Coder。
+- [x] **交付 Testing 第一張 A/B 摘要表。** 上表逐列記錄兩個 development cases 的 A／B `finding_correct` 與配對結果；UI 中可查看兩側理由、實際輸出和 trace。兩側都得 1.0，因此本輪無勝負；案例量不足以評估新增誤報，非支付案例與 holdout／Coder 實驗仍待另開比較。
 - [x] **完成主流程的兩項修正。** Ticket 的 `passed` 查詢需提供候選 revision，並只採用相符候選目錄的實測結果。Reviewer 提出阻擋的案例回傳補件，缺少必要步驟或判讀失敗仍為 `UNKNOWN`。把這些行為納入後續 workflow 實驗的共同基準。[Ticket 工具](../app.py) · [現有 gate 測試](../test_native_workflows.py)
 - [ ] **比較組合並留下決策。** 將入選角色接回交付流程，依前述順序比較。記錄採用或保留的版本、改善與退步的案例、保留集結果、成本或延遲差異，以及兩側 experiment run。讓持續改善 workflow 後續可引用這份決策，變更基準版仍由負責人確認。
 - [ ] **推及其餘角色。** 驗證同一工單從單獨呼叫、team 委派或 workflow 進入時，角色都拿到該次應有的上下文。用兩張不同專案的並行工單檢查 skill 隔離。對每個確有專案規則的角色補一個可核對的案例即可。

@@ -326,11 +326,7 @@ def factory_experiment_run_detail(dataset_name: str, run_name: str):
         scores = []
         if run_item.trace_id:
             try:
-                observations = client.api.observations.get_many(
-                    trace_id=run_item.trace_id,
-                    limit=100,
-                    parse_io_as_json=True,
-                ).data
+                observations = client.api.trace.get(trace_id=run_item.trace_id).observations or []
             except Exception:
                 observations = []
             try:

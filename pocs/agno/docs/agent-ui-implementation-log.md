@@ -2,13 +2,21 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-07 F13 model-backed Testing A/B and trace detail fix
+
+- Fixed experiment detail lookup for Langfuse v3.227.1. The prior `client.api.observations.get_many(..., parse_io_as_json=True)` call targets an unsupported v2 observations route and was swallowed as an empty result. Details now use the supported `client.api.trace.get(trace_id=...).observations` response to match the dataset item's observation and return actual output plus Agno run/session identifiers.
+- Restarted only the bind-mounted AgentOS service; health and authenticated list/detail GETs returned HTTP 200. The list now reports 2 datasets／4 runs (2 deterministic review-gate and 2 model-backed Testing runs), without truncation.
+- The approved model-backed benchmark used only the two `development` items in `agno-factory-testing`: A and B each completed both cases using the configured `MiniMax-M3.1-Flash` model. Each side returned 2 actual outputs, 2 `finding_correct` scores (both 1.0), 2 Langfuse trace links, and 2 AgentOS run/session links. No holdout item was seeded or used.
+- The ChatGPT in-app browser displayed both matched cases, 0 one-sided items, paired means／delta, completion status, actual output disclosures, and trace／AgentOS run links. The native AgentOS Evals endpoint remains a separately rendered successful empty state.
+- This verifies comparator data mapping and run-to-trace association for the model-backed Agent target. Two cases and one run per variant are not sufficient for an adoption decision; additional repetitions/cases remain open. No prompt, model output, token, or record identifiers were retained in this log.
+
 ## 2026-12-07 F13 deterministic A/B and provenance acceptance
 
 - The local `agno-factory-review-gate` dataset has two A/B runs, each with two cases. Authenticated AgentOS list/detail GETs returned HTTP 200; the details contain 4 cases, 8 score records and 4 Langfuse trace links in total. The ChatGPT in-app browser displayed 2 matched cases, 0 one-sided cases, paired score means and B−A deltas, case inputs/expected/actual outputs, comments, and trace links.
 - This target calls `pending_approval()` directly. It did not call the configured model or create an AgentOS run, so these traces have no Agno run IDs and do not verify Testing skill quality. The dataset is a deterministic integration acceptance fixture, not a model-quality result.
 - The latest deployed UI image is `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6`. Browser acceptance confirmed the masked token, `Configured model` label, nested metadata count summaries, and expandable runtime versions／model parameters／scenario revision／Langfuse image IDs. No token or screenshot was saved.
 - Fixed the runner's container revision hash to read `/app/requirements.lock` (the image does not contain `/app/requirements.txt`); both deterministic variants then completed and became re-queryable.
-- F13 remains open for model-backed Testing A/B, AgentOS run／trace correlation, and an evidence-based adoption decision.
+- The comparator and model-backed AgentOS run／trace links are verified. Broader repetitions and an evidence-based adoption decision remain open.
 
 ## 2026-12-07 F13 read-only Langfuse A/B comparison delivery
 

@@ -19,12 +19,19 @@
 - A GET-only authenticated census enumerated 13 Agent sessions／19 Agent runs, 17 Team sessions／31 Team runs, and 32 Workflow sessions／74 Workflow runs (including Workflow runs stored under Team sessions). Status totals were Agent 1 CANCELLED／18 COMPLETED, Team 6／25, Workflow 6／68; no PAUSED／PENDING／RUNNING runs were available. The script printed only aggregate counts and retained no identifiers or bodies.
 - No session/run IDs, key, prompt, or model output were retained. PAUSED Continue, Workflow background resume, image/video/audio playback, model attachment ingestion, positive management/data fixtures, full GET parameter boundary coverage, true TCP-abort/request-log isolation, 125% zoom and complete keyboard coverage remain open. The in-app browser screenshot was reviewed in tool output but could not be exported to a repository image file through a supported API.
 
+### 2026-12-07 F13 model-backed Testing A/B and trace detail acceptance
+
+- With the user-approved four model requests, the local `agno-factory-testing` dataset ran A and B once each on its two `development` items. No holdout data was seeded, read, or executed. Each run detail returned HTTP 200 with 2 completed items, 2 actual outputs, 2 `finding_correct` scores (both 1.0), 2 Langfuse trace links, and 2 AgentOS run/session links. The authenticated list returned 2 datasets／4 runs with `truncated=false`.
+- Fixed the Langfuse v3 observation lookup in `app.py`: the old v2 `/observations` SDK route failed and was silently treated as missing data. The supported v3 `trace.get(...).observations` response now supplies the matching item output and Agno identifiers. Restarting the bind-mounted AgentOS applied the change; health remained HTTP 200.
+- In the ChatGPT in-app browser, selected the Testing dataset A/B pair. The UI showed 2 matched／0 one-sided cases, `finding_correct` means 1.000／1.000 and Δ 0.000; expanding an actual-output disclosure showed the completed result and its Agno run/session association. Both cases expose trace and AgentOS run links. Native AgentOS Evals remains a successful empty result.
+- The result is a functional mapping/trace acceptance, not evidence that either skill variant is better: only two development cases and one run per variant were used. No IDs, raw prompts/outputs, or token were saved.
+
 ### 2026-12-07 F13 deterministic A/B and latest UI provenance acceptance
 
 - Local Langfuse contains the `agno-factory-review-gate` dataset with two actual experiment runs, each containing two cases. The authorized AgentOS list returned HTTP 200 with `dataset_count=1`, `returned_count=2`, and `truncated=false`. Each detail GET returned HTTP 200 with 2 items, 4 score records and 2 trace links; aggregate totals are 4 cases／8 scores／4 links.
 - On the deployed production UI, the masked token was visible and the comparator showed the selected A/B runs, 2 matched／0 one-sided cases, `gate_violation` means 0.000／0.000 (Δ 0.000), and `outcome_correct` means 1.000／1.000 (Δ 0.000). Both cases showed expected and actual output, score comments and links to their Langfuse traces.
 - The current image `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6` also displays `Configured model`; nested provenance fields report their counts and expand to JSON. The browser expanded and inspected runtime versions, model parameters, scenario revision and Langfuse image IDs.
-- These runs directly invoke the deterministic local gate. They create Langfuse traces and scores but make no model call and have no Agno run ID; model-backed Testing A/B and run／trace correlation remain open. The container-side API check used the environment token without printing or storing it.
+- These runs directly invoke the deterministic local gate. They create Langfuse traces and scores but make no model call and have no Agno run ID; this deterministic result is separate from the model-backed Testing pair above. The container-side API check used the environment token without printing or storing it.
 
 ### 2026-12-07 F13 Langfuse A/B API and deployment
 
