@@ -19,6 +19,12 @@
 - A GET-only authenticated census enumerated 13 Agent sessions／19 Agent runs, 17 Team sessions／31 Team runs, and 32 Workflow sessions／74 Workflow runs (including Workflow runs stored under Team sessions). Status totals were Agent 1 CANCELLED／18 COMPLETED, Team 6／25, Workflow 6／68; no PAUSED／PENDING／RUNNING runs were available. The script printed only aggregate counts and retained no identifiers or bodies.
 - No session/run IDs, key, prompt, or model output were retained. PAUSED Continue, Workflow background resume, image/video/audio playback, model attachment ingestion, positive management/data fixtures, full GET parameter boundary coverage, true TCP-abort/request-log isolation, 125% zoom and complete keyboard coverage remain open. The in-app browser screenshot was reviewed in tool output but could not be exported to a repository image file through a supported API.
 
+### 2026-12-07 Workflow saved-result nested step mapping
+
+- The production patch recursively reads `steps` nested in saved Workflow `step_results`; the Graph mapper, selected-node detail, and outcome summary now use the flattened result set. `WorkflowStepResult` types the optional child array. Unique-name matching and the ambiguous-result guard remain in place.
+- After the Docker production build and deployment, the ChatGPT in-app browser reloaded an existing Software Delivery saved-run deep link. AgentOS returned 3 saved results (2 roots and a nested child); the Graph summary showed 3/22 nodes mapped, 3 completed, 0 errors／paused／ambiguous, and 19 without a matching result. This proves the nested child maps on this saved run; it does not prove other branches, same-name steps, or historical revision matching.
+- A read-only census recorded aggregate counts only: 62 sessions, 24 Workflow-related sessions, 39 run/detail GET pairs all HTTP 200, 24 runs with nonempty `step_results`, and 52 results with no duplicate result names. Run statuses were 35 `COMPLETED`／4 `CANCELLED`. The UI image `sha256:a532dea3e52f61c4faee946dc4abe198ebc264ecb76c3eeb54687022ad95661a` passed production build and deployed with health HTTP 200. No identifiers, result bodies, prompts, or new runs were retained.
+
 ## Agno 3.2.1 AgentOS API verification
 
 ### 2026-12-06 ChatGPT browser auth handoff and deployed management UI checkpoint

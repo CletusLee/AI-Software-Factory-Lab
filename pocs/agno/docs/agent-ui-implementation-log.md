@@ -2,6 +2,14 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-07 Workflow saved-result nested step mapping 修正與部署
+
+- [x] 修正 Workflow Graph 只比對 `step_results` 根層、因而漏掉 AgentOS nested result 狀態的缺口。`WorkflowExplorer` 現遞迴展開 `steps` children，節點 matcher、selected-node inspector 與統計共用完整結果；`WorkflowStepResult` 型別加入 `steps?: WorkflowStepResult[]`。仍沿用唯一 step-name 對應與 ambiguous 防護，不以名稱重複的結果猜測節點。
+- [x] 從 pinned upstream base 重產 `pocs/agno/agent-ui.patch`；patch check／reverse check 及 `git diff --check` 通過。Docker production build 通過 Next compile、lint／TypeScript、static generation；image `sha256:a532dea3e52f61c4faee946dc4abe198ebc264ecb76c3eeb54687022ad95661a` 已部署，只替換 `factory-agent-ui`。Compose health 為 Healthy，容器內 Node health probe HTTP 200。
+- [x] ChatGPT in-app browser 重載既有 Software Delivery Workflow 深連結，saved run 回應顯示 3 results／2 root results；Graph summary 由 2/22 改為 3/22 mapped，3 completed、0 errors／paused／ambiguous、19 no matching result。這確認一筆實際 saved run 的巢狀 child 可映射；No matching result 仍可能是未走分支或 definition revision 差異，不能解讀為失敗。
+- [x] 唯讀 AgentOS census 只記 aggregate：62 sessions；24 個 Workflow-related sessions；39 組 run/detail 查詢均 HTTP 200；24 個 run 有非空 `step_results`，共 52 個 results，沒有重複 result names；39 runs 狀態合計為 35 COMPLETED／4 CANCELLED。沒有記錄 ID、prompt 或 result body。
+- [ ] F05 mapping 完整驗收仍待其他 Workflow／分支樣本、重複 step name 與歷史 definition revision；同時仍受 PAUSED fixture 缺少及其他無資料／未配置服務限制。未建立新 Workflow 或 model run。
+
 ## 2026-12-07 接續 checkpoint（Team Stop、背景 Resume 與附件 Session 還原已驗）
 
 - [x] 依使用者指示透過 Docker CLI 啟動預設 Compose，`up -d --wait --no-build` 完成；既有 fixture/dev orphan containers 保留。AgentOS health、UI health proxy 與同源 proxy 恢復 HTTP 200。
