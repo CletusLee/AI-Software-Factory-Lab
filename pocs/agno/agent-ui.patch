@@ -1,8 +1,8 @@
 diff --git a/src/api/os.ts b/src/api/os.ts
-index 83fd325..bc6398f 100644
+index 83fd325..6c642bb 100644
 --- a/src/api/os.ts
 +++ b/src/api/os.ts
-@@ -1,14 +1,35 @@
+@@ -1,14 +1,42 @@
  import { toast } from 'sonner'
  
 -import { APIRoutes } from './routes'
@@ -32,6 +32,13 @@ index 83fd325..bc6398f 100644
 +  FactoryExperimentRunsPage,
 +  RegistryPage,
 +  OverviewSession,
++  QueueJobSummary,
++  QueueJobsPage,
++  QueueStats,
++  FileSystemContent,
++  FileSystemEntrySummary,
++  FileSystemPage,
++  FileSystemScope,
 +  TraceDetail,
 +  TraceNode,
 +  TracePage,
@@ -39,7 +46,7 @@ index 83fd325..bc6398f 100644
    TeamDetails,
    TeamRuntimeDetails,
    WorkflowDefinition,
-@@ -105,13 +126,15 @@ export const getFactoryTeamDefinitionAPI = (
+@@ -105,13 +133,15 @@ export const getFactoryTeamDefinitionAPI = (
  
  export const getAgentsAPI = async (
    endpoint: string,
@@ -57,7 +64,7 @@ index 83fd325..bc6398f 100644
      })
      if (!response.ok) {
        toast.error(`Failed to fetch  agents: ${response.statusText}`)
-@@ -120,50 +143,846 @@ export const getAgentsAPI = async (
+@@ -120,50 +150,1122 @@ export const getAgentsAPI = async (
      const data = await response.json()
      return data
    } catch {
@@ -256,6 +263,40 @@ index 83fd325..bc6398f 100644
    return response.status
  }
  
++export const getQueueStatsAPI = async (
++  endpoint: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<QueueStats> => {
++  const response = await fetch(APIRoutes.GetQueue(endpoint), {
++    method: 'GET',
++    headers: createHeaders(authToken),
++    signal
++  })
++  if (!response.ok) {
++    const statusText = response.statusText ? ` ${response.statusText}` : ''
++    throw new Error(`AgentOS returned ${response.status}${statusText}`)
++  }
++
++  const payload: unknown = await response.json()
++  if (!isRecord(payload)) throw new Error('AgentOS returned an invalid Queue stats response.')
++  const rawCounts = isRecord(payload.counts) ? payload.counts : {}
++  const counts = Object.fromEntries(
++    Object.entries(rawCounts).flatMap(([key, value]) =>
++      typeof value === 'number' && Number.isFinite(value) ? [[key, value]] : []
++    )
++  )
++  const oldestQueuedAge = payload.oldest_queued_age_seconds
++
++  return {
++    counts,
++    oldest_queued_age_seconds:
++      typeof oldestQueuedAge === 'number' && Number.isFinite(oldestQueuedAge)
++        ? oldestQueuedAge
++        : null
++  }
++}
++
 +export const getAgentOSModelsAPI = async (
 +  endpoint: string,
 +  authToken?: string,
@@ -396,6 +437,53 @@ index 83fd325..bc6398f 100644
 +  return response.json()
 +}
 +
++export const getQueueJobsAPI = async (
++  endpoint: string,
++  page: number,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<QueueJobsPage> => {
++  const url = new URL(APIRoutes.GetQueueJobs(endpoint))
++  url.searchParams.set('page', String(page))
++  url.searchParams.set('limit', '20')
++  const result = await fetchReadOnlyRecordPage(url, authToken, signal)
++  const data = result.data.flatMap((record): QueueJobSummary[] => {
++    if (typeof record.id !== 'string' || record.id.length === 0) return []
++    const stringField = (value: unknown) => typeof value === 'string' ? value : undefined
++    const numberField = (value: unknown) =>
++      typeof value === 'number' && Number.isFinite(value) ? value : undefined
++    const timestampField = (value: unknown): string | number | undefined =>
++      typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
++        ? value
++        : undefined
++
++    return [{
++      id: record.id,
++      job_type: stringField(record.job_type),
++      component_type: stringField(record.component_type),
++      component_id: stringField(record.component_id),
++      status: stringField(record.status),
++      attempt: numberField(record.attempt),
++      max_attempts: numberField(record.max_attempts),
++      available_at: timestampField(record.available_at),
++      created_at: timestampField(record.created_at),
++      updated_at: timestampField(record.updated_at),
++      completed_at: timestampField(record.completed_at)
++    }]
++  })
++
++  return {
++    data,
++    meta: {
++      page: result.meta.page ?? page,
++      limit: result.meta.limit ?? 20,
++      total_pages: result.meta.total_pages ?? (data.length > 0 ? page : 0),
++      total_count: result.meta.total_count ?? data.length,
++      ...(result.meta.search_time_ms === undefined ? {} : { search_time_ms: result.meta.search_time_ms })
++    }
++  }
++}
++
 +export const getMemoriesAPI = (
 +  base: string,
 +  dbId: string | undefined,
@@ -426,6 +514,201 @@ index 83fd325..bc6398f 100644
 +  url.searchParams.set('sort_by', 'updated_at')
 +  url.searchParams.set('sort_order', 'desc')
 +  return fetchReadOnlyRecordPage(url, authToken, signal)
++}
++
++const fileSystemScopeParams = (scope: FileSystemScope) => {
++  const agentId = scope.agentId?.trim()
++  const namespace = scope.namespace?.trim()
++  if (Boolean(agentId) === Boolean(namespace)) {
++    throw new Error('Choose exactly one Agent or namespace to scope this FileSystem request.')
++  }
++  return agentId ? { agent_id: agentId } : { namespace: namespace as string }
++}
++
++const fileSystemNumber = (value: unknown): number | undefined =>
++  typeof value === 'number' && Number.isFinite(value) ? value : undefined
++
++const fileSystemNullableNumber = (value: unknown): number | null | undefined =>
++  value === null ? null : fileSystemNumber(value)
++
++const fileSystemPageMeta = (value: unknown, page: number): FileSystemPage['meta'] => {
++  if (!isRecord(value)) return { page, total_pages: 1 }
++  return {
++    page: fileSystemNumber(value.page) ?? page,
++    limit: fileSystemNumber(value.limit) ?? 20,
++    total_pages: fileSystemNumber(value.total_pages) ?? 1,
++    total_count: fileSystemNumber(value.total_count),
++    search_time_ms: fileSystemNumber(value.search_time_ms)
++  }
++}
++
++const fetchFileSystemPage = async (
++  url: URL,
++  page: number,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FileSystemPage> => {
++  const response = await fetch(url.toString(), {
++    method: 'GET',
++    headers: createHeaders(authToken),
++    signal
++  })
++  if (!response.ok) {
++    if (response.status === 404) {
++      throw new Error('No FileSystem was found for this scope. This Agent or namespace may not have a filesystem configured.')
++    }
++    const statusText = response.statusText ? ` ${response.statusText}` : ''
++    throw new Error(`AgentOS returned ${response.status}${statusText}`)
++  }
++
++  const payload: unknown = await response.json()
++  if (!isRecord(payload) || !Array.isArray(payload.entries)) {
++    throw new Error('AgentOS returned an unexpected FileSystem response.')
++  }
++
++  const entries: FileSystemEntrySummary[] = payload.entries.flatMap((value) => {
++    if (!isRecord(value)) return []
++    const path = stringValue(value.path)
++    if (!path) return []
++    const entryType = value.type === 'file' || value.type === 'directory' ? value.type : undefined
++    return [{
++      path,
++      ...(entryType ? { type: entryType } : {}),
++      size_bytes: fileSystemNullableNumber(value.size_bytes),
++      version: fileSystemNullableNumber(value.version),
++      updated_at: fileSystemNullableNumber(value.updated_at),
++      snippet: typeof value.snippet === 'string' ? value.snippet : undefined,
++      line: fileSystemNullableNumber(value.line),
++      match_count: fileSystemNumber(value.match_count)
++    }]
++  })
++
++  const usage = isRecord(payload.usage) ? {
++    file_count: fileSystemNumber(payload.usage.file_count),
++    total_bytes: fileSystemNumber(payload.usage.total_bytes),
++    bytes_limit: fileSystemNumber(payload.usage.bytes_limit)
++  } : undefined
++
++  return {
++    entries,
++    meta: fileSystemPageMeta(payload.meta, page),
++    directory: stringValue(payload.directory),
++    ...(usage ? { usage } : {})
++  }
++}
++
++const fileSystemListUrl = (
++  route: (endpoint: string) => string,
++  endpoint: string,
++  scope: FileSystemScope,
++  page: number,
++  extra: Record<string, string | undefined> = {}
++) => {
++  const url = new URL(route(endpoint))
++  for (const [key, value] of Object.entries(fileSystemScopeParams(scope))) {
++    url.searchParams.set(key, value)
++  }
++  for (const [key, value] of Object.entries(extra)) {
++    if (value !== undefined && value.length > 0) url.searchParams.set(key, value)
++  }
++  url.searchParams.set('page', String(page))
++  url.searchParams.set('limit', '20')
++  return url
++}
++
++export const getFileSystemEntriesAPI = (
++  endpoint: string,
++  scope: FileSystemScope,
++  directory: string,
++  page: number,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FileSystemPage> => fetchFileSystemPage(
++  fileSystemListUrl(APIRoutes.GetFileSystemEntries, endpoint, scope, page, {
++    directory: directory.trim() || undefined,
++    sort_by: 'type',
++    sort_order: 'asc'
++  }), page, authToken, signal
++)
++
++export const getFileSystemFilesAPI = (
++  endpoint: string,
++  scope: FileSystemScope,
++  query: string,
++  page: number,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FileSystemPage> => fetchFileSystemPage(
++  fileSystemListUrl(APIRoutes.GetFileSystemFiles, endpoint, scope, page, {
++    query: query.trim() || undefined,
++    sort_by: 'updated_at',
++    sort_order: 'desc'
++  }), page, authToken, signal
++)
++
++export const searchFileSystemAPI = (
++  endpoint: string,
++  scope: FileSystemScope,
++  query: string,
++  directory: string,
++  page: number,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FileSystemPage> => {
++  const normalizedQuery = query.trim()
++  if (!normalizedQuery) throw new Error('Enter a search query before searching the FileSystem.')
++  return fetchFileSystemPage(
++    fileSystemListUrl(APIRoutes.SearchFileSystem, endpoint, scope, page, {
++      query: normalizedQuery,
++      directory: directory.trim() || undefined
++    }), page, authToken, signal
++  )
++}
++
++export const getFileSystemContentAPI = async (
++  endpoint: string,
++  scope: FileSystemScope,
++  path: string,
++  offset = 0,
++  limit = 200,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<FileSystemContent> => {
++  if (!path.trim()) throw new Error('Select a file before loading its content.')
++  const url = new URL(APIRoutes.GetFileSystemContent(endpoint))
++  for (const [key, value] of Object.entries(fileSystemScopeParams(scope))) {
++    url.searchParams.set(key, value)
++  }
++  url.searchParams.set('path', path)
++  url.searchParams.set('offset', String(Math.max(0, Math.floor(offset))))
++  url.searchParams.set('limit', String(Math.max(1, Math.min(500, Math.floor(limit)))))
++  const response = await fetch(url.toString(), {
++    method: 'GET',
++    headers: createHeaders(authToken),
++    signal
++  })
++  if (!response.ok) {
++    if (response.status === 404) throw new Error('The file or FileSystem is no longer available in this scope.')
++    const statusText = response.statusText ? ` ${response.statusText}` : ''
++    throw new Error(`AgentOS returned ${response.status}${statusText}`)
++  }
++
++  const payload: unknown = await response.json()
++  if (!isRecord(payload) || typeof payload.content !== 'string' || typeof payload.path !== 'string') {
++    throw new Error('AgentOS returned an unexpected FileSystem content response.')
++  }
++  return {
++    path: payload.path,
++    content: payload.content,
++    size_bytes: fileSystemNumber(payload.size_bytes),
++    version: fileSystemNullableNumber(payload.version),
++    updated_at: fileSystemNullableNumber(payload.updated_at),
++    line_count: fileSystemNumber(payload.line_count),
++    truncated: payload.truncated === true,
++    offset: fileSystemNumber(payload.offset) ?? offset,
++    limit: fileSystemNumber(payload.limit) ?? limit,
++    next_offset: fileSystemNullableNumber(payload.next_offset)
++  }
 +}
 +
 +export const getKnowledgeConfigAPI = async (
@@ -846,7 +1129,7 @@ index 83fd325..bc6398f 100644
 +      throw new Error('Run date filters must contain valid date and time values.')
 +    }
 +    return String(Math.floor(milliseconds / 1000))
-   }
++  }
 +  const queryParams = new URLSearchParams({ type })
 +  if (dbId) queryParams.set('db_id', dbId)
 +  if (filters.createdAfter) queryParams.set('created_after', toUnixSeconds(filters.createdAfter))
@@ -883,7 +1166,7 @@ index 83fd325..bc6398f 100644
 +  if (!response.ok) {
 +    const statusText = response.statusText ? ` ${response.statusText}` : ''
 +    throw new Error(`AgentOS returned ${response.status}${statusText}`)
-+  }
+   }
 +
 +  const payload: unknown = await response.json()
 +  if (!Array.isArray(payload)) {
@@ -928,7 +1211,7 @@ index 83fd325..bc6398f 100644
  }
  
  export const getSessionAPI = async (
-@@ -212,13 +1031,15 @@ export const deleteSessionAPI = async (
+@@ -212,13 +1314,15 @@ export const deleteSessionAPI = async (
  
  export const getTeamsAPI = async (
    endpoint: string,
@@ -946,7 +1229,7 @@ index 83fd325..bc6398f 100644
      })
      if (!response.ok) {
        toast.error(`Failed to fetch  teams: ${response.statusText}`)
-@@ -228,7 +1049,7 @@ export const getTeamsAPI = async (
+@@ -228,7 +1332,7 @@ export const getTeamsAPI = async (
  
      return data
    } catch {
@@ -955,18 +1238,19 @@ index 83fd325..bc6398f 100644
      return []
    }
  }
-@@ -251,14 +1072,82 @@ export const getWorkflowsAPI = async (
+@@ -251,14 +1355,82 @@ export const getWorkflowsAPI = async (
    return response.json()
  }
  
 -export const getWorkflowDefinitionAPI = async (
 +export const getWorkflowRuntimeDetailsAPI = async (
-+  endpoint: string,
-+  workflowId: string,
-+  authToken?: string,
-+  signal?: AbortSignal
-+): Promise<WorkflowDefinition> => {
-+  const response = await fetch(
+   endpoint: string,
+   workflowId: string,
+   authToken?: string,
+   signal?: AbortSignal
+ ): Promise<WorkflowDefinition> => {
+   const response = await fetch(
+-    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
 +    APIRoutes.GetWorkflowDetails(endpoint, workflowId),
 +    {
 +      method: 'GET',
@@ -1029,18 +1313,17 @@ index 83fd325..bc6398f 100644
 +}
 +
 +export const getFactoryWorkflowDefinitionAPI = async (
-   endpoint: string,
-   workflowId: string,
-   authToken?: string,
-   signal?: AbortSignal
- ): Promise<WorkflowDefinition> => {
-   const response = await fetch(
--    APIRoutes.GetWorkflowDefinition(endpoint, workflowId),
++  endpoint: string,
++  workflowId: string,
++  authToken?: string,
++  signal?: AbortSignal
++): Promise<WorkflowDefinition> => {
++  const response = await fetch(
 +    APIRoutes.GetFactoryWorkflowDefinition(endpoint, workflowId),
      {
        method: 'GET',
        headers: createHeaders(authToken),
-@@ -274,7 +1163,8 @@ export const getWorkflowDefinitionAPI = async (
+@@ -274,7 +1446,8 @@ export const getWorkflowDefinitionAPI = async (
      )
    }
  
@@ -1050,7 +1333,7 @@ index 83fd325..bc6398f 100644
  }
  
  export const getFactoryRevisionAPI = async (
-@@ -295,6 +1185,33 @@ export const getFactoryRevisionAPI = async (
+@@ -295,6 +1468,33 @@ export const getFactoryRevisionAPI = async (
    return response.json()
  }
  
@@ -1085,10 +1368,10 @@ index 83fd325..bc6398f 100644
    base: string,
    teamId: string,
 diff --git a/src/api/routes.ts b/src/api/routes.ts
-index 0bbf6af..8f41b64 100644
+index 0bbf6af..c28eecb 100644
 --- a/src/api/routes.ts
 +++ b/src/api/routes.ts
-@@ -1,29 +1,90 @@
+@@ -1,29 +1,95 @@
 +export const resolveAgentOSRequestUrl = (url: string): string => {
 +  const normalized = url.replace(/\/+$/, '')
 +
@@ -1118,7 +1401,12 @@ index 0bbf6af..8f41b64 100644
 +  GetAgents: (agentOSUrl: string) => api(agentOSUrl, '/agents'),
 +  GetConfig: (agentOSUrl: string) => api(agentOSUrl, '/config'),
 +  GetApprovals: (agentOSUrl: string) => api(agentOSUrl, '/approvals'),
-+  GetQueue: (agentOSUrl: string) => api(agentOSUrl, '/queue'),
++  GetQueue: (agentOSUrl: string) => api(agentOSUrl, '/queue/stats'),
++  GetQueueJobs: (agentOSUrl: string) => api(agentOSUrl, '/queue/jobs'),
++  GetFileSystemEntries: (agentOSUrl: string) => api(agentOSUrl, '/filesystem/entries'),
++  GetFileSystemFiles: (agentOSUrl: string) => api(agentOSUrl, '/filesystem/files'),
++  SearchFileSystem: (agentOSUrl: string) => api(agentOSUrl, '/filesystem/search'),
++  GetFileSystemContent: (agentOSUrl: string) => api(agentOSUrl, '/filesystem/content'),
 +  GetInfo: (agentOSUrl: string) => api(agentOSUrl, '/info'),
 +  GetModels: (agentOSUrl: string) => api(agentOSUrl, '/models'),
    GetAgentDetails: (agentOSUrl: string, agentId: string) =>
@@ -2631,16 +2919,17 @@ index 4968cbc..3805fb1 100644
  
 diff --git a/src/components/data/DataExplorer.tsx b/src/components/data/DataExplorer.tsx
 new file mode 100644
-index 0000000..016a20b
+index 0000000..081dbf2
 --- /dev/null
 +++ b/src/components/data/DataExplorer.tsx
-@@ -0,0 +1,908 @@
+@@ -0,0 +1,926 @@
 +'use client'
 +
 +import { useEffect, useState } from 'react'
 +import { parseAsInteger, parseAsStringEnum, useQueryState } from 'nuqs'
-+import { BookOpen, Brain, Database, GraduationCap, RefreshCw, Search } from 'lucide-react'
++import { BookOpen, Brain, Database, FileText, GraduationCap, RefreshCw, Search } from 'lucide-react'
 +import { Button } from '@/components/ui/button'
++import FileSystemExplorer from './FileSystemExplorer'
 +import {
 +  getKnowledgeConfigAPI,
 +  getKnowledgeContentAPI,
@@ -2652,7 +2941,7 @@ index 0000000..016a20b
 +} from '@/api/os'
 +import { useStore } from '@/store'
 +
-+const dataSections = ['memory', 'learnings', 'knowledge'] as const
++const dataSections = ['memory', 'learnings', 'knowledge', 'filesystem'] as const
 +type DataSection = (typeof dataSections)[number]
 +const knowledgeViews = ['configuration', 'content', 'search'] as const
 +type KnowledgeView = (typeof knowledgeViews)[number]
@@ -2668,13 +2957,15 @@ index 0000000..016a20b
 +const sectionLabels: Record<DataSection, string> = {
 +  memory: 'Memory',
 +  learnings: 'Learnings',
-+  knowledge: 'Knowledge'
++  knowledge: 'Knowledge',
++  filesystem: 'File System'
 +}
 +
 +const sectionIcons = {
 +  memory: Brain,
 +  learnings: GraduationCap,
-+  knowledge: BookOpen
++  knowledge: BookOpen,
++  filesystem: FileText
 +}
 +
 +const formatValue = (value: unknown) => {
@@ -3243,6 +3534,12 @@ index 0000000..016a20b
 +      setSearchError(null)
 +      return
 +    }
++    if (sectionValue === 'filesystem') {
++      setLoading(false)
++      setError(null)
++      setResult(null)
++      return
++    }
 +    const controller = new AbortController()
 +    setLoading(true)
 +    setError(null)
@@ -3411,12 +3708,10 @@ index 0000000..016a20b
 +        <div className="min-w-0">
 +          <div className="flex items-center gap-2">
 +            <Database className="size-5 shrink-0 text-primary" />
-+            <h1 className="break-words text-lg font-medium text-primary">
-+              Knowledge, Memory &amp; Learnings
-+            </h1>
++            <h1 className="break-words text-lg font-medium text-primary">AgentOS data &amp; files</h1>
 +          </div>
 +          <p className="mt-1 text-xs leading-5 text-muted">
-+            Inspect read-only AgentOS data and its configured Knowledge sources.
++            Inspect read-only AgentOS data, Knowledge sources, and scoped Filesystem entries.
 +          </p>
 +        </div>
 +        <Button
@@ -3432,7 +3727,7 @@ index 0000000..016a20b
 +
 +      {!isEndpointActive ? (
 +        <div className="flex min-h-48 flex-1 items-center justify-center px-5 text-center text-sm text-muted">
-+          Connect to AgentOS to browse Knowledge, Memory and Learnings.
++          Connect to AgentOS to browse data and files.
 +        </div>
 +      ) : (
 +        <div className="min-h-0 flex-1 overflow-y-auto">
@@ -3460,32 +3755,43 @@ index 0000000..016a20b
 +                </div>
 +              </div>
 +
-+              <label className="block text-[11px] font-medium uppercase tracking-wide text-muted">
-+                Database
-+                <select
-+                  value={dbId || ''}
-+                  disabled={databaseLoading}
-+                  onChange={(event) => chooseDatabase(event.target.value)}
-+                  className="mt-2 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
-+                >
-+                  <option value="">AgentOS default</option>
-+                  {databaseIds.map((id) => (
-+                    <option key={id} value={id}>{id}</option>
-+                  ))}
-+                </select>
-+              </label>
-+              <p className="-mt-2 text-[10px] leading-4 text-muted">
-+                Memory and Learning requests use this database and page selection.
-+              </p>
-+              {databaseError && (
-+                <p role="status" className="break-words text-[10px] text-muted">
-+                  Database list unavailable; AgentOS default remains usable. {databaseError}
-+                </p>
++              {sectionValue !== 'filesystem' && (
++                <>
++                  <label className="block text-[11px] font-medium uppercase tracking-wide text-muted">
++                    Database
++                    <select
++                      value={dbId || ''}
++                      disabled={databaseLoading}
++                      onChange={(event) => chooseDatabase(event.target.value)}
++                      className="mt-2 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++                    >
++                      <option value="">AgentOS default</option>
++                      {databaseIds.map((id) => (
++                        <option key={id} value={id}>{id}</option>
++                      ))}
++                    </select>
++                  </label>
++                  <p className="-mt-2 text-[10px] leading-4 text-muted">
++                    Memory and Learning requests use this database and page selection.
++                  </p>
++                  {databaseError && (
++                    <p role="status" className="break-words text-[10px] text-muted">
++                      Database list unavailable; AgentOS default remains usable. {databaseError}
++                    </p>
++                  )}
++                </>
 +              )}
 +            </aside>
 +
 +            <section className="min-w-0 rounded-xl border border-primary/10 p-4 sm:p-5">
-+              {sectionValue === 'knowledge' ? (
++              {sectionValue === 'filesystem' ? (
++                <FileSystemExplorer
++                  endpoint={selectedEndpoint}
++                  authToken={authToken}
++                  isEndpointActive={isEndpointActive}
++                  refreshKey={refreshKey}
++                />
++              ) : sectionValue === 'knowledge' ? (
 +                loading ? (
 +                  <div className="py-10 text-center text-sm text-muted">Loading Knowledge…</div>
 +                ) : (
@@ -3543,6 +3849,512 @@ index 0000000..016a20b
 +}
 +
 +export default DataExplorer
+diff --git a/src/components/data/FileSystemExplorer.tsx b/src/components/data/FileSystemExplorer.tsx
+new file mode 100644
+index 0000000..699b83c
+--- /dev/null
++++ b/src/components/data/FileSystemExplorer.tsx
+@@ -0,0 +1,500 @@
++'use client'
++
++import { useEffect, useState } from 'react'
++import { ArrowUp, File, Folder, RefreshCw, Search } from 'lucide-react'
++import { Button } from '@/components/ui/button'
++import {
++  getAgentOSConfigSummaryAPI,
++  getFileSystemContentAPI,
++  getFileSystemEntriesAPI,
++  getFileSystemFilesAPI,
++  searchFileSystemAPI
++} from '@/api/os'
++import type {
++  AgentOSComponentSummary,
++  FileSystemContent,
++  FileSystemEntrySummary,
++  FileSystemPage,
++  FileSystemScope
++} from '@/types/os'
++
++type ListingMode = 'entries' | 'files' | 'search'
++type LoadState = 'idle' | 'loading' | 'loaded' | 'error'
++
++interface ListRequest {
++  mode: ListingMode
++  scope: FileSystemScope
++  directory: string
++  query: string
++  page: number
++  requestId: number
++}
++
++interface ContentRequest {
++  scope: FileSystemScope
++  path: string
++  offset: number
++  requestId: number
++}
++
++const describeError = (reason: unknown, fallback: string) =>
++  reason instanceof Error ? reason.message : fallback
++
++const formatBytes = (value?: number | null) => {
++  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Not returned'
++  if (value < 1024) return `${value} B`
++  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
++  return `${(value / (1024 * 1024)).toFixed(1)} MB`
++}
++
++const formatUpdatedAt = (value?: number | null) => {
++  if (typeof value !== 'number') return 'Not returned'
++  const timestamp = new Date(value * 1000)
++  return Number.isNaN(timestamp.getTime()) ? 'Not returned' : timestamp.toLocaleString()
++}
++
++const parentDirectory = (path: string) => path.replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1).join('/')
++
++const FileSystemExplorer = ({
++  endpoint,
++  authToken,
++  isEndpointActive,
++  refreshKey
++}: {
++  endpoint: string
++  authToken?: string
++  isEndpointActive: boolean
++  refreshKey: number
++}) => {
++  const [agents, setAgents] = useState<AgentOSComponentSummary[]>([])
++  const [agentsLoading, setAgentsLoading] = useState(false)
++  const [agentsError, setAgentsError] = useState<string | null>(null)
++  const [scopeMode, setScopeMode] = useState<'agent' | 'namespace'>('agent')
++  const [agentId, setAgentId] = useState('')
++  const [namespace, setNamespace] = useState('')
++  const [directory, setDirectory] = useState('')
++  const [query, setQuery] = useState('')
++  const [mode, setMode] = useState<ListingMode>('entries')
++  const [request, setRequest] = useState<ListRequest | null>(null)
++  const [result, setResult] = useState<FileSystemPage | null>(null)
++  const [listState, setListState] = useState<LoadState>('idle')
++  const [listError, setListError] = useState<string | null>(null)
++  const [contentRequest, setContentRequest] = useState<ContentRequest | null>(null)
++  const [content, setContent] = useState<FileSystemContent | null>(null)
++  const [contentState, setContentState] = useState<LoadState>('idle')
++  const [contentError, setContentError] = useState<string | null>(null)
++
++  useEffect(() => {
++    if (!isEndpointActive) {
++      setAgents([])
++      setAgentsError(null)
++      setAgentsLoading(false)
++      return
++    }
++    const controller = new AbortController()
++    setAgentsLoading(true)
++    setAgentsError(null)
++    getAgentOSConfigSummaryAPI(endpoint, authToken, controller.signal)
++      .then((config) => {
++        if (!controller.signal.aborted) setAgents(config.agents)
++      })
++      .catch((reason: unknown) => {
++        if (!controller.signal.aborted) {
++          setAgentsError(describeError(reason, 'Unable to load AgentOS Agents.'))
++        }
++      })
++      .finally(() => {
++        if (!controller.signal.aborted) setAgentsLoading(false)
++      })
++    return () => controller.abort()
++  }, [endpoint, authToken, isEndpointActive, refreshKey])
++
++  useEffect(() => {
++    if (!request || !isEndpointActive) {
++      if (!isEndpointActive) {
++        setResult(null)
++        setListError(null)
++        setListState('idle')
++      }
++      return
++    }
++    const controller = new AbortController()
++    setListState('loading')
++    setListError(null)
++    setResult(null)
++    const load = request.mode === 'entries'
++      ? getFileSystemEntriesAPI(endpoint, request.scope, request.directory, request.page, authToken, controller.signal)
++      : request.mode === 'files'
++        ? getFileSystemFilesAPI(endpoint, request.scope, request.query, request.page, authToken, controller.signal)
++        : searchFileSystemAPI(endpoint, request.scope, request.query, request.directory, request.page, authToken, controller.signal)
++
++    load.then((page) => {
++      if (!controller.signal.aborted) {
++        setResult(page)
++        setListState('loaded')
++      }
++    }).catch((reason: unknown) => {
++      if (!controller.signal.aborted) {
++        setListError(describeError(reason, 'Unable to load AgentOS FileSystem entries.'))
++        setListState('error')
++      }
++    })
++    return () => controller.abort()
++  }, [request, endpoint, authToken, isEndpointActive, refreshKey])
++
++  useEffect(() => {
++    if (!contentRequest || !isEndpointActive) {
++      if (!isEndpointActive) {
++        setContent(null)
++        setContentError(null)
++        setContentState('idle')
++      }
++      return
++    }
++    const controller = new AbortController()
++    setContentState('loading')
++    setContentError(null)
++    getFileSystemContentAPI(
++      endpoint,
++      contentRequest.scope,
++      contentRequest.path,
++      contentRequest.offset,
++      200,
++      authToken,
++      controller.signal
++    ).then((response) => {
++      if (!controller.signal.aborted) {
++        setContent(response)
++        setContentState('loaded')
++      }
++    }).catch((reason: unknown) => {
++      if (!controller.signal.aborted) {
++        setContentError(describeError(reason, 'Unable to load file content.'))
++        setContentState('error')
++      }
++    })
++    return () => controller.abort()
++  }, [contentRequest, endpoint, authToken, isEndpointActive])
++
++  const currentScope = (): FileSystemScope => scopeMode === 'agent'
++    ? { agentId: agentId.trim() }
++    : { namespace: namespace.trim() }
++
++  const clearResults = () => {
++    setRequest(null)
++    setResult(null)
++    setListError(null)
++    setListState('idle')
++    setContentRequest(null)
++    setContent(null)
++    setContentError(null)
++    setContentState('idle')
++  }
++
++  const loadList = (
++    nextMode: ListingMode,
++    nextPage = 1,
++    overrideDirectory = directory
++  ) => {
++    const scope = currentScope()
++    if (!(scope.agentId || scope.namespace)) {
++      setListError(scopeMode === 'agent' ? 'Select an Agent to choose a FileSystem scope.' : 'Enter a namespace to choose a FileSystem scope.')
++      setListState('error')
++      return
++    }
++    const nextQuery = query.trim()
++    if (nextMode === 'search' && !nextQuery) {
++      setListError('Enter a search query before searching the FileSystem.')
++      setListState('error')
++      return
++    }
++    setMode(nextMode)
++    setListError(null)
++    setContentRequest(null)
++    setContent(null)
++    setContentError(null)
++    setRequest((current) => ({
++      mode: nextMode,
++      scope,
++      directory: overrideDirectory.trim(),
++      query: nextQuery,
++      page: nextPage,
++      requestId: (current?.requestId ?? 0) + 1
++    }))
++  }
++
++  const retryList = () => {
++    setRequest((current) => current ? { ...current, requestId: current.requestId + 1 } : null)
++  }
++
++  const openFile = (path: string) => {
++    if (!request) return
++    setContent(null)
++    setContentError(null)
++    setContentRequest((current) => ({
++      scope: request.scope,
++      path,
++      offset: 0,
++      requestId: (current?.requestId ?? 0) + 1
++    }))
++  }
++
++  const openDirectory = (path: string) => {
++    setDirectory(path)
++    loadList('entries', 1, path)
++  }
++
++  const changePage = (nextPage: number) => {
++    if (!request || nextPage < 1) return
++    setRequest((current) => current ? {
++      ...current,
++      page: nextPage,
++      requestId: current.requestId + 1
++    } : null)
++  }
++
++  const retryContent = () => {
++    setContentRequest((current) => current ? { ...current, requestId: current.requestId + 1 } : null)
++  }
++
++  const canLoad = scopeMode === 'agent' ? Boolean(agentId.trim()) : Boolean(namespace.trim())
++  const totalPages = Math.max(1, result?.meta.total_pages ?? (result?.entries.length ? request?.page ?? 1 : 1))
++
++  if (!isEndpointActive) {
++    return <div className="py-10 text-center text-sm text-muted">Connect to AgentOS to browse its FileSystem.</div>
++  }
++
++  return (
++    <div className="space-y-4">
++      <div className="flex flex-wrap items-start justify-between gap-3">
++        <div>
++          <h2 className="text-xs font-medium uppercase tracking-wide text-primary">AgentOS FileSystem</h2>
++          <p className="mt-1 text-[11px] leading-5 text-muted">
++            Read-only entries, file listing, search, and on-demand content preview. File content is requested only when you open a listed file and is kept in page memory.
++          </p>
++        </div>
++        <span className="text-[10px] text-muted">No database filter</span>
++      </div>
++
++      <div className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-primary/10 bg-background p-3 sm:grid-cols-2">
++        <label className="block text-[10px] font-medium uppercase tracking-wide text-muted">
++          Scope type
++          <select
++            value={scopeMode}
++            onChange={(event) => {
++              setScopeMode(event.target.value as 'agent' | 'namespace')
++              clearResults()
++            }}
++            className="mt-1 h-10 w-full rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++          >
++            <option value="agent">Agent</option>
++            <option value="namespace">Namespace</option>
++          </select>
++        </label>
++
++        {scopeMode === 'agent' ? (
++          <label className="block min-w-0 text-[10px] font-medium uppercase tracking-wide text-muted">
++            Agent
++            <select
++              value={agentId}
++              disabled={agentsLoading}
++              onChange={(event) => {
++                setAgentId(event.target.value)
++                clearResults()
++              }}
++              className="mt-1 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++            >
++              <option value="">Choose an Agent</option>
++              {agents.map((agent) => (
++                <option key={agent.id} value={agent.id}>{agent.name || agent.id} · {agent.id}</option>
++              ))}
++            </select>
++          </label>
++        ) : (
++          <label className="block min-w-0 text-[10px] font-medium uppercase tracking-wide text-muted">
++            Namespace
++            <input
++              value={namespace}
++              onChange={(event) => {
++                setNamespace(event.target.value)
++                clearResults()
++              }}
++              placeholder="Enter a FileSystem namespace"
++              className="mt-1 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++            />
++          </label>
++        )}
++
++        <label className="block min-w-0 text-[10px] font-medium uppercase tracking-wide text-muted">
++          Directory (optional)
++          <input
++            value={directory}
++            onChange={(event) => setDirectory(event.target.value)}
++            placeholder="Filesystem root"
++            className="mt-1 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++          />
++        </label>
++        <label className="block min-w-0 text-[10px] font-medium uppercase tracking-wide text-muted">
++          File filter or search query
++          <input
++            value={query}
++            onChange={(event) => setQuery(event.target.value)}
++            onKeyDown={(event) => {
++              if (event.key === 'Enter' && mode === 'search') loadList('search')
++            }}
++            placeholder="Optional filter"
++            className="mt-1 h-10 w-full min-w-0 rounded-lg border border-primary/15 bg-background px-3 text-sm normal-case text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring"
++          />
++        </label>
++        {agentsError && scopeMode === 'agent' && (
++          <p role="status" className="break-words text-[10px] text-muted sm:col-span-2">
++            The Agent list could not be loaded. {agentsError}
++          </p>
++        )}
++        {agents.length === 0 && !agentsLoading && !agentsError && scopeMode === 'agent' && (
++          <p role="status" className="text-[10px] text-muted sm:col-span-2">AgentOS returned no Agents to select.</p>
++        )}
++        <div className="flex flex-wrap gap-2 sm:col-span-2">
++          <Button type="button" variant={mode === 'entries' ? 'default' : 'outline'} size="sm" disabled={!canLoad} onClick={() => loadList('entries')}>
++            <Folder className="size-3.5" /> Browse entries
++          </Button>
++          <Button type="button" variant={mode === 'files' ? 'default' : 'outline'} size="sm" disabled={!canLoad} onClick={() => loadList('files')}>
++            <File className="size-3.5" /> List files
++          </Button>
++          <Button type="button" variant={mode === 'search' ? 'default' : 'outline'} size="sm" disabled={!canLoad || !query.trim()} onClick={() => loadList('search')}>
++            <Search className="size-3.5" /> Search files
++          </Button>
++        </div>
++      </div>
++
++      {listState === 'loading' && <div className="py-8 text-center text-sm text-muted">Loading FileSystem entries…</div>}
++      {listState === 'error' && listError && (
++        <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
++          <p className="break-words text-sm text-destructive">{listError}</p>
++          {request && (
++            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={retryList}>
++              <RefreshCw className="size-3.5" /> Retry
++            </Button>
++          )}
++        </div>
++      )}
++
++      {result && listState === 'loaded' && request && (
++        <section className="space-y-3">
++          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-primary/10 pb-3">
++            <div>
++              <h3 className="text-xs font-medium text-primary">
++                {request.mode === 'entries' ? 'Directory entries' : request.mode === 'files' ? 'Files' : 'Search results'}
++              </h3>
++              <p className="mt-1 text-[10px] text-muted">
++                {result.meta.total_count ?? result.entries.length} total · Page {request.page} of {totalPages}
++                {result.meta.search_time_ms !== undefined ? ` · ${result.meta.search_time_ms.toFixed(1)} ms` : ''}
++              </p>
++            </div>
++            {request.mode === 'entries' && request.directory && (
++              <Button type="button" variant="ghost" size="sm" onClick={() => openDirectory(parentDirectory(request.directory))}>
++                <ArrowUp className="size-3.5" /> Parent directory
++              </Button>
++            )}
++          </div>
++
++          {result.usage && (
++            <p className="text-[10px] text-muted">
++              Usage: {result.usage.file_count ?? 'Not returned'} files · {formatBytes(result.usage.total_bytes)} used · {formatBytes(result.usage.bytes_limit)} limit
++            </p>
++          )}
++
++          {result.entries.length === 0 ? (
++            <div className="rounded-xl border border-primary/10 p-5 text-sm text-muted">
++              No FileSystem entries were returned for this query. The scoped request succeeded with an empty result.
++            </div>
++          ) : (
++            <div className="space-y-2">
++              {result.entries.map((entry: FileSystemEntrySummary) => {
++                const isDirectory = entry.type === 'directory'
++                const Icon = isDirectory ? Folder : File
++                return (
++                  <article key={`${entry.path}:${entry.line ?? ''}`} className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++                    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
++                      <div className="flex min-w-0 items-start gap-2">
++                        <Icon className="mt-0.5 size-4 shrink-0 text-muted" />
++                        <div className="min-w-0">
++                          {isDirectory ? (
++                            <button type="button" className="break-all text-left text-xs font-medium text-primary underline-offset-2 hover:underline" onClick={() => openDirectory(entry.path)}>
++                              {entry.path}
++                            </button>
++                          ) : (
++                            <button type="button" className="break-all text-left text-xs font-medium text-primary underline-offset-2 hover:underline" onClick={() => openFile(entry.path)}>
++                              {entry.path}
++                            </button>
++                          )}
++                          {entry.snippet && <p className="mt-1 whitespace-pre-wrap break-words text-[11px] text-muted">{entry.snippet}</p>}
++                        </div>
++                      </div>
++                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
++                        {entry.type && <span>{entry.type}</span>}
++                        {entry.size_bytes !== undefined && <span>{formatBytes(entry.size_bytes)}</span>}
++                        {entry.line !== undefined && entry.line !== null && <span>Line {entry.line}</span>}
++                        {entry.match_count !== undefined && <span>{entry.match_count} matches</span>}
++                        {entry.updated_at !== undefined && <span>Updated {formatUpdatedAt(entry.updated_at)}</span>}
++                        {!isDirectory && <Button type="button" variant="outline" size="sm" onClick={() => openFile(entry.path)}>Preview</Button>}
++                      </div>
++                    </div>
++                  </article>
++                )
++              })}
++            </div>
++          )}
++
++          <div className="flex items-center justify-between gap-3 border-t border-primary/10 pt-3">
++            <Button type="button" variant="ghost" size="sm" disabled={request.page <= 1} onClick={() => changePage(request.page - 1)}>Previous</Button>
++            <span className="text-[10px] text-muted">Page {request.page} of {totalPages}</span>
++            <Button type="button" variant="ghost" size="sm" disabled={request.page >= totalPages} onClick={() => changePage(request.page + 1)}>Next</Button>
++          </div>
++        </section>
++      )}
++
++      {contentRequest && (
++        <section className="space-y-3 rounded-xl border border-primary/10 bg-background p-4">
++          <div className="flex flex-wrap items-start justify-between gap-2">
++            <div className="min-w-0">
++              <h3 className="text-xs font-medium text-primary">File preview</h3>
++              <p className="mt-1 break-all font-mono text-[10px] text-muted">{contentRequest.path}</p>
++            </div>
++            <Button type="button" variant="ghost" size="sm" onClick={() => {
++              setContentRequest(null)
++              setContent(null)
++              setContentError(null)
++              setContentState('idle')
++            }}>Close preview</Button>
++          </div>
++          {contentState === 'loading' && <p className="text-xs text-muted">Loading selected file content…</p>}
++          {contentState === 'error' && contentError && (
++            <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
++              <p className="break-words text-xs text-destructive">{contentError}</p>
++              <Button type="button" variant="outline" size="sm" className="mt-2" onClick={retryContent}>Retry</Button>
++            </div>
++          )}
++          {content && contentState === 'loaded' && (
++            <>
++              <p className="text-[10px] text-muted">
++                {content.line_count ?? 'Not returned'} lines · {formatBytes(content.size_bytes)} · offset {content.offset ?? 0}
++                {content.truncated ? ' · more content available' : ''}
++              </p>
++              <pre className="max-h-[28rem] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-primary/10 bg-primaryAccent/20 p-3 font-mono text-[11px] leading-5 text-primary">{content.content}</pre>
++              {content.truncated && content.next_offset !== undefined && content.next_offset !== null && (
++                <Button type="button" variant="outline" size="sm" onClick={() => setContentRequest((current) => current ? {
++                  ...current,
++                  offset: content.next_offset as number,
++                  requestId: current.requestId + 1
++                } : null)}>Load next content section</Button>
++              )}
++            </>
++          )}
++        </section>
++      )}
++    </div>
++  )
++}
++
++export default FileSystemExplorer
 diff --git a/src/components/factory/AgentExplorer.tsx b/src/components/factory/AgentExplorer.tsx
 index 76809b0..57fe16d 100644
 --- a/src/components/factory/AgentExplorer.tsx
@@ -6378,7 +7190,7 @@ index 0000000..bcc5c35
 +export default ObservabilityExplorer
 diff --git a/src/components/overview/Overview.tsx b/src/components/overview/Overview.tsx
 new file mode 100644
-index 0000000..fe92abb
+index 0000000..a07e94f
 --- /dev/null
 +++ b/src/components/overview/Overview.tsx
 @@ -0,0 +1,518 @@
@@ -6815,7 +7627,7 @@ index 0000000..fe92abb
 +
 +          <SourcePanel
 +            title='Pending work sources'
-+            description='Read-only status checks for GET /approvals and GET /queue; unavailable sources are not treated as empty.'
++            description='Read-only status checks for GET /approvals and GET /queue/stats; unavailable sources are not treated as empty.'
 +            state={{
 +              status: approvals.status === 'error' || queue.status === 'error'
 +                ? 'error'
@@ -8215,6 +9027,178 @@ index 0000000..0d3dd55
 +}
 +
 +export default RunExplorer
+diff --git a/src/components/system/QueuePanel.tsx b/src/components/system/QueuePanel.tsx
+new file mode 100644
+index 0000000..bbdb135
+--- /dev/null
++++ b/src/components/system/QueuePanel.tsx
+@@ -0,0 +1,166 @@
++'use client'
++
++import { useCallback, useEffect, useState } from 'react'
++import { Activity, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
++import { getQueueJobsAPI, getQueueStatsAPI } from '@/api/os'
++import { Button } from '@/components/ui/button'
++import { QueueJobsPage, QueueStats } from '@/types/os'
++import { useStore } from '@/store'
++
++type LoadState<T> =
++  | { status: 'loading'; data?: T }
++  | { status: 'success'; data: T }
++  | { status: 'error'; error: string; data?: T }
++
++const errorMessage = (error: unknown) =>
++  error instanceof Error ? error.message : 'Unable to load AgentOS Queue data.'
++
++const formatTimestamp = (value?: string | number) => {
++  if (value === undefined || value === null || value === '') return 'Not returned'
++  const date = new Date(typeof value === 'number' && value < 1_000_000_000_000 ? value * 1000 : value)
++  return Number.isNaN(date.getTime()) ? 'Not returned' : date.toLocaleString()
++}
++
++const QueuePanel = () => {
++  const { selectedEndpoint, authToken } = useStore()
++  const [stats, setStats] = useState<LoadState<QueueStats>>({ status: 'loading' })
++  const [jobs, setJobs] = useState<LoadState<QueueJobsPage>>({ status: 'loading' })
++  const [page, setPage] = useState(1)
++  const [refreshKey, setRefreshKey] = useState(0)
++
++  const loadStats = useCallback((signal: AbortSignal) => {
++    setStats((current) => ({ status: 'loading', data: current.data }))
++    void getQueueStatsAPI(selectedEndpoint, authToken, signal).then(
++      (data) => setStats({ status: 'success', data }),
++      (error) => {
++        if (!signal.aborted) setStats((current) => ({ status: 'error', error: errorMessage(error), data: current.data }))
++      }
++    )
++  }, [selectedEndpoint, authToken])
++
++  const loadJobs = useCallback((signal: AbortSignal) => {
++    setJobs((current) => ({ status: 'loading', data: current.data }))
++    void getQueueJobsAPI(selectedEndpoint, page, authToken, signal).then(
++      (data) => setJobs({ status: 'success', data }),
++      (error) => {
++        if (!signal.aborted) setJobs((current) => ({ status: 'error', error: errorMessage(error), data: current.data }))
++      }
++    )
++  }, [selectedEndpoint, page, authToken])
++
++  useEffect(() => {
++    const controller = new AbortController()
++    loadStats(controller.signal)
++    return () => controller.abort()
++  }, [loadStats, refreshKey])
++
++  useEffect(() => {
++    const controller = new AbortController()
++    loadJobs(controller.signal)
++    return () => controller.abort()
++  }, [loadJobs, refreshKey])
++
++  const refresh = () => setRefreshKey((current) => current + 1)
++  const totalPages = Math.max(1, jobs.data?.meta.total_pages ?? 1)
++  const numericCounts = Object.entries(stats.data?.counts ?? {})
++    .sort(([left], [right]) => left.localeCompare(right))
++
++  return (
++    <section className="min-w-0 space-y-4 rounded-xl border border-primary/10 bg-card p-4">
++      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
++        <div className="flex min-w-0 items-start gap-3">
++          <span className="rounded-lg border border-primary/10 bg-background p-2 text-primary">
++            <Activity className="size-4" />
++          </span>
++          <div className="min-w-0">
++            <h2 className="break-words text-sm font-medium text-primary">Durable Queue</h2>
++            <p className="mt-1 break-words text-[11px] text-muted">Read-only GET /queue/stats and paginated GET /queue/jobs. Job payloads and errors are not displayed.</p>
++          </div>
++        </div>
++        <Button type="button" variant="outline" size="sm" onClick={refresh}>
++          <RefreshCw className="size-3.5" /> Refresh
++        </Button>
++      </header>
++
++      {stats.status === 'error' && (
++        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">
++          <p className="break-words">Queue stats: {stats.error}</p>
++          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={refresh}>Retry</Button>
++        </div>
++      )}
++      {stats.data && (
++        <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
++          {numericCounts.map(([name, value]) => (
++            <div key={name} className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++              <p className="break-words text-[10px] font-medium uppercase tracking-wide text-muted">{name.replaceAll('_', ' ')}</p>
++              <p className="mt-1 break-words text-lg font-semibold text-primary">{value}</p>
++            </div>
++          ))}
++          {numericCounts.length === 0 && <p className="col-span-full rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">No Queue counts were returned.</p>}
++          {stats.data.oldest_queued_age_seconds !== null && stats.data.oldest_queued_age_seconds !== undefined && (
++            <div className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++              <p className="text-[10px] font-medium uppercase tracking-wide text-muted">Oldest queued age</p>
++              <p className="mt-1 text-lg font-semibold text-primary">{stats.data.oldest_queued_age_seconds}s</p>
++            </div>
++          )}
++        </div>
++      )}
++      {stats.status === 'loading' && !stats.data && <p className="text-xs text-muted">Loading Queue counts…</p>}
++
++      <div className="space-y-3 border-t border-primary/10 pt-4">
++        <div className="flex flex-wrap items-center justify-between gap-2">
++          <div>
++            <h3 className="text-xs font-medium text-primary">Queue jobs</h3>
++            {jobs.data && <p className="mt-1 text-[10px] text-muted">{jobs.data.meta.total_count} total · Page {jobs.data.meta.page} of {totalPages}</p>}
++          </div>
++          {jobs.data && jobs.data.meta.total_pages > 1 && (
++            <div className="flex items-center gap-2">
++              <Button type="button" variant="outline" size="sm" aria-label="Previous Queue jobs page" disabled={page <= 1 || jobs.status === 'loading'} onClick={() => setPage((current) => Math.max(1, current - 1))}>
++                <ChevronLeft className="size-3.5" /> Previous
++              </Button>
++              <Button type="button" variant="outline" size="sm" aria-label="Next Queue jobs page" disabled={page >= totalPages || jobs.status === 'loading'} onClick={() => setPage((current) => Math.min(totalPages, current + 1))}>
++                Next <ChevronRight className="size-3.5" />
++              </Button>
++            </div>
++          )}
++        </div>
++
++        {jobs.status === 'error' && (
++          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">
++            <p className="break-words">Queue jobs: {jobs.error}</p>
++            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={refresh}>Retry</Button>
++          </div>
++        )}
++        {jobs.status === 'loading' && !jobs.data && <p className="text-xs text-muted">Loading Queue jobs…</p>}
++        {jobs.data && jobs.data.data.length === 0 && <p className="rounded-lg border border-primary/10 bg-background p-3 text-xs text-muted">No Queue jobs were returned for this page.</p>}
++        {jobs.data && jobs.data.data.length > 0 && (
++          <ul className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
++            {jobs.data.data.map((job) => (
++              <li key={job.id} className="min-w-0 rounded-lg border border-primary/10 bg-background p-3">
++                <div className="flex flex-wrap items-start justify-between gap-2">
++                  <p className="break-all font-mono text-[10px] text-muted" title={job.id}>Job {job.id.slice(0, 12)}</p>
++                  <span className="rounded-full border border-primary/10 px-2 py-1 text-[9px] font-semibold uppercase text-muted">{job.status || 'Status not returned'}</span>
++                </div>
++                <p className="mt-2 break-words text-xs font-medium text-primary">{job.job_type || 'Job type not returned'}</p>
++                <p className="mt-1 break-words text-[10px] text-muted">
++                  {job.component_type || 'Component type not returned'}{job.component_id ? ` · ${job.component_id}` : ''}
++                </p>
++                <p className="mt-1 text-[10px] text-muted">
++                  Attempt {job.attempt ?? '—'}{job.max_attempts === undefined ? '' : ` of ${job.max_attempts}`}
++                </p>
++                <dl className="mt-2 grid min-w-0 grid-cols-1 gap-1 text-[10px] sm:grid-cols-2">
++                  <div><dt className="text-muted">Created</dt><dd className="break-words text-primary">{formatTimestamp(job.created_at)}</dd></div>
++                  <div><dt className="text-muted">Available</dt><dd className="break-words text-primary">{formatTimestamp(job.available_at)}</dd></div>
++                  {job.completed_at !== undefined && <div><dt className="text-muted">Completed</dt><dd className="break-words text-primary">{formatTimestamp(job.completed_at)}</dd></div>}
++                  {job.updated_at !== undefined && <div><dt className="text-muted">Updated</dt><dd className="break-words text-primary">{formatTimestamp(job.updated_at)}</dd></div>}
++                </dl>
++              </li>
++            ))}
++          </ul>
++        )}
++      </div>
++    </section>
++  )
++}
++
++export default QueuePanel
 diff --git a/src/components/system/RegistryPanel.tsx b/src/components/system/RegistryPanel.tsx
 new file mode 100644
 index 0000000..2e61255
@@ -8409,10 +9393,10 @@ index 0000000..2e61255
 +export default RegistryPanel
 diff --git a/src/components/system/SystemExplorer.tsx b/src/components/system/SystemExplorer.tsx
 new file mode 100644
-index 0000000..fd51fd0
+index 0000000..77ddffb
 --- /dev/null
 +++ b/src/components/system/SystemExplorer.tsx
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,607 @@
 +'use client'
 +
 +import { useCallback, useEffect, useRef, useState } from 'react'
@@ -8435,6 +9419,7 @@ index 0000000..fd51fd0
 +} from '@/types/os'
 +import { useStore } from '@/store'
 +import RegistryPanel from '@/components/system/RegistryPanel'
++import QueuePanel from '@/components/system/QueuePanel'
 +
 +type RequestState<T> =
 +  | { status: 'loading'; data?: T }
@@ -8463,7 +9448,7 @@ index 0000000..fd51fd0
 +  { feature: 'Approvals · F14', path: '/approvals' },
 +  { feature: 'Schedules · F15', path: '/schedules' },
 +  { feature: 'Components · F17', path: '/components' },
-+  { feature: 'Queue · F17', path: '/queue' },
++  { feature: 'Queue · F17', path: '/queue/stats' },
 +  { feature: 'Service accounts · F17', path: '/service-accounts' },
 +  { feature: 'Registry · F17', path: '/registry' },
 +] as const
@@ -8943,6 +9928,8 @@ index 0000000..fd51fd0
 +              ))}
 +            </div>
 +          </Panel>
++
++          <QueuePanel />
 +
 +          <RegistryPanel refreshKey={registryRefreshKey} />
 +
@@ -10234,7 +11221,7 @@ index 4cb1b8b..724c9ae 100644
      {
        name: 'endpoint-storage',
 diff --git a/src/types/os.ts b/src/types/os.ts
-index bd29c3a..07eb2dc 100644
+index bd29c3a..27e1d8e 100644
 --- a/src/types/os.ts
 +++ b/src/types/os.ts
 @@ -234,6 +234,7 @@ export type WorkflowStepType =
@@ -10404,11 +11391,84 @@ index bd29c3a..07eb2dc 100644
  }
  
  export interface Pagination {
-@@ -365,13 +489,236 @@ export interface Pagination {
+@@ -365,13 +489,308 @@ export interface Pagination {
    limit: number
    total_pages: number
    total_count: number
 +  search_time_ms?: number
+ }
+ 
+-export interface Sessions extends SessionEntry {
++export interface QueueStats {
++  counts: Record<string, number>
++  oldest_queued_age_seconds?: number | null
++}
++
++/** Safe Queue job fields only; payload, error, user, and session data stay private. */
++export interface QueueJobSummary {
++  id: string
++  job_type?: string
++  component_type?: string
++  component_id?: string
++  status?: string
++  attempt?: number
++  max_attempts?: number
++  available_at?: string | number
++  created_at?: string | number
++  updated_at?: string | number
++  completed_at?: string | number
++}
++
++export interface QueueJobsPage {
++  data: QueueJobSummary[]
++  meta: Pagination
++}
++
++/** Safe metadata projections from Agno's read-only FileSystem endpoints. */
++export interface FileSystemEntrySummary {
++  path: string
++  type?: 'file' | 'directory'
++  size_bytes?: number | null
++  version?: number | null
++  updated_at?: number | null
++  snippet?: string | null
++  line?: number | null
++  match_count?: number | null
++}
++
++export interface FileSystemPage {
++  entries: FileSystemEntrySummary[]
++  meta: {
++    page?: number
++    limit?: number
++    total_pages?: number
++    total_count?: number
++    search_time_ms?: number
++  }
++  directory?: string
++  usage?: {
++    file_count?: number
++    total_bytes?: number
++    bytes_limit?: number
++  }
++}
++
++export interface FileSystemContent {
++  path: string
++  content: string
++  size_bytes?: number
++  version?: number | null
++  updated_at?: number | null
++  line_count?: number
++  truncated: boolean
++  offset?: number
++  limit?: number
++  next_offset?: number | null
++}
++
++export interface FileSystemScope {
++  agentId?: string
++  namespace?: string
 +}
 +
 +export interface RegistryRecord {
@@ -10464,9 +11524,8 @@ index bd29c3a..07eb2dc 100644
 +    returned_count: number
 +    truncated: boolean
 +  }
- }
- 
--export interface Sessions extends SessionEntry {
++}
++
 +export interface FactoryExperimentScore {
 +  id: string
 +  name: string

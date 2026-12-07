@@ -2,6 +2,17 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-08 Durable Queue and FileSystem production checkpoint
+
+- Added a read-only Durable Queue panel to System. It loads `/queue/stats` and paginated `/queue/jobs` independently, with separate loading, error, and Retry states. Corrected the management status probe from the invalid `/queue` route to `/queue/stats`.
+- Added an allowlisted job summary projection for ID, job/component type and ID, status, attempt counts, and timestamps. Queue payload, error, user/session identifiers, idempotency data, and lock fields are not rendered. No AgentOS API schema or write operation changed.
+- Regenerated `pocs/agno/agent-ui.patch` from the nested `agent-ui-delivery` checkout. Docker production build applied the patch and completed Next.js compilation, lint/TypeScript validation, and static generation. Running Agent UI image: `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b`.
+- Authenticated browser verification on the current image showed Queue stats with one `completed` job and page 1／1 containing one completed Agent run. Queue stats and job list both returned HTTP 200. System's six management status probes and Langfuse／Gateway／Backstage health checks returned HTTP 200. AgentOS deployment showed health OK／Agno 3.2.1 and 26 Agents／3 Teams／2 Workflows. The integration probes verify health only; they do not verify Langfuse trace correlation or Backstage catalog contents.
+- Added a read-only FileSystem explorer to Data with explicit Agent or namespace scope, entry/file listings, search, pagination, and content preview only after the user opens a listed file. Response fields are allowlisted; user IDs and Agent ID arrays are not rendered, and file content remains in page memory. API inspection showed `sort_by=path` is invalid (422); the UI now uses supported `type` and `updated_at` sort keys. The build above includes this fix.
+- Authenticated read-only GETs for FileSystem entries, files, search, and content using valid scoped parameters all returned the expected 404, `This agent does not have a filesystem`, for Testing Agent `factory-09`. In the browser, selecting that Agent and choosing Browse entries showed the dedicated unconfigured-scope message. No positive FileSystem fixture exists, so real file results, search matches, and content preview remain unverified.
+- Captured and visually inspected the current System／Queue and Data／File System browser screens. The browser rejected the attempted `data:`-URL screenshot export under its URL security policy, so no image file was added. The README still needs the current screenshot once a supported export path is available.
+- Verification was GET-only. No job, approval, schedule, model run, or other record was created or modified. No job payload/error or user/session identifiers were saved. Multiple Queue pages and mixed statuses remain unverified because the live list currently contains one completed record.
+
 ## 2026-12-07 F04 production Team detail sweep
 
 - In the ChatGPT in-app browser, opened all three registered Team details: Governance, Knowledge, and Observability. Each page loaded its Factory instructions, AgentOS runtime model/delegate tool, member list, and Factory Workflow references.

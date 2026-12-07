@@ -4,6 +4,13 @@
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
+## 2026-12-08 進度補記
+
+- [x] F17 Durable Queue 唯讀 UI 已完成：System 加入 `/queue/stats` 計數與 `/queue/jobs` 分頁清單，兩種來源各自有 loading、錯誤與 Retry；修正舊管理狀態檢查誤用 `/queue` 的路徑。UI 只投影 job identity、type、component、status、attempt 與 timestamps，不顯示 payload、error、user/session 或鎖定欄位。最新版 production image `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b` 包含 Queue 與 FileSystem，production build、lint／TypeScript 與 static generation 均通過。授權 GET 驗證 `/queue/stats` 及 `/queue/jobs` 均回 200；最新 image 的 ChatGPT in-app browser 顯示 1 個 completed run job、page 1／1。多頁與其他狀態仍待資料驗收；沒有建立或變更 job。
+- [x] F02／F17 Agno FileSystem 唯讀 UI 已加入 Data → File System：需明確選 Agent 或輸入 namespace，支援 entries、files、search、分頁與使用者點選後才讀取 content；只顯示核准欄位，content 留在頁面記憶體。修正 `sort_by=path` 造成的 422，改用 AgentOS 3.2.1 接受的 `type`／`updated_at`。Production build 通過。瀏覽器驗收 Testing Agent 的 scoped entries 回應明確顯示未配置 FileSystem；四個帶 scope 的 GET 均以有效參數回 404 `This agent does not have a filesystem`，沒有讀到檔案或寫入資料。尚無已配置 FileSystem fixture 可驗正向清單／搜尋／content。
+- [x] AgentOS 3.2.1 System 授權瀏覽器重載後顯示 health OK、26 Agents／3 Teams／2 Workflows、Factory revision 與 session DB；Approvals、Schedules、Components、Queue、Service Accounts、Registry 狀態檢查以及 Langfuse／Gateway／Backstage health 均回 HTTP 200。Health probes 只檢查可用性，不當作管理清單正向資料。
+- [ ] 2026-12-08 System／Queue 與 Data／File System 畫面已在 ChatGPT in-app browser 截取及檢視；瀏覽器安全政策拒絕使用 `data:` URL 匯出截圖，repo 尚無本次畫面檔。待有支援的截圖交付方式後放入 Agent UI README。Mobile polish 依使用者指示延後。
+
 ## 2026-12-07 進度補記
 
 - [x] F13 已完成實作與正向驗收：AgentOS 提供 Bearer 保護的唯讀 Langfuse dataset run 清單／詳情 API；Observability → Evaluations 依 dataset／target／dimension／split／agent 配對，按 dataset item ID 對照輸入、expected／actual output、scores／comments、provenance、traces，保留單側結果並提供數值／類別摘要及 URL 選擇。production image `sha256:eace7623811bd9d1287693f7714a483b42106cf8435432e70e51cc8b2a75d7c6` 已部署。Deterministic review-gate pair 和 model-backed `agno-factory-testing` A/B pair 都已在 UI 配對顯示；後者每側 2 個 development cases、4 次模型呼叫，兩側各有 2 筆完成輸出、score、Langfuse trace link 與 AgentOS run link，`finding_correct` 均為 1.0。清單涵蓋 2 datasets／4 runs，授權 list/detail GET 均回 200。這完成 F13 comparator 的功能驗收；更大樣本、重複執行與採用決策仍待辦。
@@ -379,14 +386,14 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   | Core | F01／F06／F16 | `/config`、`/info` 已讀；支援 Overview、目錄與 System 摘要。 |
   | Database | F16／F17 | migration operations 只確認路由；沒有 UI 或 migration 操作驗收。Session DB 選項來自 `/config`。 |
 | Evals | F13 | `GET /eval-runs` 已授權實查 200／0 items，並由新 Evals UI 顯示成功空狀態；create/detail/update/delete 的非空資料與寫入行為未驗。Langfuse 有 deterministic review-gate pair 與 model-backed Testing pair；後者已驗實際輸出、scores、trace 及 AgentOS run links。 |
-| FileSystem | F02／F17 | OpenAPI 為 4 個唯讀 GET：entries／files／search／content，search 的 `query` 與 content 的 `path` 必填，且需 namespace 或 agent_id。未指定 scope 的 `/filesystem/files` 回 200／空陣列；帶 `agent_id=factory-09` 的四個 route 均回 404 `This agent does not have a filesystem`，不代表成功空內容。 |
+| FileSystem | F02／F17 | Data → File System 有唯讀 entries／files／search、分頁和點選後 content preview；需明確指定 Agent 或 namespace，安全投影不顯示 user／agent 細節欄位。AgentOS 接受的排序欄位為 `type`／`size`／`updated_at`，UI 使用 `type`（entries）及 `updated_at`（files）。search 的 `query` 與 content 的 `path` 必填。當前未指定 scope 的 `/filesystem/files` 回 200／空陣列；`factory-09` 四個帶 scope GET 均回 404 `This agent does not have a filesystem`，UI 正確呈現未配置訊息。尚無已配置檔案系統供正向清單／搜尋／content 驗收。 |
   | Health | F01／F16 | `/health` 實測 200；Overview 與 System 可讀。 |
   | Knowledge | F09 | `/knowledge/config`、`/knowledge/content` 未帶 `db_id` 回 503；指定已選 DB 後回 404，符合沒有可用 Knowledge instance。沒有內容／搜尋結果；UI 已呈現未配置狀態。 |
   | Learnings | F10 | 選定 DB 的清單回 200／0 items；有紀錄時的欄位、分頁尚未驗。 |
 | Media | F02／F07 | `GET /sessions/{session_id}/media/{storage_key}` 的 OpenAPI 宣告 JSON／octet-stream 200。現有 session list 結構未發現 media reference；以既有 session 與不存在 key 唯讀查詢回 503 `Media storage is not configured on AgentOS`，沒有取得或下載 media。 |
   | Memory | F10 | 選定 DB 的清單回 200／0 items；有紀錄時的欄位、分頁尚未驗。 |
   | Metrics | F12 | `/metrics` 已讀到 2 日資料並驗篩選錯誤；`/os/metrics/*` 六個端點中 5 個回資料、users 因未配置 `user_directory` 回 503，六張獨立 read-only 卡已部署。Image `c2f78c7…` 已驗單日 1 run／100% success 對應 0% failure、零 runs 對應 N/A、單日零 tokens 與空日期；2026-11-22 isolated fixture 補驗 2 runs／0% success 與 missing `total_tokens` 欄位。AgentOS 3.2.1 source 確認 date filters inclusive。真實失敗 run、成本仍待驗。 |
-  | Queue | F14／F17 | 無 Authorization 回 401；帶 Authorization 的 GET 回 503 並含 configuration-dependent `detail`；無 queue UI 或資料。 |
+  | Queue | F14／F17 | AgentOS 3.2.1 授權 `GET /queue/stats` 與 `GET /queue/jobs` 均回 200；System 有唯讀計數及分頁 job 清單，安全投影不顯示 payload／error／user／session／鎖定欄位。當前只驗 page 1／1 的 1 個 completed run job；其他狀態與多頁結果待資料驗收，沒有執行寫入。 |
   | Registry | F17 | 已有唯讀清單、resource type／name 篩選、分頁及白名單 metadata 摘要。production image `0052fa5430b7…` 的授權 browser 已驗 69 筆／7 頁、page 2、type/name 篩選及 Clear；Registry 是全域來源，沒有 `db_id` filter。POC Factory revision 由自有 extension 提供，與 Registry 是不同來源。 |
   | Schedules | F15 | 無 Authorization 回 401；帶 Authorization 的 GET 回 503 並含 configuration-dependent `detail`；無排程 UI 或資料。 |
   | Service Accounts | F17 | 無 Authorization 回 401；帶 Authorization 的 GET 回 503 並含 configuration-dependent `detail`；無帳號管理 UI 或資料。 |

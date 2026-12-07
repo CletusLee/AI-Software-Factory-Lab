@@ -1,11 +1,26 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-07（台灣時間；最新驗收列於下方）
+日期：2026-12-08（台灣時間；最新驗收列於下方）
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
 
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。早期 checkpoint 曾只把使用者授權的 OS_SECURITY_KEY 暫存在瀏覽器記憶體；2026-12-06 已改為同分頁 `sessionStorage`，欄位仍遮罩且憑證不寫入文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
+
+### 2026-12-08 ChatGPT in-app browser FileSystem acceptance
+
+- Production image `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b` loaded in a fresh ChatGPT in-app browser tab. After entering the local token in the masked field, Data → File System displayed explicit Agent／namespace scope selection and the entries, files, search, and pagination controls.
+- The Agent list loaded from AgentOS config. Selecting Testing Agent `factory-09` and choosing Browse entries rendered “No FileSystem was found for this scope. This Agent or namespace may not have a filesystem configured.” The UI did not present the 404 as a successful empty list.
+- Authenticated read-only GETs for `/filesystem/entries`, `/filesystem/files`, `/filesystem/search`, and `/filesystem/content` used valid scoped parameters and each returned 404, `This agent does not have a filesystem`. The UI's prior `sort_by=path` parameter returned 422; it was corrected to supported values (`type` for entries and `updated_at` for files) before this build. No file content was returned or recorded; search and content could not be positively exercised without a configured FileSystem fixture.
+- The current FileSystem screen was captured and visually inspected in the browser tool output. As with the Queue screenshot, the browser URL security policy rejected the attempted `data:` URL export; there is no repository image file yet. No export-policy workaround was attempted.
+- Verification was read-only. No filesystem, namespace, test file, or AgentOS record was created or changed. The unscoped `/filesystem/files` empty response is not treated as evidence of a configured empty filesystem.
+
+### 2026-12-08 ChatGPT in-app browser Queue acceptance
+
+- The production Agent UI image `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b` loaded in the ChatGPT in-app browser. After entering the local AgentOS token into the masked field, System showed AgentOS health OK／Agno 3.2.1, 26 Agents／3 Teams／2 Workflows, Factory revision, and one configured session DB.
+- System's Queue status probe used `GET /queue/stats` and returned HTTP 200. The Durable Queue panel loaded stats with one `completed` count and `GET /queue/jobs` page 1／1 with one completed Agent run. It displayed only the approved job summary fields; payload and error were not displayed. The management status checks for Approvals, Schedules, Components, Queue, Service Accounts, and Registry all returned HTTP 200. Langfuse, Gateway, and Backstage health probes also returned HTTP 200.
+- The browser screen was captured and visually inspected in the tool output. The browser URL policy rejected the attempted `data:` URL export, so this evidence has no repository image file yet; the current README screenshot request remains open pending a supported export method. No attempt was made to bypass the URL policy.
+- Checks were read-only. No job or management record was created or modified; no Queue payload, error, full job ID, user ID, or session ID was retained. Only page 1／1 and the single completed job were available, so multipage and mixed-status rendering remain unverified.
 
 ### 2026-12-07 F04 Team detail sweep
 
