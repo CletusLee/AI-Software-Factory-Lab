@@ -8,6 +8,37 @@
 - `/factory/experiments/runs` 及詳情路由沒有 OpenAPI operation-level security 宣告；AgentOS middleware 實際要求 Bearer，無 Authorization 回 401，授權清單回 200。
 - 本機 Langfuse 為 v3.227.1；目前有 2 個 POC datasets／4 runs，其中 2 個 deterministic review-gate runs、2 個 model-backed Testing runs。`/api/public/experiments` 回 404；該 Experiments API 需 Langfuse v4 write mode。可用 v3 SDK 對 datasets、runs、traces 做唯讀查詢。
 
+## Agent UI UX 改版資料契約
+
+2026-12-08｜本節供[全站改版](agent-ui-capability-plan.md#agent-ui-ux-改版計畫)串接使用，依目前 3.2.1 inventory、UI client 與下方驗收紀錄整理。表內端點沿用既有契約。畫面組合、狀態推導及配對統計由 UI 負責。本輪僅記錄計畫。路由的其餘參數及 schema 見 [3.2.1 OpenAPI 清單](agentos-api-openapi-3.2.1.md)。
+
+| 工作項／區段 | 現有來源 | 實作與限制 |
+| --- | --- | --- |
+| **UX-00／UX-01 頁首、總覽** | `GET /health`、`/info`、`/config`、`/factory/revision`、`/sessions` 及已啟用的管理摘要 | Health、部署／Factory 版本、runtime 元件、DB 範圍與近期紀錄分開取用。近期清單只代表查詢範圍及回傳排序。管理摘要依各路由的權限與回應呈現。 |
+| **UX-02 Chat** | `GET /sessions` 及 session/run detail。`/agents/{agent_id}/runs`、`/teams/{team_id}/runs` 的既有提交、stream、cancel／continue／resume。`GET /sessions/{session_id}/media/{storage_key}` | 採 exact component／session／run 身分。沿用既有 multipart 與 media 檢查。保存對話使用回傳的 `input_media`。storage 503 時提示不可用。SSE `RunContent` 依 delta 追加，Resume 依既有 `last_event_index` 接續，不把 child lifecycle 當成 parent。 |
+| **UX-03 Workflows** | `GET /workflows`、`/workflows/{workflow_id}`、`/factory/workflows/{workflow_id}`、`/factory/revision`、`/factory/work-items` 與 Session Run GET | Native runtime 與 Factory 定義可獨立成功。來源及 revision 各自標示。Run 路徑繼續使用 Session Run 的 DB scope。Launcher 按下方 [Run 操作契約](#2026-12-05-workflow-run-operation-schema-verification)及 POC 的 work-item 驗證送出。 |
+| **UX-04 Agents／Teams** | `GET /agents`、`/teams` 及各自單筆。`/factory/agents/{agent_id}`、`/factory/teams/{team_id}`、`/factory/catalog` | 以 component type／ID 對應兩種來源。模型、tools、Team member、instructions、Workflow 關聯與 settings 依實際欄位呈現。某一來源失敗時保留讀取成功的區塊。 |
+| **UX-05 Runs** | `GET /sessions`、`/sessions/{session_id}`、`/sessions/{session_id}/runs`、`/sessions/{session_id}/runs/{run_id}`、`/sessions/{session_id}/compactions` | Session list 的 `type` 是儲存類型。Workflow run 讀取用 `type=workflow`。在同一 DB 合併 `workflow_id` 相符的跨類型 Session，依 session ID 去重。保留 `db_id`、日期／狀態與既有分頁／cursor。Team 的 child rows 不計為額外 parent runs。 |
+| **UX-06 Tools** | Runtime 元件詳情、`GET /factory/catalog`、`GET /config` | 工具 schema 由 runtime component detail 取得。完整 Skill 反向索引來自 Factory snapshot。模型摘要讀 `available_models`。目前 3.2.1 的 `GET /models` 實測回 404。 |
+| **UX-07 Knowledge／Memory／Learnings** | `GET /knowledge/config`、`/knowledge/content` 與有配置的來源路由。`POST /knowledge/search`。`GET /memories`、`/memory_topics`、`/user_memory_stats`、`/learnings`、`/learnings/users` | 依各 route 傳 `db_id`、適用的 `knowledge_id`、`table` 及分頁或篩選。Knowledge Search 是使用者明確送出的檢索，依能力及請求 schema 控制。已知環境 Knowledge config 無 DB 回 503、所選 DB 回 404，依實測訊息提示未配置。有效 Memory／Learnings 零筆以成功空清單處理。 |
+| **UX-07 File System** | `GET /filesystem/entries`、`/filesystem/files`、`/filesystem/search`、`/filesystem/content` | 一次只傳 `agent_id` 或 `namespace`。entries 排序用 `type`，files 用 `updated_at`。有效欄位含 `size`，`path` 排序回 422。明確查詢才送 `query`，開啟檔案才送 `path`。已知未配置的 scope 可回 404。未選範圍的空結果無法證實配置。 |
+| **UX-08 Traces／Metrics** | `GET /traces`、`/traces/{trace_id}`、`/trace_session_stats`、`/metrics`、`/os/metrics/*` | Trace URL 帶 exact Run／Session／DB 或明確 trace ID，取得 match 才列關聯。不以最新紀錄猜配。Metrics 依端點支援的 DB／資料表與 inclusive UTC 日界查詢。區分 0、無分母及缺欄。成本欄位未提供。Session Runs 的 `created_after`／`created_before` 則是 epoch 秒。 |
+| **UX-08 內建評測** | `GET /eval-runs`、`/eval-runs/{eval_run_id}` | 使用 `eval_types` 傳評測類型。`type` 及相應 ID 用於元件種類。沿用 `model_id`、`db_id`、分頁與既有排序。若新增 table selector，詳情與清單同帶 `table`。以回應的 `eval_type`、元件／模型、`eval_data`、`eval_input`、時間為來源。分數、單位、預期、實際輸出與評分理由要有該類型可靠欄位才投影，其餘明示未提供。近期驗收只確認 200／0。 |
+| **UX-08 Langfuse A/B** | `GET /factory/experiments/runs`、`GET /factory/experiments/runs/{dataset_name}/{run_name}` | 依下方既有 Langfuse v3 契約及 Bearer middleware。路徑參數各自編碼。清單及詳情的 `meta.truncated` 要顯示，分單側與資料未完整的情況。沿用 `experiment_a`／`experiment_b` 的 run 選取。 |
+| **UX-09 System** | `GET /health`、`/info`、`/config`、`/factory/revision`、`/approvals`、`/schedules`、`/schedules/{schedule_id}/runs`、`/queue/stats`、`/queue/jobs`、`/registry`、`/components`、`/service-accounts` 與既有整合 health probes | 管理卡依各自查詢與權限判斷。Queue stats 與分頁清單是兩個來源，沿用最新白名單。排程 history 展開才讀，只有可唯一識別的紀錄提供 Run 連結。Scheduler 背景執行仍關閉。Gateway／Backstage／Langfuse 200 只表示 health probe 可達。連結使用已設定的宿主機網址。 |
+
+### Workflow 與 Runs 的資料身分
+
+- Graph 已有的 Run 深連結包含 `view=workflows`、`factory_kind=workflow`、`factory_id`、`db_id`、`session_id`、`run_id`。Runs 沿用 `view=runs`、`session_type`、`component_id` 和相同的 DB／Session／Run。選取歷史 Run 時，先核對回應中可用的 Run、Session 與元件識別，再以該 Run 的事件與 `step_results` 投影。翻頁或缺 Session 索引時保留現有 exact-run fallback 與身分核對。
+- 已觀察到巢狀 `step_results.steps`。結果狀態以 `is_paused`、`success`、`error` 推導。無明確結果的已回傳紀錄用「已紀錄」。步驟輸出取實際 `content`，duration、event time 等來自可識別的 metrics 或事件欄位，缺少時保留未知。Run status 取父 Run 的 `status`，日常 UI 顯示「失敗」可映射 API 的 `ERROR`，查詢只傳 API 白名單。
+- Runtime workflow detail 有 `version` 查詢參數。現有 saved run 樣本沒有可核對的歷史 definition revision。UI 顯示目前定義與歷史版本的可用性。只在證據可唯一對應時標記節點，已知版本不符或名稱歧義時仍顯示可取得的 Run events／results。版本或嘗試識別不足時不推算節點執行路徑。
+
+### 評測與跨頁狀態
+
+- A/B 僅在相容的 dataset／scope 內對同一 `dataset_item_id` 取兩側資料。確認同名分數在兩側語意、型別與版本一致後，才計算數值 delta。保留 `scores[].comment` 與來源，類別分布標明有效筆數。0 是有效分數。缺分數、單側、部分失敗與資料截斷是不同狀態。沒有有效數值配對時顯示無可比較資料。回應截斷時明示統計根據已載入的案例。
+- 內建評測沿用 `view=observability&observability_view=evals` 及既有 `eval_*`／`db_id`。兩側實驗選擇沿用 `experiment_a`／`experiment_b`。新子頁或案例欄位先核對 URL allowlist 並驗舊網址。Trace 外連需要回應的 `trace_url`。AgentOS Run 連結以可驗證的 `component_type`、`component_id`、`session_id`、`agno_run_id` 及可確定的 DB 範圍建立。只有 trace 的 review-gate 案例仍可查看 trace。
+- 各讀取沿現有同源 proxy 與認證流程。成功空陣列、401、403、查無 ID 或 scope、422 參數錯誤、配置相關 503 及暫時性失敗按實際路由與回應處理。跨頁只帶必要識別和篩選。憑證及內容留在各自既有的處理範圍。局部 Retry 以目前的 scope 重查相關區塊。
+
 ## 3.2.1 local Langfuse experiment-run API (2026-12-07)
 
 AgentOS 提供兩個只讀 Factory 路由，供 Agent UI 的 Evaluations A/B comparator 讀取 Langfuse dataset runs：

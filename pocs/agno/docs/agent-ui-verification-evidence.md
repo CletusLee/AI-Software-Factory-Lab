@@ -7,6 +7,50 @@
 
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。早期 checkpoint 曾只把使用者授權的 OS_SECURITY_KEY 暫存在瀏覽器記憶體；2026-12-06 已改為同分頁 `sessionStorage`，欄位仍遮罩且憑證不寫入文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
 
+## 2026-12-08 側欄分組與 Mode 對比覆驗
+
+- Docker CLI build 通過 patch apply check、Next.js compile、lint/type validation 和 static generation。Image `sha256:448123fbfc3f3ff213d8bbf4bb5db1bbe8ebb8c01585caf596c8c7a0895fc87c` 已部署，container running，Agent UI root HTTP 200。
+- ChatGPT in-app browser 重新載入後，側欄顯示 Overview；Workspaces（Chat／Workflows／Runs）；Components & Data（Agents／Tools／Data）；Observe & Operate（Observe／System），共九個入口。URL 保留 `?view=chat&agent=sdlc-ticket-agent`。
+- 使用者重新輸入 token 後 AgentOS 顯示 connected；Mode 與 Agent selectors、已遮罩 token、Sessions 記錄同時可見。畫面截圖已在工具輸出顯示和目視確認；瀏覽器安全政策拒絕轉存，故此處無新增 image file。Token 未被保存於文件或截圖。
+- 本次為桌面視覺／導覽覆驗；API、資料請求與執行邏輯未改。Mobile polish 延後；375px、125% zoom、完整鍵盤和逐頁舊書籤回歸仍未完成。
+
+## 2026-12-08 桌面視覺續作驗收
+
+- Docker Compose CLI production build 的 patch apply check、Next.js compile、lint/type validation、static generation 全數通過；最終 image `sha256:028f409985273c983520590b777e008505a4494c0139ab626d0f8b9e77b52130` 透過 `docker compose -f docker-compose.yml up -d --wait agent-ui` 部署並顯示 healthy。
+- ChatGPT in-app browser 新分頁 viewport 為 1280×720，目視檢視 System、Agents、Workflows、Data、Overview、Observe、Tools、Chat。selected Sidebar hover 的 computed style 是背景 `rgb(42, 61, 78)`、白字及薄荷綠 inset；Chat Sessions 空狀態顯示深底淺字。Workflow 在該桌面寬度可見 workflow list、canvas 與 step details 三欄。
+- 新分頁初次未帶 Agent UI token；使用者後續在 Chat 分頁輸入 token，AgentOS 顯示 connected，Sessions 記錄標題 computed color 為 `rgb(223, 231, 240)`、卡片背景為 `rgb(27, 45, 61)`。另一個新分頁未帶 token，專供核對控制項對比：MODE selector 背景 `rgb(27, 45, 61)`／文字 `rgb(223, 231, 240)`；disabled Agent selector 背景相同、文字 `rgb(164, 182, 198)`、opacity `1`。
+- selected Sidebar hover computed style 是背景 `rgb(42, 61, 78)`、白字及薄荷綠 inset。截圖已在 ChatGPT 工具輸出擷取並目視檢查。瀏覽器安全政策拒絕截圖轉存並禁止 alternate export，因此沒有新增 repo 圖片，也沒有嵌入 README。375px／mobile、125% zoom、全鍵盤驗收與完整資料狀態回歸仍待後續執行。
+
+## 2026-12-08 桌面 UX 原型落地驗收
+
+- Docker CLI production build 的 Next.js 編譯、lint/type validation、static generation 全數通過；最終 image `sha256:94830cf1338f95ba711006f304849cb14adc315843321ffe347cc5b44a27158c` 以 `docker compose up -d --wait agent-ui` 部署並顯示 healthy。
+- ChatGPT in-app browser 載入最終 image，viewport 1309×1253。可見九個工作區單欄導覽、selected 樣式、深色導覽、淺色內容、`Agno Factory / Knowledge, Memory & Learnings` 麵包屑及 AgentOS disconnected 狀態。點到 Chat 工作區後 URL 更新為 `?view=chat`，共用頁框仍存在。
+- File System 子頁顯示 AgentOS data & files 標題、資料類型導覽、scope、Agent、directory、search 與三個唯讀動作。重整會重置前端記憶體 token；此輪 AgentOS API 回 401，無法以該畫面作為資料 API 正向驗收，且 disconnected 提示已正確顯示。
+- 瀏覽器 screenshot API 已擷取並在工具輸出目視確認。轉存時 URL policy 拒絕 `data:` protocol，並明確禁止以 workaround、間接執行、raw CDP 或其他 browser surface 達成同一匯出；所以沒有 repo screenshot 檔案，README 的圖檔嵌入仍待有支援的 file-delivery path。
+- 使用者指出 Chat Sidebar Sessions 白底淡灰字對比不良；最終 image 已編入深色 Session 卡片、selected／hover、刪除控制、skeleton 與空狀態配色。部署後未重整已授權的 ChatGPT browser 分頁，以免遺失目前只在該分頁記憶體中的 token；該色彩修正已通過 production build，但尚未在部署後的 browser 畫面目視覆驗。
+- 375 px、125% zoom、全頁 keyboard／focus、深連結歷史與九個 workspace 的各自子頁視覺一致性均未在此桌面 checkpoint 驗收；mobile 調整依使用者指示延期。
+
+## Agent UI UX 改版驗收計畫
+
+2026-12-08｜[能力計畫](agent-ui-capability-plan.md#agent-ui-ux-改版計畫)中的 UX-00～UX-09 均待正式版覆驗。HTML 階段以 Chrome 驗過桌面流程圖、Run 切換、節點證據、原生評測篩選／空狀態、A/B 單側與 Trace 預覽，並以 375 px 驗過流程清單及節點焦點。該次結果適用於[獨立 HTML](agent-ui-ux-prototype.html)與合成資料。下表針對未來實作，既有 Docker／API 證據照原來的日期及版本引用。
+
+| 驗收項 | 操作與通過條件 | 驗收資料 |
+| --- | --- | --- |
+| **UX-00 共用版面與導覽** | 桌面、375 px、實際 125% 縮放分別進九頁及其主要子頁，確認頁首、按鈕、空／錯誤狀態、選取狀態和詳情位置一致。頁面無整頁橫向溢位，圖或表內的捲動容器可用鍵盤操作。Tab／Shift+Tab、Enter、Escape、關閉抽屜後回焦點均驗。以舊書籤、重整、Back／Forward 和 DB A 慢回應→DB B 快回應驗證導覽和隔離。 | 既有 URL 與隔離 fixture。分別記實際 viewport、zoom 與測試環境。 |
+| **UX-01 Overview** | 切 DB 後元件、近期活動與待處理區標明各自的範圍。點最近 Run 開到同一筆，再返回原 DB。使單一來源失敗，確認其他卡資料保留、Retry 只重查該區。空範圍有對應提示。 | 既有部署唯讀及隔離空／錯誤 fixture。 |
+| **UX-02 Chat** | 開啟保存的 Agent、Team Session，檢查附件、工具／委派事件與精確 Run 連結。用隔離串流驗送出、失敗保留部分、停止／取消、背景重接、暫停後 Continue、快速切元件及重載。確認每次明確送出最多一個 run，恢復不重送。 | 既有對話唯讀。缺樣本的生命週期用隔離 fixture，獲授權才覆驗真實執行。 |
+| **UX-03 Workflows** | 在 Software Delivery 看完整 true／false 分支及兩組並行節點，再切 Continuous Improvement。選巢狀結果時圖、清單與時間軸的節點身分一致。各驗已完成、失敗、暫停、無對應和歧義。用重名、歷史版本不符、缺時間、未知型別與重試 fixture 驗對應降級。手機可讀並行分支並開啟節點證據。Launcher 開啟或重整只呈現輸入預覽與正確 Run。 | 既有 3/22、6/6 saved-run 證據作回歸參照。其餘使用隔離 fixture。 |
+| **UX-04 Agents／Teams** | 搜尋、切換 Agent／Team，核對角色、runtime／Factory 差異、Tools／Skills、Team 成員和 Workflow 引用。從成員返回同一 Team 和先前清單。模擬某一來源超時，確認另一來源可用，舊單筆內容不殘留。 | 已註冊元件唯讀與局部失敗 fixture。 |
+| **UX-05 Runs** | Agent、Team、Workflow 三類皆驗列表、分頁、精確 Run URL、日期／狀態篩選和詳細內容。對 Team-typed Session 的 Workflow Run 驗合併去重、DB 隔離與正確載入。另測 URL 指定的 Session 不在當頁、Run 不存在、跨頁及無 compaction。由 Run 到 Workflow／Trace 後返回原 Session／Run。 | 既有紀錄唯讀及隔離 deep-link、失敗／Trace／compaction fixture。 |
+| **UX-06 Tools** | 分別查 Tools／Skills／Models。核對工具 schema、有多個元件的 Skill 反查、模型使用元件及同名工具的來源。缺 schema、缺模型欄位或載入部分來源時仍能辨識涵蓋範圍。 | 既有目錄及缺漏 fixture。 |
+| **UX-07 Data** | 四個子頁各驗範圍、分頁、空／錯誤、詳情和長內容。在 File System 先選 scope，確認搜尋／排序符合契約，開檔前無 content request，換 scope 後前一筆內容清除。Knowledge、FileSystem 成功空與未配置有不同提示。 | 真實 factory-09 未配置、Memory／Learnings 空清單。非空 Knowledge／FileSystem 用隔離 fixture，尚待配置後覆驗。 |
+| **UX-08 Observe** | Traces 由精確 Run／Session 找 trace，展開父子 span，缺關聯有明確提示。Metrics 對照成功、0 runs、缺 token 與部分來源失敗。內建 Evals 驗零筆、類型篩選無結果、非空詳情與缺欄位。A/B 預設可回到選定兩筆 run，以持平、退步、單側、缺分數、無有效配對、分數類型不符及截斷資料驗篩選、配對平均、案例詳情和證據連結。 | 原生 Evals 真實為 200／0。既有 Langfuse deterministic 與 Testing A/B 做正向唯讀回歸，Testing 真實樣本兩側同分。其他分數變化與缺資料用隔離 fixture。 |
+| **UX-09 System** | 拿部署、Factory、DB、模型、Integrations、Approvals、Schedules、Queue、Registry、Components／Service Accounts 各區逐一對照資料來源。驗單區 Retry、空清單、200 health 與內容能力的區別。模擬多頁 Queue，驗允許欄位及混合狀態。開啟排程才讀歷史。頁面上沒有超出目前能力的操作或敏感欄位。 | 既有唯讀檢查與隔離管理 fixtures。最新 Queue 實際為一筆 completed job。Approvals／Schedules 的正向紀錄另待資料。 |
+
+每個切片驗完後補記日期、UI image／source revision、AgentOS 版本、viewport、資料來源（隔離或真實唯讀）、步驟、預期與實際、對應 HTTP 路徑／狀態，以及畫面或其他可重查證據。使用合成 ID 及去識別化資料。需憑證、真實寫入或模型呼叫的情境依既有權限處理，未驗項維持待驗。配套見[改版資料契約](agentos-api-contract.md#agent-ui-ux-改版資料契約)。
+
+## 近期實際驗收
+
 ### 2026-12-08 ChatGPT in-app browser FileSystem acceptance
 
 - Production image `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b` loaded in a fresh ChatGPT in-app browser tab. After entering the local token in the masked field, Data → File System displayed explicit Agent／namespace scope selection and the entries, files, search, and pagination controls.
@@ -760,3 +804,4 @@ Workflow、Agent／Team 的上述窄版證據通過。新版 Docker UI 再以 37
 - [x] Runs URL 指向現有 Continuous Improvement Workflow session `ffea1d9d-aad6-4030-b68c-cfb4192b429c`／run `5898977d-3a48-4af6-a0a8-12e618b78724`；回應為 1 session、1 COMPLETED run、6 step results、10 executor runs、0 events、Not paused；compactions 回成功空集合。
 - Note：以上只證明該次瀏覽器服務頁；當時 Docker Engine CLI 權限錯誤使 UI image digest 無法核對。後續 Docker CLI 已確認 image ID `sha256:0052fa5430b7eed45fc2d78eb0e29f04f71c7cb76c57252fb28eb7927ade7967`；最新窄版結果見文件頂部。
 - [x] 實際 zoom 快捷鍵嘗試（Ctrl+Shift+= 兩次）沒有可辨識的畫面尺寸變化，之後以 Ctrl+0 還原；目前 in-app browser 未提供可檢查的 zoom percentage，故實際 125% 仍不算通過。
+

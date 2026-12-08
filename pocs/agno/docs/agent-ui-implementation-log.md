@@ -2,6 +2,46 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-08｜側欄分組與 Mode 對比最終覆驗
+
+- [x] Expanded sidebar 已依 UX-00 分組為獨立 Overview、Workspaces（Chat／Workflows／Runs）、Components & Data（Agents／Tools／Data）、Observe & Operate（Observe／System）；collapsed sidebar 仍保留原九個圖示入口。原有 `view`／query 導覽和選取目的地不變。
+- [x] Mode 與 Agent selectors 使用深色表面和高對比字色；使用者回饋的 Sessions 白底淡字已改為深色卡片。新桌面畫面可見四組導覽、深色 Mode／Agent controls、已遮罩 token、AgentOS connected 及 Sessions 記錄。
+- [x] 使用者在重載後重新輸入 token；ChatGPT in-app browser 顯示 connected，Agent／Session 清單已重新載入。Token 未寫入輸出、文件或畫面截圖。
+- [x] 重新從 fork 基準 commit `817a009b3d7e407b17b48872f5bbf1c5055b5955` 產生完整 `agent-ui.patch`，Docker CLI production build 的 patch apply、Next.js compile、lint/type validation 與 static generation 通過。image `sha256:448123fbfc3f3ff213d8bbf4bb5db1bbe8ebb8c01585caf596c8c7a0895fc87c` 已部署；container 為 running，`http://localhost:3000/` 回 HTTP 200。
+- [ ] 新畫面截圖已在 ChatGPT in-app browser 工具輸出擷取並目視檢查，但安全政策拒絕轉存至 repo 並禁止替代匯出路徑，故未能嵌入 README。Mobile polish 依使用者指示延後；375px／125% zoom／完整鍵盤驗收仍待後續處理。
+
+## 2026-12-08｜依使用者回饋完成桌面工作區視覺調整
+
+- [x] 修正 Sidebar selected 按鈕在 hover 時被共用 `hover:bg-accent` 覆蓋成白底的問題；選取項維持深藍灰底、白字和薄荷綠左側提示，其他項目 hover 維持深色系。Sessions 列、空狀態、選取列與 hover 延用高對比深底樣式。
+- [x] 修正 Chat Sidebar Mode／Agent 下拉白底搭配淺色字的低對比；控制改用深色表面，無可選 Agent 時使用清楚的次要文字且不再套用 50% opacity。
+- [x] 依工作區拆分平行修改並由主代理整合：`AgentExplorer.tsx`／`ToolsExplorer.tsx` 加入藍色選取提示與目錄數量 badge；`Overview.tsx` 移除重複的版本卡並整理 health 狀態；`DataExplorer.tsx` 加入資料類型選取提示；`ObservabilityExplorer.tsx` 改為底線 tabs；`SystemExplorer.tsx` 為成功 health 狀態加正向色；`WorkflowExplorer.tsx` 讓 1280px 桌面顯示清單／畫布／詳情三欄；Chat 使用者訊息及空狀態連結按鈕整理層級與 hover 對比。Runs 檢視後沒有明確桌面視覺缺口，未修改。
+- [x] 各子工作區僅調整呈現元件；未改 API、資料請求、query 導覽或 Chat 串流邏輯。各子代理執行 `git diff --check`，整合後 Docker production build 另完成 patch apply check、Next.js 編譯、lint/type validation 與 static generation。
+- [x] 從 Dockerfile 鎖定 fork commit `817a009b3d7e407b17b48872f5bbf1c5055b5955` 產生完整 `agent-ui.patch`，再以 Docker Compose CLI 部署。最終 image `sha256:028f409985273c983520590b777e008505a4494c0139ab626d0f8b9e77b52130`；`docker compose ... up -d --wait agent-ui` 顯示 healthy。Compose 顯示既有 fixture/dev orphan 提示，本次未清理其他容器。
+- [x] ChatGPT in-app browser 以 1280×720 檢視 System、Agents、Workflows、Data、Overview、Observe、Tools 與 Chat。selected Sidebar hover 實測背景 `rgb(42, 61, 78)`、白字及薄荷綠 inset。使用者在 Chat 分頁輸入 token 後，AgentOS 顯示 connected，Sessions 記錄列背景 `rgb(27, 45, 61)`、標題 `rgb(223, 231, 240)`；另一個新分頁對 disabled Agent selector 驗得深底、次要文字 `rgb(164, 182, 198)` 且 opacity 1。
+- [ ] 瀏覽器截圖已擷取並在 ChatGPT 工具輸出檢視，但轉存檔案被安全政策拒絕，且政策明示不得以其他途徑繞過；因此本輪仍無法把新圖檔嵌入 README。375px／mobile、125% zoom、完整 keyboard／focus 與各 workspace 資料狀態回歸仍待後續完成。
+
+## 2026-12-08｜依 UX 原型調整桌面版 Agent UI
+
+- [x] 以 `agent-ui-ux-prototype.html` 的共同頁框與色彩為準，更新 `agent-ui-delivery/src/app/globals.css`、`tailwind.config.ts`、`src/app/page.tsx` 與 Sidebar：新增白色頂部麵包屑／連線狀態列、深色單欄九項導覽、淺色工作區和一致的標題尺度；維持既有 workspace URL/query 與 AgentOS API。
+- [x] 連線燈號和頁首狀態都要求 endpoint 已啟用且 token 存在，避免重整後殘留的 persisted `isEndpointActive` 被顯示成已連線。縮窄 Sidebar 的工作區按鈕為單欄，側欄背景及 selected／hover 狀態對齊原型。
+- [x] Session 記錄、選取列、hover、刪除控制、載入 skeleton 與空狀態改用深色側欄表面和清楚的淺色文字，修正白底淡灰字難以閱讀的對比。
+- [x] 透過 `docker compose -f docker-compose.yml build agent-ui` 完成 production build（Next.js compile、lint/type validation、static generation），再以 Docker CLI 部署；`docker compose ... up -d --wait agent-ui` 顯示 Agent UI healthy。最終 image `sha256:94830cf1338f95ba711006f304849cb14adc315843321ffe347cc5b44a27158c`。
+- [x] ChatGPT in-app browser 重新載入最終 image，確認九個目的地、Data/File System 表單與新頁框。畫面 viewport 為 1309×1253；讀取 API 因本次重新載入後前端 token 為空而回 401，UI 正確呈現 disconnected／未授權，未把此狀態記為資料功能驗收。瀏覽器截圖已在工具輸出擷取及檢視。
+- [ ] 截圖寫入 `agent-ui-delivery/docs/screenshots/` 並嵌入 README 未完成：ChatGPT in-app browser 安全政策拒絕把截圖轉存頁面，明示禁止透過其他途徑繞過；因此沒有產生圖檔。最終 Session 對比修正已建置／部署，當前含 token 的瀏覽器分頁未重整，因此本次未宣稱已在最終 image 上目視確認新列色。375 px／mobile、125% zoom、完整 keyboard 與各頁逐一視覺回歸仍待後續統一完成。
+
+## Agent UI UX 改版接手清單
+
+2026-12-08｜桌面共用頁框初版已實作並部署；UX-00 完整驗收、UX-01～UX-09 逐頁視覺整合仍待續作。這次的交接範圍包含 UX-00 共用框架與 UX-01～UX-09 全部工作區。[HTML 設計稿](agent-ui-ux-prototype.html)提供 Workflow、Runs、Evaluations 的互動樣式。其餘頁面依[逐頁規格](agent-ui-capability-plan.md#九個工作區)延伸。下方舊 checkpoint 仍是對應版本的實作紀錄。這次交付為四份文件的規劃更新。
+
+| 順序 | 接手位置與實作內容 | 切片完成條件 |
+| --- | --- | --- |
+| 1．共用頁框（UX-00） | 從現有 Sidebar、頁面容器及 per-view query allowlist 著手。以設計稿的字級、間距、狀態、表格和詳情配置建立共用樣式。盤點九個 route 的載入、空、錯誤、局部重試、窄版與舊網址，使用相同的互動元件承接。 | 九個頁面皆可進入且能使用原本功能。桌面與窄版可回到選取項目，舊書籤可還原。 |
+| 2．執行主路徑（UX-02～UX-05） | 以 `WorkflowExplorer`、`RunExplorer`、`AgentExplorer`／`ComponentDetails` 及 ChatArea、Chat Sidebar 為接手點。重用現有 API client、Session 合併與 exact Run 查詢。流程圖／階層清單／時間軸共用同一套節點選取及結果對應。調整 Chat、Agent／Team、Runs 的連結及行為狀態。 | 至少從 Agent／Team 或 Chat 走到對應 Run，另從 Workflow Run 走到正確節點再返回原詳情。確認跨類型 Session、結果缺漏和 Run 切換。 |
+| 3．其餘工作區（UX-01、UX-06～UX-09） | 檢查 `Overview`、`ToolsExplorer`、`DataExplorer`／`FileSystemExplorer`、`ObservabilityExplorer`、`EvaluationPanel`／`ExperimentComparePanel`、`SystemExplorer`。沿用各來源的查詢與 Retry。完成 Traces、Metrics、兩種評測、四個 Data 子頁及 System 各管理區的同版式調整，補齊跨頁入口。 | 有資料時可選取及追查。缺資料、權限與局部故障仍可操作其他區。確認所有既有入口、分頁與篩選有對應。 |
+| 4．整合與交付 | 先用隔離 fixture 檢查難以取得的情境，再用既有紀錄做授權唯讀回歸。由與原部署對應的 fork pinned base 產生 `pocs/agno/agent-ui.patch`，檢查可乾淨套用、Next build、lint、TypeScript 與 static generation。更新各切片完成狀態，記錄可重查的驗收環境。 | 九個工作區與適用子頁全部過[驗收矩陣](agent-ui-verification-evidence.md#agent-ui-ux-改版驗收計畫)。有待真實樣本的項目明列 fixture 驗收範圍與剩餘缺口。 |
+
+接手時以 [Dockerfile.ui](../Dockerfile.ui) 中的 pinned commit、repo 的 UI patch 及對應部署紀錄確認起始版本。工作用 checkout 若和 patch／部署紀錄不同步，先把基線對齊再改。路由、欄位與版本限制以[改版資料契約](agentos-api-contract.md#agent-ui-ux-改版資料契約)為準。CSS、版面和讀取呈現可以逐切片合併，對外可驗收的版本以完整頁框與九個工作區的回歸為門檻。
+
 ## 2026-12-08 Durable Queue and FileSystem production checkpoint
 
 - Added a read-only Durable Queue panel to System. It loads `/queue/stats` and paginated `/queue/jobs` independently, with separate loading, error, and Retry states. Corrected the management status probe from the invalid `/queue` route to `/queue/stats`.
@@ -820,3 +860,4 @@
 - [x] 此較早 System／Runs 檢查結束時已 reset viewport；後續 production image recheck 又設為 375×844，使用者 Escape 停止後續操作，因此目前 viewport override 仍在 375×844，尚待下次允許的 browser 操作 reset。Docker CLI image ID 核對結果見本文件最上方 checkpoint。
 - [x] 嘗試以 ChatGPT in-app browser 的 Ctrl+Shift+= 兩次設定實際 zoom、再用 Ctrl+0 還原；畫面沒有可辨識的 viewport／排版變化，工具也沒有縮放狀態讀取介面。實際 125% zoom 仍維持未驗，不以快捷鍵嘗試或 CSS viewport 代理勾選通過。
 - [x] 完成 P3.2 唯讀寫入責任評估並記錄於[能力計畫](agent-ui-capability-plan.md)：列出 run、approvals、schedules、Knowledge、Memory／Learning、eval／metrics refresh、Studio／service account／component／DB migration 的權限、精確目標、影響及防重複原則。沒有執行寫入或加入寫入按鈕。
+

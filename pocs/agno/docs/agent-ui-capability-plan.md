@@ -4,6 +4,55 @@
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
+## Agent UI UX 改版計畫
+
+2026-12-08｜[互動式 HTML 設計稿](agent-ui-ux-prototype.html)定義共同視覺方向，並示範 Workflows、Runs 與 Observe → Evaluations。以下將同一套版面與操作延伸至目前九個工作區，涵蓋 F01～F17。HTML 用於審閱互動，正式畫面使用部署的元件、定義與實際回應。計畫中的未勾選項是這次改版工作，原本的功能完成度與歷史驗收另見下方清單。
+
+### 2026-12-08 桌面版共用頁框進度
+
+- [x] 實作設計稿的深色左側導覽、九個工作區入口、目前目的地選取樣式、淺色內容底色、`Agno Factory / 工作區` 麵包屑，以及依 AgentOS endpoint／token 顯示的連線狀態。主題色、標題比例、卡片表面和可見焦點一併套用到現有功能頁；既有 API 和 query 導覽不變。
+- [x] 側欄依設計計畫分組：Overview 獨立；Workspaces 包含 Chat／Workflows／Runs；Components & Data 包含 Agents／Tools／Data；Observe & Operate 包含 Observe／System。九個原有 `view` 路由、選取樣式、收合圖示導覽及子頁 query 保留。
+- [x] Sessions 記錄、選取列、hover、刪除控制及空狀態已改為深藍灰表面和高對比文字，避免深色導覽下白底淡字。此項已包含於最終 production image。
+- [x] 後續桌面視覺調整完成：selected Sidebar hover 修正；Overview、Chat、Workflow、Agents、Tools、Data、Observe、System 及 Mode／Agent selector 的選取、健康狀態、訊息與版面對齊原型。Runs 經檢視未發現明確缺口；API 和功能邏輯未更動。
+- [x] 最新 Docker production build 通過 patch apply check、Next.js 編譯、lint/type 檢查與靜態頁面生成；image `sha256:448123fbfc3f3ff213d8bbf4bb5db1bbe8ebb8c01585caf596c8c7a0895fc87c` 已部署、容器 running，UI HTTP 200。ChatGPT in-app browser 檢視分組導覽、MODE／Agent selectors 及 Sessions；使用者重新輸入 token 後 AgentOS 顯示 connected，Sessions 記錄可讀。
+- [ ] 新版畫面截圖已於 ChatGPT 工具輸出擷取及目視確認，但瀏覽器安全政策拒絕轉存至 repo 並禁止以其他途徑繞過，README 尚無可嵌入的新版圖檔。
+- [ ] UX-00 及統一讀取／詳情仍未完成：子頁頁首與詳情位置需逐頁對齊，並回歸舊書籤、Back／Forward、焦點與載入競態。截圖檔匯出被 browser URL policy 拒絕；截圖只顯示於 ChatGPT browser 工具輸出，尚無 repo 圖檔可引用。375 px／mobile、125% zoom 與完整鍵盤驗收仍保留待辦。
+
+### 共用頁框與導覽
+
+- [ ] **UX-00 共用頁框。** 沿用設計稿的深色導覽、淺色工作區、頁首狀態與右側詳情配置。分組保留九個既有目的地。總覽獨立顯示，工作區含對話、工作流程、執行紀錄，元件與資料含 Agents／Teams、工具目錄、資料，觀測與營運含 Observe、系統。評測中心是 Observe 內的可直達分頁。沿用現有 `view` 和子頁 query，保留原有書籤、左側選取與頁首麵包屑。未指定目的地時仍由總覽開始。
+- [ ] **統一讀取和詳情。** 頁首顯示工作區、連線／認證狀態與適用的 DB。頁內依序放標題、主要操作、篩選／頁籤、資料、選取項目詳情。表格與卡片共用標題、狀態、時間／來源及分頁樣式。各區分別顯示載入、成功空資料、篩選無結果、缺欄位、未配置、未授權、失敗與 Retry。切換 endpoint、憑證、DB、元件或查詢時清理不相符的詳情，延遲回應不得覆寫目前選取。
+- [ ] **統一窄版和鍵盤操作。** 桌面以清單／畫布及詳情並列。窄版改成單欄與可收合導覽，依頁面採詳情區、抽屜或獨立詳情。返回時還原原列及焦點。以文字搭配圖示呈現狀態。長名稱、ID 和 JSON 依容器換行或在區塊內捲動。針對 375 px、桌面及瀏覽器 125% 縮放驗收。保留可辨識的鍵盤焦點、跳至主要內容入口、對話框 Escape 與焦點還原。
+
+### 九個工作區
+
+| 工作項／入口 | 規劃畫面與操作 |
+| --- | --- |
+| **UX-01 Overview（F01）** | 頂端顯示部署健康、Agno 版本、Factory revision 與目前 DB，接著是可進入各目錄的 Agent／Team／Workflow 數量。近期執行標明篩選範圍與排序來源，可點進精確 Run。待處理提示有真實數字才顯示，並連到對應 System 區段。部署、清單和待處理資訊各自載入與重試。 |
+| **UX-02 Chat（F02、F08）** | 左區為 Agent／Team、DB、Session 列表與新對話，中間保留訊息串和固定於可見區域的輸入列。工具、委派、引用、記憶活動、附件和 Run 連結集中在相關訊息內。送出、Stop、Continue、Resume 依當前狀態呈現。中斷保留部分輸出與原 Session／Run。用精確連結追查，重整後可按既有條件恢復。窄版以可收合 Session 清單優先保留閱讀與輸入空間。 |
+| **UX-03 Workflows（F05、F08）** | 上方選取 Workflow 與要檢視的 Run，中間是可縮放的只讀流程圖／階層清單及執行時間軸，右側詳情顯示節點路徑、類型、分支、executor、狀態、可用的輸入／輸出與證據。流程圖保留條件 true／false 與並行群組，窄版改用具群組標籤的縮排列。既有 Launcher 另用明確操作進入，保留工單／情境、送出內容預覽及既有執行控制。 |
+| **UX-04 Agents／Teams（F03、F04）** | 同一工作區用 Agent／Team 切換與名稱、ID、模型搜尋。詳情先呈現角色、模型、主要能力及可用的 Chat／Runs 入口，再展開 instructions、runtime／Factory 來源、工具、Skills、Memory／Knowledge、輸出設定與關聯。Team 詳情突出成員、委派模式及引用的 Workflow。點成員後可回到原 Team／清單。API 缺欄位時顯示來源或可用性。 |
+| **UX-05 Runs（F07）** | 保留 Agent／Team／Workflow、元件、DB、日期及狀態篩選。依 Session 與 Run 分層，清單顯示時間、類型、狀態與可取得的工單。詳情優先呈現狀態、用量、輸入輸出與錯誤，再提供事件、工具、Workflow 步驟、Session state／compactions。保留 Run → Workflow 路徑、Run → Trace 和回到原清單的操作。 |
+| **UX-06 Tools（F06、F17）** | Tools／Skills／Models 共用搜尋、清單與詳情。工具顯示用途、來源元件及可展開的參數 schema。Skill 顯示說明、instructions 與引用元件。模型顯示 ID、provider 與使用元件。相同名稱按來源識別。當只查到部分元件時顯示涵蓋範圍。Registry records 留在 System，兩個入口的語意各自明確。 |
+| **UX-07 Data（F09、F10、F17）** | Knowledge／Memory／Learnings／File System 四個入口共用範圍選擇、清單、摘要與詳情。Knowledge 顯示 instance、來源與索引狀態，依能力開放檢索。Memory／Learnings 顯示允許的摘要、來源、範圍與更新時間。File System 先選 Agent 或 namespace，再開啟條目、搜尋與分頁。點檔案才讀內容。保留零筆、未配置與暫時失敗的不同提示。 |
+| **UX-08 Observe（F11、F12、F13）** | Traces 利用 DB、Run、Session 等關聯定位，選取 span 查看耗時、錯誤與可公開證據。Metrics 以日期、DB、可用的資料表篩選，顯示日序列和 operational metrics 的單位與涵蓋範圍。Evaluations 下放 AgentOS 內建評測／Langfuse 實驗比較兩個子頁。各自保留篩選、選取、錯誤及重試。 |
+| **UX-09 System（F14～F17）** | 將部署與整合、Approvals、Schedules、Durable Queue、Registry、管理能力分組。健康檢查顯示範圍、HTTP 結果與最後檢查時間。Approvals 區分中央審批、暫停 Run 與 POC 業務審查。Schedules 明示時區及 scheduler 狀態，使用者展開才載入歷史。Queue 計數和工作清單各自重試。Components／Service Accounts 等依現有能力呈現唯讀狀態。已回傳的安全摘要才列入畫面。 |
+
+### 主要互動與資料規則
+
+- [ ] **UX-03／UX-05 同一筆 Run。** 從列表、深連結或時間軸選取時，維持 endpoint、DB、Workflow／元件、Session 與 Run 的一致性。選取失效提示查不到，提供返回列表與重試。Workflow Runs 保留跨 Session type 的既有合併與去重，標示 Session 的實際儲存類型。重新載入、瀏覽器返回／前進要回到原 Run。切換 Run 時先清除上一筆的執行標記與輸出，再依新 Run 顯示結果。
+- [ ] **UX-03 流程圖與時間軸共用結果。** 遞迴讀取 `step_results.steps`，保留巢狀路徑與個別嘗試。可靠的節點 ID 或唯一名稱才可對應。只有目前定義時明示版本範圍，唯一名稱的結果標為參考對應。已知版本不相符、重名或無法辨識嘗試時，保留 Run 原始結果／事件供查看。區分流程 Run 及步驟的完成、錯誤、暫停、已紀錄、歧義與無對應結果，未提供的時間及耗時顯示缺資料。分支未執行只在有明確證據時標示。並行節點依事件時間排序，缺時間可列在「步驟結果」並保留來源順序。
+- [ ] **UX-08 內建評測。** 清單先顯示名稱、對象、類型、結果與時間，保留 DB、元件、模型、類型與分頁。詳情優先顯示該類型可解析的指標、原因、輸入、預期與實際結果，保留可公開的 JSON disclosure。沒有資料的欄位明示。以成功零筆作為正式空狀態，HTML 的「有資料範例」留在設計稿或隔離 fixture。
+- [ ] **UX-08 Langfuse A/B。** 先選可比較的 dataset、目標、維度、split、Agent 與兩個 run，必要時人工選定試次。並列版本、模型與評測來源，差異需可見。以 `dataset_item_id` 配對，先看配對總數、有效分數配對數與每項指標，再用改善、持平、退步、單側及缺分數等篩選找案例。單筆呈現輸入、預期及兩側實際輸出、分數、理由／comment，並依回應提供 Trace 或 AgentOS Run 連結。重名分數無法消歧、型別不一致、缺資料與截斷都需明示。配對平均只納入同一指標兩側都有有限數值的案例，差值為 B−A。升降的好壞依指標方向解讀，方向未知只顯示數值變化。類別評分顯示分布與有效樣本數。
+- [ ] **現有執行權限與能力。** 各頁現有操作沿用原入口及條件。由選頁、展開、查詢、切換與重新載入觸發的是讀取，Chat 送出及 Workflow 執行操作仍由使用者明確選擇。新增的設定寫入、評測啟動、Queue 操作與管理變更沿既有 P3 能力與驗收條件另行規劃。
+
+### 實作順序與完成條件
+
+1. 建立 UX-00，先讓九個入口使用同一頁框、區塊狀態、詳情樣式與導覽規則。將現有內容套入共用版面後覆驗九個入口。
+2. 成組交付 Workflows／Runs／Chat／Agents／Teams（UX-02～UX-05），在同一套選取、深連結與詳情規則下走通元件、執行和證據。
+3. 完成 Overview／Tools／Data／Observe／System（UX-01、UX-06～UX-09），同步調整跨頁入口與來源提示。Observe 的三個子頁和 System 各現有區段均納入。
+4. 以九個工作區及其子頁的一致性作為整體交付條件。每個切片驗收項可分開完成，整套改版的驗收以[證據矩陣](agent-ui-verification-evidence.md#agent-ui-ux-改版驗收計畫)為準。實作對照[API 與欄位](agentos-api-contract.md#agent-ui-ux-改版資料契約)及[接手清單](agent-ui-implementation-log.md#agent-ui-ux-改版接手清單)。
+
 ## 2026-12-08 進度補記
 
 - [x] F17 Durable Queue 唯讀 UI 已完成：System 加入 `/queue/stats` 計數與 `/queue/jobs` 分頁清單，兩種來源各自有 loading、錯誤與 Retry；修正舊管理狀態檢查誤用 `/queue` 的路徑。UI 只投影 job identity、type、component、status、attempt 與 timestamps，不顯示 payload、error、user/session 或鎖定欄位。最新版 production image `sha256:470f78957923a72bc18c152857bae385e5cb565eb0e31d04d803f4e8ad3edf7b` 包含 Queue 與 FileSystem，production build、lint／TypeScript 與 static generation 均通過。授權 GET 驗證 `/queue/stats` 及 `/queue/jobs` 均回 200；最新 image 的 ChatGPT in-app browser 顯示 1 個 completed run job、page 1／1。多頁與其他狀態仍待資料驗收；沒有建立或變更 job。
@@ -301,7 +350,7 @@
 | 執行歷程 | `GET /sessions`、`/sessions/{session_id}/runs`、`/sessions/{session_id}/runs/{run_id}`、`/sessions/{session_id}/compactions`。各元件另有 runs 與執行操作路由。 | Sessions 依 `type`、`component_id`、`db_id` 及 `page`／`limit` 查詢。Session runs 契約列出 `status`、`limit`、`before_run_index`、`after_run_index`。實作分頁前核對邊界及排序。Compactions 已驗 HTTP 200 空資料。 |
 | 資料 | `GET /memories`、`/memory_topics`、`/user_memory_stats`、`/learnings`、`/learnings/users`、`/knowledge/config`、`/knowledge/content`，另有 `POST /knowledge/search` | 核對 DB、Knowledge instance、分頁及實際資料。Knowledge config/content 宣告 `db_id`／`knowledge_id`。Search 契約宣告 request body，使用者送出查詢時才呼叫。匯入與重建索引走各自操作。 |
 | 觀測與實驗 | `GET /traces`、`/traces/{trace_id}`、`/traces/filter-schema`、`/trace_session_stats`、`/metrics`、`/os/metrics/*`、`/eval-runs`，另有 `POST /traces/search` | `/traces` 可依 `run_id`／`session_id`、時間與 `db_id` 查詢。原生 Trace 與 Langfuse 分別核對。既有 `/metrics` 用 `starting_date`／`ending_date` 查日彙總。Eval 清單按契約支援元件、模型、類型與分頁。 |
-| 營運與管理 | `/approvals`、`/schedules`、`/components`、`/service-accounts` 為 disabled 路由。DB migration 有獨立 `POST /databases/…/migrate`。 | 依部署的 OS DB 及 scheduler 配置判斷能力。實際錯誤與權限另驗；DB 遷移使用既有維運流程。 |
+| 營運與管理 | `/approvals`、`/schedules`、`/components`、`/service-accounts` 與 `/queue/stats` 已在 2026-12-06 配置 DB 後驗到授權 GET 200。Queue jobs 於 2026-12-08 驗到一筆。 | 依回應呈現空資料、限制與錯誤。Schedule 路由可讀，scheduler 背景執行仍關閉。DB 遷移使用既有維運流程。 |
 | Factory 與外部資料 | POC 自訂 `GET /factory/revision` 及 `/factory/workflows/{id}`、`/factory/agents/{id}`、`/factory/teams/{id}` | Factory 路由從已部署 registry 讀取並套用白名單與認證。Langfuse、工單與報告依 POC 各自的整合來源確認。 |
 
 ## 實作順序與交付條件

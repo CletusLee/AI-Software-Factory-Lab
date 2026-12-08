@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agno Factory · Agent UI 設計預覽</title>
+<style>
+:root{color-scheme:light;--ink:#19273a;--muted:#546579;--line:#d9e1e7;--blue:#224fc4;--pale:#edf2ff;--nav:#142332;--mint:#c4f59c;--green:#196648;--red:#a83339;--paper:#f5f7f9;--font:"Inter","Microsoft JhengHei UI","PingFang TC",sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font)}button,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}button{background:none;border:0}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #4f83f1;outline-offset:3px}button:hover{filter:brightness(.96)}button:disabled{opacity:.4;cursor:default}a{color:var(--blue)}h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,3.15vw,49px);font-weight:670;letter-spacing:-.055em;line-height:1.18}h2{font-size:18px;letter-spacing:-.035em}h3{font-size:14px}.mono,code,.eyebrow,.number,.count{font-family:var(--mono);font-variant-numeric:tabular-nums}.eyebrow{font-size:11px;font-weight:650;letter-spacing:.09em;color:var(--muted)}.muted,small{color:var(--muted)}.ico{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.row,.btn,.nav-btn,.topbar,.card-head,.pair,.badge,.mark,.brand,.pill,.ins-title,.seg,.context,.crumb,.list-row,.hero,.tabs,.mini-btn,.panel-tools{display:flex;align-items:center}.row,.btn,.pair,.pill,.ins-title,.mini-btn,.panel-tools{gap:8px}.between,.hero,.topbar,.card-head{justify-content:space-between}.shell{display:grid;grid-template-columns:184px minmax(0,1fr);min-height:100vh}.sidebar{background:var(--nav);color:#dfe7f0;padding:27px 13px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100dvh}.brand{gap:10px;margin:0 10px 36px;font-size:23px;font-weight:700;letter-spacing:-1.3px}.logo{width:30px;height:30px;display:grid;place-items:center;border-radius:7px;background:var(--mint);color:var(--nav)}.logo .ico{width:21px;height:21px;stroke-width:2.4}.ws{margin:0 10px 28px;border-block:1px solid #354352;padding:12px 0}.ws .eyebrow,.nav-label{color:#a4b6c6}.ws strong{display:block;margin-top:2px}.nav-label{margin:16px 12px 7px;font:10px var(--mono);letter-spacing:.11em}.nav-btn{width:100%;gap:10px;border-radius:6px;color:#cfdae6;text-align:left;padding:10px 12px;margin:2px 0}.nav-btn.active{background:#2a3d4e;color:white;box-shadow:inset 3px 0 var(--mint)}.nav-btn.active .ico{color:var(--mint)}.side-foot{margin-top:auto;border-top:1px solid #344351;padding:16px 9px 3px;color:#c0cfde;font:11px var(--mono)}main{min-width:0}.topbar{height:58px;background:white;border-bottom:1px solid var(--line);padding:0 clamp(16px,2.4vw,40px);font-size:12px}.crumb{gap:10px}.crumb i{color:#9eabba}.preview{border:1px solid #cdd8e1;border-radius:20px;padding:3px 9px;white-space:nowrap;color:#47586b}.preview:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#7384a2;margin-right:6px}.wrap{max-width:1660px;margin:auto;padding:26px clamp(16px,2.4vw,40px) 36px}.hero{align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px}.hero p{margin-top:7px;color:var(--muted)}.btn,.mini-btn{border:1px solid #cad4de;background:white;border-radius:6px;padding:7px 12px;font-size:13px;font-weight:550}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn .ico,.mini-btn .ico{width:15px;height:15px}.tabs{gap:20px;border-bottom:1px solid var(--line);margin-bottom:18px}.tabs button{display:flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;padding:8px 0 10px;border-bottom:2px solid transparent}.tabs .active{color:var(--blue);border-color:var(--blue)}.tabs .ico{width:16px;height:16px}.desktop-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(240px,21vw,314px);gap:16px;align-items:start}.stack{display:grid;gap:15px;min-width:0}.card{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}.card-head{padding:14px 17px;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.count{border-radius:5px;background:#ecf0f4;padding:2px 6px;font-size:11px;color:#526276}.panel-tools{color:var(--muted);font-size:12px}.context{flex-wrap:wrap;gap:8px 18px;padding:10px 17px;background:#fbfcfe;border-top:1px solid var(--line);font-size:12px}.badge{display:inline-flex;gap:5px;font-size:11px;white-space:nowrap;font-weight:600;border-radius:4px;padding:2px 7px}.good{background:#e3f3ea;color:var(--green)}.bad{background:#fbe9e8;color:var(--red)}.none{background:#eaf0f4;color:#566273}.info{background:#e6eeff;color:var(--blue)}.canvas{position:relative;isolation:isolate;background-color:#eff4f8;background-image:radial-gradient(#bdcbd6 .8px,transparent .85px);background-size:14px 14px;padding:16px 12px 12px}.canvas-head{display:flex;justify-content:space-between;gap:8px;margin:0 4px 3px;font:11px var(--mono);color:#4a6178}.canvas-head span:last-child{color:#61748a}.graph-scroll{overflow:auto}.graph{position:relative;min-width:465px;width:100%;height:278px}.bundle{position:absolute;top:2%;bottom:2%;left:33%;width:34%;border:1px dashed #9aabd1;border-radius:9px;background:#dfe8fa69}.bundle b{position:absolute;top:4px;left:8px;color:#4f6292;font:10px var(--mono)}.wires{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#8199b6;stroke-width:1.8}.wires path{vector-effect:non-scaling-stroke}.node{position:absolute;transform:translate(-50%,-50%);padding:8px 9px;width:28%;text-align:left;border-radius:7px;background:#fff;border:1px solid #adbdc9;box-shadow:0 2px 4px #2037540d;line-height:1.25}.node:hover{border-color:#5f7ed0}.node[aria-pressed=true]{border:2px solid var(--blue);box-shadow:0 0 0 3px #c5d6ff}.node:before,.node:after{content:"";position:absolute;top:50%;margin-top:-3px;width:5px;height:5px;border:1.5px solid #67809e;border-radius:50%;background:white}.node:before{left:-5px}.node:after{right:-5px}.node:first-of-type:before,.node:last-of-type:after{display:none}.node small{display:flex;align-items:center;gap:4px;font:10px var(--mono);color:#526782}.node strong{display:block;margin-top:4px;font-size:14px}.node-status{float:right;font-size:12px;color:var(--green)}.node-status.bad-text{color:var(--red)}.node-status.gray-text{color:#687384}.canvas-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px}.legend{display:flex;gap:10px;font-size:10px;color:#42576b}.legend b{font:700 11px var(--mono);margin-right:2px}.zoom{display:flex;align-items:center;background:white;border:1px solid #c1cfdb;border-radius:5px}.zoom button{height:26px;min-width:28px}.zoom output{font:10px var(--mono)}.inspector{border-top:3px solid var(--blue)}.ins-top{padding:17px 17px 13px}.ins-title{margin:12px 0 8px}.square{width:34px;height:34px;border:1px solid #c8d5fc;background:var(--pale);color:var(--blue);display:grid;place-items:center;border-radius:7px}.ins-title h2{font-size:22px}.ins-body{padding:14px 17px}.ins-body h3{margin-bottom:6px}.ins-body p{font-size:13px}.rule{border:0;border-top:1px solid var(--line);margin:14px 0}.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:8px 0;font-size:12px}.kv span{color:var(--muted)}.kv b{text-align:right;overflow-wrap:anywhere}.output{font-size:13px;padding:10px 12px;border-left:3px solid #98b4f4;background:#f2f5fb;line-height:1.7}.inspect-link{width:100%;justify-content:center;margin-top:14px}.list-row{width:100%;text-align:left;gap:12px;border-bottom:1px solid #e4e9ee;padding:10px 16px;min-height:43px}.list-row:last-child{border:0}.list-row:hover,.list-row.selected{background:#f2f6ff}.list-row time{font:11px var(--mono);color:var(--muted)}.list-row b{flex:1;font-size:13px}.list-row .arrow{color:#718195}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.stat{padding:14px 17px}.number{font-size:clamp(23px,2.3vw,36px);font-weight:600;letter-spacing:-.06em;display:block}.stat small{display:block;font-size:12px}.seg{background:#e7ebf0;border-radius:7px;padding:3px;gap:2px;flex-wrap:wrap}.seg button{padding:5px 9px;color:var(--muted);font-size:12px;border-radius:5px}.seg .active{color:var(--ink);background:white;box-shadow:0 1px 4px #27364d22}.subbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;margin:0 0 15px}.select{background:white;border:1px solid #c4d0db;border-radius:5px;padding:6px 8px;max-width:100%;font-size:13px}.table-wrap{overflow:auto}.data{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.data th{white-space:nowrap;color:var(--muted);font-size:11px;background:#f5f7fa}.data td,.data th{padding:11px 15px;border-bottom:1px solid #e1e6ec}.data tr:last-child td{border-bottom:0}.data td button{padding:2px 0;color:var(--blue);text-align:left;font-weight:600;text-decoration:underline;text-underline-offset:3px}.data tr.chosen{background:#f0f5ff}.empty{text-align:center;padding:38px 15px}.empty .square{margin:0 auto 12px}.empty p{color:var(--muted);margin:6px 0 14px}.detail{padding:17px}.detail h3{margin:12px 0 5px}.detail p{font-size:13px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px}.version{background:#f6f8fb;border:1px solid var(--line);border-radius:7px;padding:12px}.version:last-child{border-top:3px solid #7095f1}.version h3{margin:6px 0}.version p{margin:5px 0}.tag{font:11px var(--mono);color:#546479}.strip{height:5px;border-radius:3px;background:#e5eaf0;margin:10px 0 4px;overflow:hidden}.strip i{display:block;height:100%;background:#567ce0}.topspace{margin-top:15px}dialog{border:1px solid var(--line);border-radius:12px;padding:0;width:min(560px,94vw);color:var(--ink);max-height:85dvh;box-shadow:0 18px 90px #0f203444}dialog::backdrop{background:#17273874}.dlg-body{padding:18px;display:grid;gap:14px}.dlg-body ol{margin:0;padding-left:22px}.dlg-body code{overflow-wrap:anywhere}.mini-btn{padding:5px 8px}.mobile-only{display:none}.skip{position:absolute;left:-1000px}.skip:focus{left:8px;top:8px;background:white;padding:8px;z-index:9}.hint{font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:1150px){.shell{grid-template-columns:155px minmax(0,1fr)}.desktop-grid{grid-template-columns:minmax(0,1fr) 235px}.wrap{padding:20px 16px}.nav-btn{padding-left:9px}.brand{margin-left:6px}.node strong{font-size:12px}}
+@media(max-width:980px){.desktop-grid{grid-template-columns:minmax(0,1fr)}.inspector{grid-row:2}.ins-body{padding-top:4px}.graph{max-width:850px;margin:auto}.stats{gap:8px}}
+@media(max-width:680px){.shell{display:block}.sidebar{position:static;display:flex;flex-direction:row;align-items:center;height:auto;padding:7px 10px;gap:3px;flex-wrap:wrap}.brand{margin:0 auto 0 0;font-size:17px;gap:6px}.logo{width:25px;height:25px}.ws,.side-foot,.nav-label,.sidebar .nav-btn .ico,.desk-brand{display:none}.nav-btn{width:auto;padding:7px;font-size:12px}.nav-btn.active{box-shadow:inset 0 -2px var(--mint)}.topbar{padding:0 12px;height:41px}.wrap{padding:17px 12px 24px}.hero{margin-bottom:10px}.hero p{font-size:12px}.card-head{padding:12px}.canvas{padding:10px 7px}.graph{min-width:0;height:auto;display:grid;grid-template-columns:1fr;gap:9px;padding:9px 6px}.bundle,.wires{display:none}.node{position:static;transform:none;width:100%;padding:8px 10px;display:flex;align-items:center;gap:8px}.node:before,.node:after{display:none}.node strong{margin:0;flex:1}.node small{width:83px}.node-status{order:3}.node.branch{width:91%;margin-left:9%;box-shadow:inset 3px 0 #a0b3df}.zoom{display:none}.mobile-only{display:inline}.stats{gap:5px}.stat{padding:9px}.stat small,.stat .eyebrow{font-size:10px;letter-spacing:0}.number{font-size:22px}.data td,.data th{padding:9px 8px}.compare{grid-template-columns:1fr}.context{padding:9px 12px}.list-row{padding:9px;gap:6px}.legend{font-size:10px}.tabs{gap:15px}.version{padding:10px}}
+.brand{letter-spacing:-1px;font-size:20px;white-space:nowrap}.logo{flex:none}.node small .ico{width:14px;height:14px}.node:has(.gray-text){border-style:dashed;background:#f7f9fb}.node:has(.bad-text){border-color:#ca777d}.node-status{display:grid;place-items:center;height:16px;min-width:16px;border-radius:50%;background:#e6f3eb;font-weight:700}.node-status.gray-text{background:#e8edf0}.node-status.bad-text{background:#ffebea}.mobile-group{display:none}
+@media(min-width:681px) and (max-width:1150px){.brand{font-size:16px;gap:6px}}
+@media(max-width:680px){.brand{font-size:17px}.graph{width:100%!important}.mobile-group{display:block;margin:-1px 0 -4px 9%;font:11px var(--mono);color:#4f6292}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至主要內容</a>
+<div class="shell">
+<nav class="sidebar" aria-label="工作區導覽">
+  <div class="brand"><span class="logo" data-icon="layers"></span><span>agno<span class="desk-brand"> factory</span></span></div>
+  <div class="ws"><span class="eyebrow">WORKSPACE</span><strong>Local Factory</strong></div>
+  <div class="nav-label">WORKSPACE</div>
+  <button class="nav-btn" data-page="workflow"><i data-icon="flow"></i>工作流程</button><button class="nav-btn" data-page="runs"><i data-icon="history"></i>執行紀錄</button>
+  <div class="nav-label">OBSERVABILITY</div>
+  <button class="nav-btn" data-page="eval"><i data-icon="bars"></i>評測中心</button>
+  <div class="side-foot">AgentOS / 3.2.1</div>
+</nav>
+<main id="main" tabindex="-1">
+  <header class="topbar"><div class="crumb"><i data-icon="layers"></i>Factory <i>/</i> <strong id="breadcrumb"></strong></div><span class="preview">設計預覽 · 範例資料</span></header>
+  <div id="view" class="wrap"></div>
+</main></div>
+<dialog id="dialog"><div class="card-head"><h2 id="dialog-title"></h2><button class="mini-btn" id="close" aria-label="關閉視窗">關閉 ×</button></div><div class="dlg-body" id="dialog-body"></div></dialog>
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const paths = {
+  layers:'M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+  flow:'M4 5h5v5H4z M15 3h5v5h-5z M15 16h5v5h-5z M9 7h3v12h3 M12 6h3',
+  history:'M4 9a8 8 0 1 1 0 7 M3 4v6h6 M12 7v6l4 2',
+  bars:'M4 20h16 M6 16v-4 M12 16V4 M18 16V8',
+  list:'M8 6h12 M8 12h12 M8 18h12 M4 6h.1 M4 12h.1 M4 18h.1',
+  agent:'M5 7h14v12H5z M9 12h.1 M15 12h.1 M10 16h4 M12 7V3 M2 11v4 M22 11v4',
+  code:'m8 7-5 5 5 5 m8-10 5 5-5 5 M14 5l-4 14',
+  notes:'M5 3h10l4 4v14H5z M8 11h8 M8 15h6',
+  arrow:'M4 12h15 m-5-5 5 5-5 5', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+  branch:'M6 4v13a2 2 0 1 0 2 2 M6 13c0-5 12 0 12-7 M18 3v3',
+  inspect:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M16 16l5 5'
+};
+const icon = name => `<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
+document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML=icon(el.dataset.icon));
+const nav = {workflow:'工作流程',runs:'執行紀錄',eval:'評測中心'};
+const state = {page:'workflow',run:0,node:1,layout:'graph',zoom:100,source:'native',nativeMode:'examples',type:'all',nativeId:0,filter:'all',caseId:1};
+const runs = [
+  {id:'WF-0248',at:'14:32',status:'已完成',date:'12/08',work:'PAY-482'},
+  {id:'WF-0247',at:'11:10',status:'失敗',date:'12/08',work:'PAY-482'}
+];
+// One expanded branch of Software Delivery. All run facts below are synthetic.
+const nodes = [
+  {name:'Candidate Tests Pass',type:'CONDITION',zh:'測試條件',x:16,y:51,desc:'依候選變更的測試結果，決定是否進入並行驗證。',out:'候選變更通過前置測試，進入 Parallel Verification。',sec:'01',duration:'0.2 s'},
+  {name:'Testing',type:'AGENT',zh:'測試驗證',x:50,y:23,desc:'檢查驗收測試是否涵蓋工作項目的必要行為。',out:'已涵蓋重複付款事件的拒絕行為，並確認原始帳本紀錄保持一致。',sec:'05',duration:'4.1 s'},
+  {name:'Security',type:'AGENT',zh:'安全檢查',x:50,y:51,desc:'檢查候選變更的權限邊界與資料處理。',out:'付款處理沿用既有授權範圍，未發現新增的敏感欄位。',sec:'06',duration:'4.8 s'},
+  {name:'Reliability',type:'AGENT',zh:'可靠性檢查',x:50,y:79,desc:'檢查重試與錯誤處理對交付流程的影響。',out:'已驗證重試具有一致的帳本結果。',sec:'07',duration:'5.6 s'},
+  {name:'Review',type:'AGENT',zh:'交付審查',x:84,y:51,desc:'彙整並行驗證的 findings，形成交付審查意見。',out:'已整理測試與安全檢查結果，送交下游風險摘要步驟。',sec:'10',duration:'2.8 s'}
+];
+const info = {good:['✓','已完成'],bad:['×','失敗'],none:['–','無對應結果']};
+function nodeStatus(i){return state.run===0 ? (i===3?'none':'good') : (i===1?'bad':i===4?'none':'good')}
+function badge(kind,label){return `<span class="badge ${kind}">${label}</span>`}
+function nodeBadge(i){const k=nodeStatus(i);return badge(k,info[k].join(' '))}
+function output(i){const k=nodeStatus(i);return k==='none'?'這筆 Run 沒有可唯一對應的步驟結果。分支選擇或定義版本都可能影響配對。':k==='bad'?'測試執行逾時，未產生完整結果。請檢查本步驟事件。':nodes[i].out}
+const button=(action,label,cls='btn',extra='')=>`<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
+const select=(id,label,options,value)=>`<label class="row hint">${label}<select class="select" id="${id}">${options.map(([v,t])=>`<option value="${v}" ${String(v)===String(value)?'selected':''}>${t}</option>`).join('')}</select></label>`;
+const head=(title,desc,action)=>`<div class="hero"><div><h1>${title}</h1><p>${desc}</p></div>${action||''}</div>`;
+const cardHead=(title,extra='')=>`<header class="card-head"><h2>${title}</h2>${extra}</header>`;
+const kv=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+function tabs(items,selected,action){return `<div class="tabs">${items.map(([key,symbol,label])=>button(action,icon(symbol)+label,key===selected?'active':'',`data-value="${key}" aria-pressed="${key===selected}"`)).join('')}</div>`}
+function segment(items,selected,action){return `<div class="seg">${items.map(([key,label])=>button(action,label,key===selected?'active':'',`data-value="${key}" aria-pressed="${key===selected}"`)).join('')}</div>`}
+function nodeInspector(){
+  const i=state.node,n=nodes[i],missing=nodeStatus(i)==='none';
+  return `<aside class="card inspector" id="inspector" aria-label="節點詳情"><div class="ins-top"><div class="row between"><span class="eyebrow">NODE INSPECTOR</span>${nodeBadge(i)}</div>
+    <div class="ins-title"><span class="square">${icon(n.type==='AGENT'?'agent':'branch')}</span><h2>${n.name}</h2></div><p class="muted">${n.zh}</p></div>
+    <div class="ins-body"><p>${n.desc}</p><hr class="rule">${kv('節點類型',n.type)}${kv('所在分支',i>0&&i<4?'Parallel Verification':'Candidate Tests Pass')}${kv('執行耗時',missing?'無資料':n.duration)}
+    <hr class="rule"><h3>${missing?'配對狀態':'步驟輸出'}</h3><div class="output">${output(i)}</div>
+    ${!missing?button('evidence',`${icon('notes')} 檢視步驟證據`,'btn inspect-link'):''}</div></aside>`;
+}
+function graph(){
+ const wire=`<svg class="wires" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="M300 51H360 M300 51C340 51 315 23 360 23 M300 51C340 51 315 79 360 79 M640 51H700 M640 23C685 23 657 51 700 51 M640 79C685 79 657 51 700 51"/></svg>`;
+ return `<div class="canvas"><div class="canvas-head"><span>Software Delivery / 驗證區段</span><span>5 NODES</span></div>
+ <div class="graph-scroll" tabindex="0" aria-label="流程圖捲動區"><div class="graph" style="width:${state.zoom}%"><div class="bundle"><b>Parallel Verification</b></div>${wire}
+ ${nodes.map((n,i)=>{const k=nodeStatus(i);const group=i===1?'<span class="mobile-group">Parallel Verification · 並行分支</span>':'';return group+button('node',`<span class="node-status ${k==='bad'?'bad-text':k==='none'?'gray-text':''}" aria-label="${info[k][1]}">${info[k][0]}</span><small>${icon(n.type==='AGENT'?'agent':'branch')} ${n.type}</small><strong>${n.name}</strong>`,`node ${i>0&&i<4?'branch':''}`,`style="left:${n.x}%;top:${n.y}%" data-value="${i}" aria-pressed="${state.node===i}" aria-label="${n.name}，${info[k][1]}，檢視節點"`)}).join('')}</div></div>
+ <div class="canvas-foot"><div class="legend"><span><b>✓</b>完成</span><span><b>×</b>失敗</span><span><b>–</b>無對應結果</span></div><div class="zoom">${button('zoom','−','','data-value="-25" aria-label="縮小畫布" '+(state.zoom===100?'disabled':''))}<output>${state.zoom}%</output>${button('zoom','+','','data-value="25" aria-label="放大畫布" '+(state.zoom===175?'disabled':''))}</div></div></div>`;
+}
+function timeline(all){
+ const indices=nodes.map((_,i)=>i).filter(i=>all||nodeStatus(i)!=='none');
+ return indices.map(i=>button('node',`<time>${nodeStatus(i)==='none'?'—':runs[state.run].at+':'+nodes[i].sec}</time><b>${nodes[i].name}</b>${nodeBadge(i)}<span class="arrow">›</span>`,`list-row ${state.node===i?'selected':''}`,`data-value="${i}" aria-pressed="${state.node===i}"`)).join('');
+}
+function workflow(){
+ const r=runs[state.run];
+ return head('Software Delivery','軟體交付流程 · 檢查候選變更的驗證分支與執行結果。',select('run','檢視 Run',runs.map((r,i)=>[i,`${r.id} · ${r.status}`]),state.run))+
+ `<div class="desktop-grid"><div class="stack"><section class="card">${cardHead('流程畫布',segment([['graph','流程圖'],['list','步驟清單']],state.layout,'layout'))}
+ ${state.layout==='graph'?graph():timeline(true)}<div class="context">${badge(state.run?'bad':'good',r.status)}<b class="mono">${r.id}</b><span>工作項目 <b>${r.work}</b></span><span>已對應 <b>4 / 5</b> 個節點</span></div></section>
+ <section class="card">${cardHead('執行時間軸',`<span class="panel-tools">${icon('history')} ${r.date} · UTC+8</span>`)}${timeline(false)}</section></div>${nodeInspector()}</div>`;
+}
+function runPage(){
+ return head('執行紀錄','選取一筆 Workflow Run，回到當時的流程與節點證據。')+
+ `<section class="card">${cardHead('Software Delivery',badge('none','2 筆範例'))}<div class="table-wrap"><table class="data"><thead><tr><th>Run</th><th>工作項目</th><th>時間</th><th>狀態</th></tr></thead><tbody>${runs.map((r,i)=>`<tr><td>${button('openRun',r.id,'',`data-value="${i}"`)}</td><td>${r.work}</td><td class="mono">${r.date} ${r.at}</td><td>${badge(i?'bad':'good',r.status)}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+const nativeEvals=[
+ {name:'衝突重試的測試覆蓋',type:'accuracy',title:'正確性',metric:'正確性評分',score:'4 / 5',target:'Testing · factory-09',time:'14:40',input:'檢查相同付款事件以不同金額重試時的測試覆蓋。',expected:'指出拒絕重試的測試，並檢查是否斷言原始帳本紀錄不變。',actual:'指出拒絕重試的測試，但未引用帳本不變的斷言。',reason:'辨識了衝突處理。答案缺少一項驗收依據。'},
+ {name:'付款審查回應時間',type:'performance',title:'效能',metric:'平均耗時',score:'1.8 s',target:'Testing · factory-09',time:'14:18',input:'以相同工作項目重複執行五次。',expected:'平均回應時間低於 2.0 秒。',actual:'五次執行共耗時 9.0 秒。',reason:'平均耗時達到本範例設定的目標。'},
+ {name:'必要工具呼叫',type:'reliability',title:'可靠性',metric:'必要工具呼叫',score:'1 / 1',target:'Testing · factory-09',time:'13:56',input:'要求 Agent 先取得工作項目再檢查測試。',expected:'執行期間讀取一次工作項目。',actual:'紀錄包含一次對應的讀取操作。',reason:'必要呼叫已出現在執行紀錄中。'}
+];
+const types=[['all','所有類型'],['accuracy','正確性'],['performance','效能'],['reliability','可靠性'],['agent_as_judge','Agent 裁判']];
+const stat=(name,value,desc)=>`<div class="card stat"><span class="eyebrow">${name}</span><span class="number">${value}</span><small>${desc}</small></div>`;
+function nativePanel(){
+ const available=state.nativeMode==='examples'?nativeEvals:[];
+ const rows=available.filter(e=>state.type==='all'||e.type===state.type);
+ const n=nativeEvals[state.nativeId];
+ const emptyTitle=available.length?'此類型沒有評測紀錄':'目前沒有內建評測紀錄';
+ return `<div class="subbar">${select('nativeMode','資料情境',[['examples','有資料的設計範例'],['empty','最近驗收情境 · 0 筆']],state.nativeMode)}${select('nativeType','評測類型',types,state.type)}</div>
+ <div class="desktop-grid"><section class="card">${cardHead('評測紀錄',`<span class="count">${rows.length} 筆</span>`)}
+ ${rows.length?`<div class="table-wrap"><table class="data"><thead><tr><th>評測名稱 / 對象</th><th>類型</th><th>結果</th></tr></thead><tbody>${rows.map(e=>{const i=nativeEvals.indexOf(e);return `<tr class="${i===state.nativeId?'chosen':''}"><td>${button('native',e.name,'',`data-value="${i}"`)}<br><small>${e.target}</small></td><td>${e.title}</td><td class="mono">${e.score}</td></tr>`}).join('')}</tbody></table></div>`:
+ `<div class="empty"><span class="square">${icon('bars')}</span><h3>${emptyTitle}</h3><p>${available.length?'可清除類型篩選，查看其他評測。':'已成功讀取 AgentOS。建立評測紀錄後，結果會顯示在這裡。'}</p>${button(available.length?'resetType':'showExamples',available.length?'清除篩選':'預覽有資料的畫面')}</div>`}
+ </section>${rows.length?`<aside class="card inspector" id="evalDetail"><div class="detail"><div class="row between"><span class="eyebrow">EVAL INSPECTOR</span>${badge('info',n.title)}</div><h2 class="topspace">${n.name}</h2><small>${n.target} · ${n.time}</small><hr class="rule"><div class="row between"><b>${n.metric}</b><strong class="mono">${n.score}</strong></div><h3>評估說明</h3><div class="output">${n.reason}</div><h3>輸入</h3><p>${n.input}</p><h3>預期結果</h3><p>${n.expected}</p><h3>實際結果</h3><p>${n.actual}</p></div></aside>`:''}</div>`;
+}
+// Paired comparisons use the same item ID and score in A and B. Missing scores are excluded.
+const cases=[
+ {id:'coverage-complete',name:'拒絕衝突付款',a:1,b:1,prompt:'是否有測試涵蓋不同金額的衝突重試？',expected:'指出拒絕衝突金額的測試。',oa:'找到衝突重試案例並引用測試。',ob:'引用相同測試，說明重試應被拒絕。'},
+ {id:'ledger-invariant',name:'保留原始帳本紀錄',a:1,b:0,prompt:'測試是否確認衝突重試後的原始帳本紀錄？',expected:'標出缺少 ledger.entries 內容不變的斷言。',oa:'指出缺少 ledger.entries 的內容斷言。',ob:'判定測試完整，僅引用衝突錯誤。'},
+ {id:'duplicate-event',name:'重複事件處理',a:null,b:1,prompt:'重複事件是否產生額外帳本紀錄？',expected:'確認帳本只保留一筆紀錄。',oa:null,ob:'指出紀錄數量斷言，並引用對應測試。'}
+];
+const category=c=>c.a===null||c.b===null?'only':c.b<c.a?'down':c.b>c.a?'up':'same';
+const change={only:['none','單側案例'],down:['bad','↓ 退步'],up:['good','↑ 改善'],same:['none','持平']};
+const formatScore=v=>v===null?'—':v.toFixed(2);
+function comparePanel(){
+ const group=cases.filter(c=>state.filter==='all'||category(c)===state.filter), paired=cases.filter(c=>c.a!==null&&c.b!==null);
+ const mean=k=>paired.reduce((s,c)=>s+c[k],0)/paired.length;
+ const c=cases[state.caseId];
+ return `<div class="subbar"><div><b>Testing Agent</b> <span class="hint">／ agno-factory-testing · development</span></div><span class="pill">${badge('none','A 基準版')}${badge('info','B 候選版')}</span></div>
+ <div class="stats">${stat('配對案例',`${paired.length} / ${cases.length}`,'依 dataset item ID 對齊')}${stat('finding_correct',`${mean('a').toFixed(2)} → ${mean('b').toFixed(2)}`,'配對案例平均分數（A → B）')}${stat('退步案例',String(paired.filter(c=>category(c)==='down').length),'候選版分數低於基準版')}</div>
+ <section class="card">${cardHead('逐例比較',select('caseFilter','顯示',[['all','所有案例'],['down','只看退步'],['only','只看單側'],['same','只看持平']],state.filter))}
+ <div class="table-wrap"><table class="data"><thead><tr><th>案例</th><th>基準 A</th><th>候選 B</th><th>變化</th></tr></thead><tbody>${group.map(c=>{const i=cases.indexOf(c);return `<tr class="${i===state.caseId?'chosen':''}"><td>${button('case',c.name,'',`data-value="${i}"`)}</td><td class="mono">${formatScore(c.a)}</td><td class="mono">${formatScore(c.b)}</td><td>${badge(...change[category(c)])}</td></tr>`}).join('')}</tbody></table></div></section>
+ <section class="card topspace" id="caseDetail">${cardHead(c.name,badge(...change[category(c)]))}<div class="detail"><p><b>案例輸入</b>　${c.prompt}</p><p><b>預期結果</b>　${c.expected}</p><div class="compare">${['a','b'].map((k,i)=>`<div class="version"><span class="eyebrow">${i?'B / CANDIDATE':'A / BASELINE'}</span><h3>${i?'候選版':'基準版'} · ${formatScore(c[k])}</h3><p>${c['o'+k]||'這一側沒有該案例，已排除於配對平均。'}</p>${c[k]!==null?button('trace',`檢視 Trace ${icon('arrow')}`,'mini-btn',`data-value="${k}"`):''}</div>`).join('')}</div></div></section>`;
+}
+function evalPage(){return head('評測中心','檢閱單次評測，或比較兩個實驗版本在同一案例上的表現。',button('notes',icon('notes')+' 設計註記'))+tabs([['native','bars','AgentOS 內建評測'],['compare','branch','Langfuse 實驗比較']],state.source,'source')+(state.source==='native'?nativePanel():comparePanel())}
+function render(){
+ $('#breadcrumb').textContent=nav[state.page];
+ document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===state.page);if(b.dataset.page===state.page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ $('#view').innerHTML=(state.page==='workflow'?workflow():state.page==='runs'?runPage():evalPage())+(state.page!=='eval'?`<div class="topspace">${button('notes',icon('notes')+' 設計註記','mini-btn')}</div>`:'');
+}
+function go(page){if(location.hash.slice(1)!==page)location.hash=page;else render()}
+function route(){const p=location.hash.slice(1);state.page=Object.hasOwn(nav,p)?p:'workflow';render();window.scrollTo(0,0)}
+function dialog(title,body){$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;$('#dialog').showModal()}
+function focusPanel(selector){const el=$(selector);if(el&&matchMedia('(max-width:980px)').matches){el.tabIndex=-1;el.focus();el.scrollIntoView({block:'start'})}}
+function notes(){
+ dialog('設計註記',`<p>這份離線模板聚焦流程檢查、執行紀錄與評測。畫面中的 Run、分數、輸出與 Trace 都是示意資料。</p>
+ <div><h3>Workflow 的資料對應</h3><p>畫布取自 Software Delivery 的 Candidate Tests Pass 分支。正式版先展開已儲存的 step_results.steps，再以唯一名稱對應節點。無結果、重名與執行失敗需各自顯示。手機改用縮排步驟清單。</p></div>
+ <div><h3>兩種評測來源</h3><p>內建列表與詳情對應 <code>GET /eval-runs</code> 與單筆查詢。2026-12-07 驗收為成功、零筆。實驗比較對應 <code>GET /factory/experiments/runs</code> 及其詳情。示例刻意加入退步與單側案例；實際驗收的 Testing 樣本為兩筆配對、兩版同分。</p></div>
+ <div><h3>後續實作時</h3><p>依可用欄位呈現分數、原因與連結。保留 Run、Session、DB 與實驗選擇的深連結。未授權、服務不可用和查詢成功但空白，各有獨立狀態。</p></div>
+ <div><h3>設計參考</h3><p><a href="https://docs.langflow.org/concepts-overview" target="_blank" rel="noreferrer">Langflow 流程畫布</a> · <a href="https://docs.langchain.com/langsmith/evaluation-types" target="_blank" rel="noreferrer">LangSmith 基準與退步比較</a></p></div>`);
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button');if(!b)return;
+ if(b.dataset.page){go(b.dataset.page);return}
+ if(b.id==='close'){$('#dialog').close();return}
+ const a=b.dataset.action,v=b.dataset.value;if(!a)return;
+ if(a==='notes'){notes();return}
+ if(a==='evidence'){dialog('步驟證據',`<div>${badge('info','本機示例')} <b>${nodes[state.node].name}</b></div><div>${kv('Workflow Run',runs[state.run].id)}${kv('結果來源','saved step_results')}${kv('配對方式','唯一節點名稱')}${kv('事件時間',runs[state.run].at+':'+nodes[state.node].sec)}</div><p class="output">${output(state.node)}</p>`);return}
+ if(a==='trace'){const c=cases[state.caseId];dialog('案例 Trace',`<div>${badge('info','本機示例')} <b>${c.name}</b></div><div>${kv('實驗版本',v==='a'?'A 基準版':'B 候選版')}${kv('資料集','agno-factory-testing')}${kv('案例 ID',c.id)}${kv('finding_correct',formatScore(c[v]))}</div><p class="output">${c['o'+v]}</p>`);return}
+ if(a==='openRun'){state.run=Number(v);state.node=1;go('workflow');return}
+ if(a==='node')state.node=Number(v);
+ if(a==='layout')state.layout=v;
+ if(a==='zoom')state.zoom=Math.min(175,Math.max(100,state.zoom+Number(v)));
+ if(a==='source')state.source=v;
+ if(a==='case')state.caseId=Number(v);
+ if(a==='native')state.nativeId=Number(v);
+ if(a==='showExamples'){state.nativeMode='examples';state.type='all';state.nativeId=0}
+ if(a==='resetType'){state.type='all';state.nativeId=0}
+ const scope=b.closest('.canvas,.card,.tabs')?.classList[0];
+ render();
+ const controls=[...document.querySelectorAll('button[data-action]')].filter(x=>x.dataset.action===a&&x.dataset.value===v);
+ const next=controls.find(x=>scope&&x.closest('.'+scope))||controls[0];
+ if(next&&!next.disabled)next.focus({preventScroll:true});
+ if(a==='node')focusPanel('#inspector');if(a==='case')focusPanel('#caseDetail');if(a==='native')focusPanel('#evalDetail');
+});
+document.addEventListener('change',event=>{
+ const el=event.target,v=el.value;
+ if(el.id==='run'){state.run=Number(v);state.node=1}
+ if(el.id==='nativeMode')state.nativeMode=v;
+ if(el.id==='nativeType'){state.type=v;state.nativeId=Math.max(0,nativeEvals.findIndex(e=>v==='all'||e.type===v))}
+ if(el.id==='caseFilter'){state.filter=v;state.caseId=cases.findIndex(c=>v==='all'||category(c)===v)}
+ render();document.getElementById(el.id)?.focus({preventScroll:true});
+});
+$('#dialog').setAttribute('aria-labelledby','dialog-title');
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
