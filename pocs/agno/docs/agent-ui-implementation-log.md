@@ -2,6 +2,21 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-09｜Workflow、Runs 與 Observe 桌面調整
+
+- [x] Workflow 將 Workflow 選取器移到上方，畫布、時間軸和右側節點詳情可並讀。Graph 提供實際縮放、拖曳、Fit、分組跳轉和 Step list，呈現條件分流、會合與並行節點。
+- [x] Workflow／Runs 以 `type=workflow` 讀取 Workflow 父層 runs，並標示 Session 的 Agent／Team／Workflow 儲存來源。切換時取消舊請求並撤下舊結果。失效連結保留 URL 與重試提示。Workflow inspector 逐次呈現 attempts、時間、輸入輸出和原始證據。
+- [x] Runs 改為可篩選的歷史表格，顯示工單、建立時間、狀態，保留 Workflow／Trace 精確導覽及個別 Retry。
+- [x] Observe 固定主標題、DB 操作與分頁列，只有分頁內容捲動。評測採用原型的表格、右側詳情和 Langfuse A/B 案例比較。
+- [x] 啟動既有 Langfuse 及依賴後重啟逾時的 AgentOS，`/health` 恢復回 `ok`，授權 Workflow、definition 和 session 查詢成功。隔離 fixture 與實際服務驗收分開記錄。
+- [x] ChatGPT 內建瀏覽器已驗 1030×1253 Observe 三分頁的位置、Workflow 縮放與 Fit、Team storage 的 COMPLETED／ERROR／PAUSED，以及 Runs → Workflow／Trace 的精確 URL。已截取 Workflow Graph、Runs ERROR 和評測詳情。
+- [x] 第一輪整合映像 `sha256:84e39700f9c091bb53ef78ae27a3413afae32fd1c40f57e3a4f6e1a638906bd5` 完成 Docker production build、pinned patch 套用、Next.js 編譯、lint／型別和靜態頁產生。部署後 UI HTTP 200，同源 `/api/agentos/health` 回 `ok`。授權唯讀抽查五筆真實 Workflow run 詳情均精確命中且 `COMPLETED`。
+- [x] 接回曾遺漏的 Workflow Launcher。Run workflow 與 Manage selected run 保留工單／情境、實際訊息預覽、單次送出、取消、繼續和重連。送出後刷新精確 Session／Run。窄於 640px 預設 Step list，可手動切到 Graph。
+- [x] ChatGPT 內建瀏覽器以隔離 fixture 驗收：同一筆 Run 暫停後 Continue 到 COMPLETED，回同一 Graph；取消後在 Runs 詳情讀回 CANCELLED；背景 Run 重載後從原事件位置續接並完成。詳見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。
+- [x] 最終 Docker 映像 `sha256:167a2fd6c181093ada5e69224a20ec247d0ef4f6c22de4a554e04b19dbf83418` 已部署在 `localhost:3000`。pinned patch 套用、Next.js production 編譯、lint、型別、靜態頁產生均通過。正式頁面、同源 health 與附授權的 `/api/agentos/workflows` 均回 HTTP 200，Workflow 清單有 2 筆。
+- [x] `localhost:3002` 的舊 fixture UI 在重啟時卡在 Next.js dev 編譯，mock `/health` 和正式 Token 驗證正常。用本機 Compose override 把 fixture UI 切到已編譯的最終映像，仍連隔離 mock。保留瀏覽器已輸入的 Token、按連線更新後顯示 `AgentOS connected`、Fixture Workflow 與原本 `COMPLETED` Run。
+- [ ] 已擷取 Graph、Launcher、Runs、Traces、Metrics 及評測／A/B 桌面畫面。內建瀏覽器工具未提供 repo 圖檔匯出方式，README 目前記錄畫面與證據連結。375px 僅確認 Workflow 無頁面橫向溢出，完整窄版驗收排在後續。
+
 ## 2026-12-09｜Workflow／Runs 桌面最終續驗
 
 - [x] 依 [HTML prototype](agent-ui-ux-prototype.html)完成 Workflow Graph 的 true／false 分支、branch rejoin、parallel group 與巢狀節點排版；保留 zoom、Graph／Tree、Workflow／DB／Session／Run 選取、步驟詳情和 timeline。Workflow URL 可用 `factory_kind`／`factory_id` 精確選 Workflow，保留 `db_id`／`session_id`／`run_id`；未知 ID 有明確錯誤。

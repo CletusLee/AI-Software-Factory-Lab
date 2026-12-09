@@ -2,6 +2,23 @@
 
 日期：2026-12-09（台灣時間；最新驗收列於下方）
 
+## 2026-12-09 Workflow／Runs／Observe desktop
+
+| 情境 | 觀察結果 | 來源 |
+| --- | --- | --- |
+| Workflow Graph zoom／Fit | 卡片寬度 146.3 → 169.4 → 146.3 px。畫布包含條件分支、並行群組及會合點。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| Workflow Run 切換 | Team storage 的 PAUSED 指向 Fallback Review。切到延遲的 COMPLETED 再立即選 ERROR，PAUSED 證據立即消失，最後顯示 ERROR 和 unmapped result。返回／前進還原原 Run。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| Runs 連動 | 表格顯示三種狀態和工單。Run → Trace 帶精確 run filter 並回一筆 trace，返回還原該 Run。View workflow path 保留 Workflow、Session、Run。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| Observe 原回歸 | 1030×1253 時，舊分頁列寬 758 → 753 px，切 Evaluations 後 nav.scrollTop = 20。新版三分頁 x = 248、y = 155.59、寬 758、高 41 px，nav.scrollTop = 0。返回／前進還原 Metrics／Evaluations，可打開評測詳情。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| 失效 Run、鍵盤與篩選 | 不存在的 Run 保留完整深連結並顯示 404，Return to available runs 恢復有資料的列表。在 Graph 的 Parallel Verification 區段以 Enter 開啟 Test Agent 證據。Runs 的 PAUSED filter 只列一筆。Observe 可用左右鍵切分頁。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| 觀測詳情 | Trace inspector 展開兩層 span。Metrics 明示每日資料缺 `total_tokens`。原生評測顯示 4／5、評分理由和預期／實際輸出。A/B 篩選 Regression 顯示配對的 `finding_correct` 從 1 到 0，URL 保留案例和兩側 run。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| Workflow Launcher | 工單和情境出現在訊息預覽。PAUSED → Continue → COMPLETED 保留同一 Session／Run，Graph 顯示更新後結果。取消後從 Runs 精確讀回 `CANCELLED`。重新載入背景 Run 的深連結後，從 Manage selected run 重連，只收到新完成事件並保留原 URL。 | ChatGPT 內建瀏覽器，隔離 fixture |
+| 本機 API | 啟動 Langfuse 並重啟 AgentOS 後，health OK，授權 Workflow list、definitions、sessions 成功。以 `type=workflow` 精確抽查五筆真實 Workflow run 詳情，均 `COMPLETED`。正式 UI HTTP 200，同源 proxy health OK。 | Docker CLI，實際服務 |
+| 正式 Observe 導覽 | 正式映像的 Traces、Metrics、Evaluations 都正確切換。新分頁未授權，正向資料結果以 Docker CLI 和隔離瀏覽器各自記錄。 | ChatGPT 內建瀏覽器，正式映像 |
+| 連線恢復 | 正式 `:3000` 的 Workflow proxy 使用本機授權回 200、2 筆定義。`:3002` 原 dev server 編譯未完成，改用已編譯的最終映像後代理 health 回 `ok`，原瀏覽器分頁使用已保存的 Token 重新連線，且讀回所選已完成 fixture Run。 | Docker CLI 及 ChatGPT 內建瀏覽器 |
+
+目前截圖留在 ChatGPT 內建瀏覽器工具輸出。README 記錄畫面內容和現有圖檔的版本。隔離資料用於驗證 UI 與請求契約。
+
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
 

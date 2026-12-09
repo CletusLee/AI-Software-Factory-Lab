@@ -2,7 +2,7 @@
 
 最後更新：2026-12-09（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
 
-2026-12-09 用戶端補充：Workflow／Runs 與共用唯讀 GET 對 AgentOS 請求設 15 秒期限，逾時轉為畫面可重試錯誤；呼叫端取消仍維持取消語意。此為 UI client 行為，不改變 AgentOS 路徑、參數、schema 或授權契約。最新 production `/health` 與授權 `/workflows` 請求仍逾時，詳見[驗收證據](agent-ui-verification-evidence.md)。
+2026-12-09 用戶端補充：Workflow／Runs 共用唯讀 GET 設有 15 秒期限，逾時顯示可重試錯誤，呼叫端取消仍維持取消語意。Session list 的 `type` 表示儲存類型；Workflow 父層 Run 清單和詳情始終用 `type=workflow`，Session compaction 仍用實際的儲存類型。恢復 Langfuse 並重啟本機 AgentOS 後，`/health`、授權 `/workflows` 和現有 Session／Run GET 回復成功，見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。
 
 ## 快照摘要
 
