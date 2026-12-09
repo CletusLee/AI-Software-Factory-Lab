@@ -17,7 +17,7 @@
 | 正式 Observe 導覽 | 正式映像的 Traces、Metrics、Evaluations 都正確切換。新分頁未授權，正向資料結果以 Docker CLI 和隔離瀏覽器各自記錄。 | ChatGPT 內建瀏覽器，正式映像 |
 | 連線恢復 | 正式 `:3000` 的 Workflow proxy 使用本機授權回 200、2 筆定義。`:3002` 原 dev server 編譯未完成，改用已編譯的最終映像後代理 health 回 `ok`，原瀏覽器分頁使用已保存的 Token 重新連線，且讀回所選已完成 fixture Run。 | Docker CLI 及 ChatGPT 內建瀏覽器 |
 
-目前截圖留在 ChatGPT 內建瀏覽器工具輸出。README 記錄畫面內容和現有圖檔的版本。隔離資料用於驗證 UI 與請求契約。
+Workflow、Runs、Traces、Metrics、Evaluations 與 A/B 的新版截圖已從 ChatGPT 內建瀏覽器存入 Agent UI repo，並嵌入其 README。畫面為隔離 fixture 資料，用於驗證 UI 與請求契約。
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。

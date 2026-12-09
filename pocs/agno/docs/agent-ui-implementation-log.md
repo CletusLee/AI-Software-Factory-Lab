@@ -2,6 +2,11 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-09｜新版 Agent UI 截圖交付
+
+- [x] 使用 ChatGPT 內建瀏覽器擷取 Workflow Graph、Runs、Traces、Metrics、Evaluations 與 Langfuse A/B，並將截圖直接存入 `agent-ui-delivery/docs/screenshots/`，嵌入 Agent UI README。六張圖使用隔離 fixture 的合成資料，Token 欄位維持遮罩。
+- [x] 修正先前「無法存檔」的判斷：`data:` 網址導覽曾被拒絕，但瀏覽器截圖 API 回傳的圖片資料可直接寫成 repo 檔案。舊 checkpoint 僅記錄當時狀況，不能視為目前限制。
+
 ## 2026-12-09｜Workflow、Runs 與 Observe 桌面調整
 
 - [x] Workflow 將 Workflow 選取器移到上方，畫布、時間軸和右側節點詳情可並讀。Graph 提供實際縮放、拖曳、Fit、分組跳轉和 Step list，呈現條件分流、會合與並行節點。
@@ -15,7 +20,7 @@
 - [x] ChatGPT 內建瀏覽器以隔離 fixture 驗收：同一筆 Run 暫停後 Continue 到 COMPLETED，回同一 Graph；取消後在 Runs 詳情讀回 CANCELLED；背景 Run 重載後從原事件位置續接並完成。詳見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。
 - [x] 最終 Docker 映像 `sha256:167a2fd6c181093ada5e69224a20ec247d0ef4f6c22de4a554e04b19dbf83418` 已部署在 `localhost:3000`。pinned patch 套用、Next.js production 編譯、lint、型別、靜態頁產生均通過。正式頁面、同源 health 與附授權的 `/api/agentos/workflows` 均回 HTTP 200，Workflow 清單有 2 筆。
 - [x] `localhost:3002` 的舊 fixture UI 在重啟時卡在 Next.js dev 編譯，mock `/health` 和正式 Token 驗證正常。用本機 Compose override 把 fixture UI 切到已編譯的最終映像，仍連隔離 mock。保留瀏覽器已輸入的 Token、按連線更新後顯示 `AgentOS connected`、Fixture Workflow 與原本 `COMPLETED` Run。
-- [ ] 已擷取 Graph、Launcher、Runs、Traces、Metrics 及評測／A/B 桌面畫面。內建瀏覽器工具未提供 repo 圖檔匯出方式，README 目前記錄畫面與證據連結。375px 僅確認 Workflow 無頁面橫向溢出，完整窄版驗收排在後續。
+- [x] Graph、Runs、Traces、Metrics 及評測／A/B 桌面畫面已存成圖檔並嵌入 README。375px 僅確認 Workflow 無頁面橫向溢出，完整窄版驗收排在後續。
 
 ## 2026-12-09｜Workflow／Runs 桌面最終續驗
 
