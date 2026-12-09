@@ -2,6 +2,28 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-09｜Workflow／Runs 桌面最終續驗
+
+- [x] 依 [HTML prototype](agent-ui-ux-prototype.html)完成 Workflow Graph 的 true／false 分支、branch rejoin、parallel group 與巢狀節點排版；保留 zoom、Graph／Tree、Workflow／DB／Session／Run 選取、步驟詳情和 timeline。Workflow URL 可用 `factory_kind`／`factory_id` 精確選 Workflow，保留 `db_id`／`session_id`／`run_id`；未知 ID 有明確錯誤。
+- [x] Step results 優先依 `step_id` 對應定義，重試彙整 attempts／outcomes；無明確 boolean 結果時顯示 `Recorded`。Timeline 顯示 API 回傳的 event time 與 duration，parallel 結果依 timestamp 排序；未知時間的結果保留來源順序。mapped、unmapped 與 ambiguous 結果均可檢視原始 JSON。
+- [x] Runs Workflow detail 會在 input／output 區前顯示 run-level error，支援 JSON 與文字錯誤並明示未回傳的 input／output；保留 Workflow step results、events、executor runs、session state、metrics 及 raw response disclosures。`View workflow path` 保留 Workflow／DB／Session／Run context。
+- [x] 隔離 fixture 在 ChatGPT in-app browser 通過：二筆 Workflow 精確 deep link；三種 Session storage；7-step conditional／parallel graph；completed run 8 筆結果（6 completed／2 recorded）、parallel timestamp 排序與未知時間 source order；含頂層錯誤及 unmapped failed step 的 ERROR run；Workflow ↔ Runs 回連及 Browser Back／Forward。Fixture 不呼叫模型、不寫入正式 AgentOS。Final Workflow graph、Workflow error run 與 Runs error detail 均在 browser tool output 擷取並目視檢查。
+- [x] Workflow／Runs 共用的唯讀 GET 增加 15 秒 timeout；逾時會顯示可重試錯誤，呼叫端清理造成的 Abort 仍維持取消語意。此修正後 build 已部署為 image `sha256:6589d68912ce2475f362f1da85aa889f4569cb3b9e99f9fc65c2fd65e175350f`，production `localhost:3000` 回 HTTP 200。
+- [x] 最新 `pocs/agno/agent-ui.patch` 對 pinned base `817a009b3d7e407b17b48872f5bbf1c5055b5955` 的 `git apply --check --binary` 通過；Docker production build 的 Next.js compile、lint／TypeScript validation 與 static generation 通過。Fixture 網址 `localhost:3002` 使用預置 `fixture-...` Workflow／Run 資料，不連正式 AgentOS。沒有執行測試套件。
+- [ ] 截圖只能在 ChatGPT browser 工具輸出顯示，該工具沒有支援的 repository file-delivery API，安全政策亦禁止 alternate export；故尚不能把真實截圖嵌入 Agent UI README。README 已記錄此限制與畫面內容，等可用匯出功能再補圖檔。
+- [ ] Docker inspect 顯示 AgentOS status running、restart count 0、沒有 healthcheck；從 AgentOS container 內對 `127.0.0.1:7777/health` 的 8 秒唯讀請求也逾時，主機 `/health` 12 秒、授權 `/workflows` 18 秒及 UI container 內 `/health` 20 秒同樣逾時。先前使用的 production tab 曾有遮罩 token 和 connected badge，但 Workflow definition／Runs 卡在載入；最新重整頁顯示 `NO TOKEN SET`／disconnected。使用者目前看到的 `localhost:3002` 是獨立的 `factory-agent-ui-fixture` Next.js dev container（`src` bind mount），fixture ID 對應預置資料，不能作為 production AgentOS 連線證據。故 production live Workflow／Runs 尚未驗收；connected badge 也不等於該 API 呼叫成功。AgentOS logs 持續回報 OTel export 無法解析 `langfuse-web`，本 checkpoint 未重啟或修改 AgentOS。
+- [ ] 尚未驗：ambiguous／paused／stale 或 missing Run deep link、Run 切換競態、其他 DB／route history、375 px／125% zoom／完整 keyboard。Mobile UI polish 依使用者指示延後。下一步先恢復 AgentOS `/health` 與 `/workflows` API，再完成 live Workflow／Runs 驗收及有支援 screenshot file export 時嵌入 README。
+
+## 2026-12-09｜Workflow／Runs 桌面切片完成
+
+- [x] Workflows 依 UX prototype 串接 database、workflow、跨 storage session 與 saved-run selectors。Workflow sessions 合併 Workflow／Agent／Team storage，依 `workflow_id` 與 DB 過濾、去重、排序並分頁；selector 顯示 Agent／Team／Workflow 實際 storage type。
+- [x] Workflow 定義加入 tree／zoomable graph 檢視、condition true／false branch、parallel group、目前 run 的 status overlay、巢狀 step result timeline、可唯一配對的 run evidence 與節點關係。Workflow URL 保存 `db_id`／`session_id`／`run_id`；修正 Sidebar canonical query allowlist 原先會清掉 Workflow run 選取的競態。
+- [x] Runs 的 Workflow sessions 使用實際 AgentOS storage type 讀取 runs／details，保留 step outcomes、input／output、errors、events、executor runs、session state、token metrics 與 raw response disclosures；`View workflow path` 導覽攜帶 workflow／database／session／run context。
+- [x] ChatGPT in-app browser 以隔離 synthetic fixture 驗收：7 steps、true／false branch、三個 parallel children、三種 storage sessions、selected run／timeline／detail，以及 Runs → Workflow 原 run 選取的回連；URL 顯示 `view=workflows` 時保留 session／run。另以精確 Runs deep link 直接載入 Workflow session／run，並實際驗證 Browser Back 回相同 Runs 詳情、Forward 回相同 Workflow Graph／run。Fixture 不連真實 AgentOS、不執行模型或寫入正式資料。最新 production UI 顯示使用者輸入的 token 為遮罩，但仍為 disconnected；從 Agent UI container 對 `http://agentos:7777/health` 的 5 秒唯讀請求逾時。AgentOS container 為 running，logs 有 `langfuse-web` DNS export failures，故不以此輪 fixture 結果代表 live data acceptance。
+- [x] 修正並從 pinned base `817a009b3d7e407b17b48872f5bbf1c5055b5955` 重產 `pocs/agno/agent-ui.patch`；乾淨 pinned-base worktree 的 `git apply --check --binary` 通過。Docker production build 的 Next.js compile、lint、TypeScript validation 及 static generation 完成；image `sha256:4ace407dfe8cbf9629098b7a2e2069f0645a6bbf97fab65df9af6abc534763ae` 已部署，容器內 HTTP 200。
+- [ ] 截圖已在 ChatGPT in-app browser 擷取並目視檢查，未能寫入 README 圖片：可用 browser 工具只提供畫面輸出，沒有 repository file-delivery API；其安全政策禁止使用其他 export surface。README 已記錄此限制，沒有以歷史暗色版截圖代替新淺色畫面。
+- [ ] UX-03／UX-05 桌面正向 deep link 及 Workflow ↔ Runs Browser Back／Forward 子項已通過本輪隔離 fixture；驗收矩陣仍有正式 AgentOS 資料、錯誤／暫停／失效 deep links、Run 切換競態、375 px／125% zoom 和完整 keyboard 操作等覆驗。Mobile polish 依使用者指示延後。
+
 ## 2026-12-08｜側欄分組與 Mode 對比最終覆驗
 
 - [x] Expanded sidebar 已依 UX-00 分組為獨立 Overview、Workspaces（Chat／Workflows／Runs）、Components & Data（Agents／Tools／Data）、Observe & Operate（Observe／System）；collapsed sidebar 仍保留原九個圖示入口。原有 `view`／query 導覽和選取目的地不變。

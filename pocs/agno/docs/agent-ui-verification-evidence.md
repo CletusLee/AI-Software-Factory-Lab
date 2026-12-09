@@ -1,11 +1,21 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-08（台灣時間；最新驗收列於下方）
+日期：2026-12-09（台灣時間；最新驗收列於下方）
 
 環境：`agno-factory-local` Docker Compose；Agent UI `http://127.0.0.1:3000`、AgentOS `http://localhost:7777`
 本節下方既有截圖多數是 Agno 2.9.0 時期所拍，不能當作 3.2.1 的新畫面證據。Agno 3.2.1 驗收另列於 [3.2.1 UI verification](#agno-321-ui-verification)。
 
 本文件列出實際從 Docker UI 操作並截取的畫面。歷史 UI image `1a182c1...` 包含 Runs Explorer、只讀 Data Explorer、Observability Traces／Metrics，以及 read-only System & integrations。Data 頁可查 Memory、Learnings、Knowledge，並能區分成功但空資料、Knowledge 未配置及 content/search 端點不可用。Runs 頁支援 Agent／Team／Workflow、DB 篩選、URL 深連結還原、Sessions／Runs 與型別專屬詳情；summary 卡依可用寬度調整欄數。Observability 支援 trace/run/session/status 查詢、每日 metrics、DB/table/date filters，且可從 Workflow Run 精確跳至 Traces。System Explorer 顯示 AgentOS health/version、註冊元件、Factory revision、Session DB、模型與介面／MCP；未檢查的外部整合顯示 `Not checked`。這些圖片用來說明升級前已驗證的 UI checkpoint，不當作 Agno 3.2.1 畫面。早期 checkpoint 曾只把使用者授權的 OS_SECURITY_KEY 暫存在瀏覽器記憶體；2026-12-06 已改為同分頁 `sessionStorage`，欄位仍遮罩且憑證不寫入文件或截圖。瀏覽器工具沒有錄影輸出能力，以截圖作為可重查證據。
+
+## 2026-12-09 Workflow／Runs final desktop browser acceptance
+
+- The final pinned-base patch passed `git apply --check --binary` at commit `817a009b3d7e407b17b48872f5bbf1c5055b5955`. The production build passed Next.js compile, lint／TypeScript validation and static generation, then deployed image `sha256:6589d68912ce2475f362f1da85aa889f4569cb3b9e99f9fc65c2fd65e175350f`; production port 3000 returned HTTP 200. Workflow／Runs read requests now have a 15-second deadline and surface timeouts as retryable errors. No test suite was run.
+- ChatGPT in-app browser visually reviewed the isolated fixture's Workflow Graph against the HTML prototype: true／false branches rejoin, the three-child parallel group fits without overlap, status labels are readable, and Workflow／DB／session／run selectors, Graph／Tree controls, selected node details, timeline and evidence are visible.
+- The fixture has two Workflow definitions and three session storage choices (Agent, Team and Workflow). Direct `factory_kind`／`factory_id` selection loaded the secondary Workflow. The completed run had eight recorded results (six completed and two without explicit boolean outcome); the timeline sorted timestamped parallel outcomes by event time and preserved source order for untimed outcomes. Step IDs mapped evidence; each mapped or unmapped result can expand its raw JSON. Event time／duration are shown when returned.
+- A fixture ERROR run deep link displayed the run-level error panel, missing-input／output states and one failed, unmapped `Retired verification gate`. Its raw-result disclosure exposed the returned error, content, timestamp and duration. Workflow／Runs deep links and the Workflow path return preserved the selected Workflow/session/run; Back／Forward restored the exact views. The fixture made no model call and wrote no production record.
+- Screenshots of the final fixture Workflow Graph, fixture ERROR Run detail, production Workflow and production Runs were captured through ChatGPT's in-app browser and visually inspected in tool output. The browser has no supported repository file-delivery interface and its security policy prohibits alternate screenshot export; there is no local image file, so README records this limitation without embedding a stale screenshot.
+- The current `localhost:3002` browser route contains `fixture-workflow-*` IDs and displays the isolated synthetic fixture; Docker confirms it is the separate `factory-agent-ui-fixture` Next.js dev container with `agent-ui-delivery/src` bind-mounted, not production AgentOS. In production at `localhost:3000`, a prior tab retained a connected badge and loaded Workflow names, but the selected definition and Runs data stayed loading. A newly initialized tab showed disconnected; after deploying the latest image, the reloaded tab showed `NO TOKEN SET`／disconnected. Docker reports AgentOS running with restart count 0 and no healthcheck; a loopback `/health` request from inside AgentOS timed out after 8 seconds. Read-only host requests to `/health` (12 seconds) and authorized `/workflows` (18 seconds), plus `/health` from the UI container (20 seconds), also timed out. Recent AgentOS logs report OTel export failures because `langfuse-web` does not resolve. This is not live Workflow／Runs acceptance.
+- Not covered: paused／ambiguous results, stale or missing Run links, Run switching races, other DB/history cases, 375 px／mobile, 125% zoom and full keyboard／focus. Mobile polish remains deferred per user instruction.
 
 ## 2026-12-08 側欄分組與 Mode 對比覆驗
 

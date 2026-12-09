@@ -1,6 +1,6 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
-規劃與契約基準更新日期為 2026-11-23（台灣時間）。本文件以 `pocs/agno` 的 Agno **3.2.1** Docker 部署為基準。目標是讓使用者在 Agent UI 找到已部署元件、理解設定，並從元件追到實際執行與證據。
+規劃與契約基準更新日期為 2026-12-09（台灣時間）。本文件以 `pocs/agno` 的 Agno **3.2.1** Docker 部署為基準。目標是讓使用者在 Agent UI 找到已部署元件、理解設定，並從元件追到實際執行與證據。
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。
 
@@ -8,15 +8,22 @@
 
 2026-12-08｜[互動式 HTML 設計稿](agent-ui-ux-prototype.html)定義共同視覺方向，並示範 Workflows、Runs 與 Observe → Evaluations。以下將同一套版面與操作延伸至目前九個工作區，涵蓋 F01～F17。HTML 用於審閱互動，正式畫面使用部署的元件、定義與實際回應。計畫中的未勾選項是這次改版工作，原本的功能完成度與歷史驗收另見下方清單。
 
-### 2026-12-08 桌面版共用頁框進度
+### 2026-12-09 桌面版共用頁框與 Workflow／Runs 最終續驗
 
 - [x] 實作設計稿的深色左側導覽、九個工作區入口、目前目的地選取樣式、淺色內容底色、`Agno Factory / 工作區` 麵包屑，以及依 AgentOS endpoint／token 顯示的連線狀態。主題色、標題比例、卡片表面和可見焦點一併套用到現有功能頁；既有 API 和 query 導覽不變。
 - [x] 側欄依設計計畫分組：Overview 獨立；Workspaces 包含 Chat／Workflows／Runs；Components & Data 包含 Agents／Tools／Data；Observe & Operate 包含 Observe／System。九個原有 `view` 路由、選取樣式、收合圖示導覽及子頁 query 保留。
 - [x] Sessions 記錄、選取列、hover、刪除控制及空狀態已改為深藍灰表面和高對比文字，避免深色導覽下白底淡字。此項已包含於最終 production image。
 - [x] 後續桌面視覺調整完成：selected Sidebar hover 修正；Overview、Chat、Workflow、Agents、Tools、Data、Observe、System 及 Mode／Agent selector 的選取、健康狀態、訊息與版面對齊原型。Runs 經檢視未發現明確缺口；API 和功能邏輯未更動。
 - [x] 最新 Docker production build 通過 patch apply check、Next.js 編譯、lint/type 檢查與靜態頁面生成；image `sha256:448123fbfc3f3ff213d8bbf4bb5db1bbe8ebb8c01585caf596c8c7a0895fc87c` 已部署、容器 running，UI HTTP 200。ChatGPT in-app browser 檢視分組導覽、MODE／Agent selectors 及 Sessions；使用者重新輸入 token 後 AgentOS 顯示 connected，Sessions 記錄可讀。
-- [ ] 新版畫面截圖已於 ChatGPT 工具輸出擷取及目視確認，但瀏覽器安全政策拒絕轉存至 repo 並禁止以其他途徑繞過，README 尚無可嵌入的新版圖檔。
-- [ ] UX-00 及統一讀取／詳情仍未完成：子頁頁首與詳情位置需逐頁對齊，並回歸舊書籤、Back／Forward、焦點與載入競態。截圖檔匯出被 browser URL policy 拒絕；截圖只顯示於 ChatGPT browser 工具輸出，尚無 repo 圖檔可引用。375 px／mobile、125% zoom 與完整鍵盤驗收仍保留待辦。
+- [x] Workflows 已依 [HTML 設計稿](agent-ui-ux-prototype.html)實作 Workflow／DB／Session／Run 選取、跨 Agent／Team／Workflow storage session 合併去重、實際 storage type 標示、tree／zoomable graph、true／false 分支與 parallel 群組狀態、巢狀結果時間軸和節點證據。圖形分支會合點及 parallel 子節點已調整為不重疊；`db_id`、`session_id`、`run_id` 與 `factory_kind`／`factory_id` deep link 保留選取，無效 Workflow ID 會明示。
+- [x] Workflow 結果以 step ID 優先映射，對同一定義節點彙整 retry attempts；缺少明確 success／failure 時標示 `Recorded`。時間軸呈現實際 event time／duration；parallel 結果依回傳時間排序，無時間結果保留來源順序。每筆結果（包含 unmapped／ambiguous）可展開 raw JSON。
+- [x] Runs 保留 Workflow 精確 session／run 選取和 `View workflow path` 回連；detail 呈現巢狀 outcomes、input／output、run-level error、events、executor runs、session state、token metrics 及完整 response disclosures（只顯示 API 有回傳的欄位）。錯誤 Run 的錯誤內容在 input／output 前清楚顯示；未回傳的 input／output 明確標示。
+- [x] ChatGPT in-app browser 隔離 fixture 驗收涵蓋 Software Delivery 形狀的 7-step 流程、true／false 分支、三個 parallel children、Agent／Team／Workflow 三種 session storage、第二筆 Workflow 的精確 deep link、completed run 的 8 筆結果（6 completed／2 recorded）、排序／未知時間／unmapped raw evidence，以及含頂層錯誤和 unmatched failed step 的 ERROR run。Workflow ↔ Runs 返回、重載與 Browser Back／Forward 均保留指定 workflow／session／run；fixture 未呼叫模型或寫入正式 AgentOS。
+- [x] Workflow／Runs 與共用唯讀讀取 API 加上 15 秒請求期限：回應逾時會成為可重試錯誤，元件清理造成的取消仍保留取消語意。修改後 Docker production build 的 Next.js compile、lint／TypeScript validation 與 static generation 通過；最新 image `sha256:6589d68912ce2475f362f1da85aa889f4569cb3b9e99f9fc65c2fd65e175350f` 已部署，production port 3000 回 HTTP 200。pinned-base patch apply check 通過。
+- [x] 瀏覽器目前開啟的 `localhost:3002` 是合成資料 fixture，Workflow／Run ID 使用 `fixture-` 前綴；它驗證 UI 呈現但不連正式 AgentOS。正式 UI 為 `localhost:3000`，兩個頁面的資料來源不可互相當作連線證據。
+- [ ] Workflow／Runs 截圖已從 ChatGPT in-app browser 擷取及目視檢查（含 final graph、fixture error detail、production Workflow／Runs 卡住狀態），但瀏覽器只回傳工具畫面，沒有 repo 圖檔交付介面；其安全政策禁止替代匯出。README 已記錄限制，待有支援的 file-delivery 路徑再嵌入圖檔。
+- [ ] 正式 AgentOS container 顯示 running、restart count 0，但 Docker inspect 沒有 healthcheck 狀態；從 AgentOS 容器內以 loopback 呼叫自己的 `/health`（8 秒）、主機呼叫 `/health`（12 秒）、授權 `/workflows`（18 秒）及 Agent UI container 呼叫 `/health`（20 秒）均逾時。先前初始化的 `localhost:3000` 分頁曾顯示 connected 並列出 Workflow 名稱，但 definition／Runs 資料一直載入；新分頁重新初始化後 disconnected。部署新 image 後重整的 production tab 顯示 `NO TOKEN SET`／disconnected。連線 badge 是分頁狀態，不代表 API 請求成功；`localhost:3002` fixture 的正常畫面也不代表正式服務已連線，因此 live Workflow／Runs 尚未驗收。
+- [ ] UX-00 及統一讀取／詳情仍未完成：其他子頁頁首與詳情位置需逐頁對齊，並回歸舊書籤、焦點與載入競態。Workflow ↔ Runs 的指定 Session／Run deep link、error／unmapped raw evidence、重載與 Browser Back／Forward 已於本輪隔離 fixture 驗證；ambiguous、paused、stale／missing link、Run 切換競態、其他 DB／頁型歷史尚未全驗。截圖只顯示於 ChatGPT browser 工具輸出，尚無 repo 圖檔可引用。375 px／mobile、125% zoom 與完整鍵盤驗收仍保留待辦。
 
 ### 共用頁框與導覽
 
@@ -41,7 +48,9 @@
 ### 主要互動與資料規則
 
 - [ ] **UX-03／UX-05 同一筆 Run。** 從列表、深連結或時間軸選取時，維持 endpoint、DB、Workflow／元件、Session 與 Run 的一致性。選取失效提示查不到，提供返回列表與重試。Workflow Runs 保留跨 Session type 的既有合併與去重，標示 Session 的實際儲存類型。重新載入、瀏覽器返回／前進要回到原 Run。切換 Run 時先清除上一筆的執行標記與輸出，再依新 Run 顯示結果。
+- [x] **UX-03／UX-05 桌面正向導覽子項（2026-12-09，隔離 fixture）。** 精確 Runs deep link 載入所選 Workflow session／run；Runs → `View workflow path` 保留 workflow、session、run context；Browser Back 還原相同 Runs 詳情、Forward 還原相同 Workflow Graph 和所選 run。實際截圖在 ChatGPT browser 工具輸出目視確認，未寫入 repo。
 - [ ] **UX-03 流程圖與時間軸共用結果。** 遞迴讀取 `step_results.steps`，保留巢狀路徑與個別嘗試。可靠的節點 ID 或唯一名稱才可對應。只有目前定義時明示版本範圍，唯一名稱的結果標為參考對應。已知版本不相符、重名或無法辨識嘗試時，保留 Run 原始結果／事件供查看。區分流程 Run 及步驟的完成、錯誤、暫停、已紀錄、歧義與無對應結果，未提供的時間及耗時顯示缺資料。分支未執行只在有明確證據時標示。並行節點依事件時間排序，缺時間可列在「步驟結果」並保留來源順序。
+- [x] **UX-03 桌面正向結果子項（2026-12-09，隔離 fixture）。** 7-step fixture 的巢狀 outcome、唯一名稱對應、完成狀態、timeline、condition branches、parallel children、node evidence 與關係在 graph 中一致呈現；Runs 顯示相同 run 的 6 個巢狀 outcomes、輸入／輸出、事件、executor runs、session state 與 token metrics。錯誤、暫停、歧義、重名、無對應及正式 AgentOS 結果仍依上方缺口驗收。
 - [ ] **UX-08 內建評測。** 清單先顯示名稱、對象、類型、結果與時間，保留 DB、元件、模型、類型與分頁。詳情優先顯示該類型可解析的指標、原因、輸入、預期與實際結果，保留可公開的 JSON disclosure。沒有資料的欄位明示。以成功零筆作為正式空狀態，HTML 的「有資料範例」留在設計稿或隔離 fixture。
 - [ ] **UX-08 Langfuse A/B。** 先選可比較的 dataset、目標、維度、split、Agent 與兩個 run，必要時人工選定試次。並列版本、模型與評測來源，差異需可見。以 `dataset_item_id` 配對，先看配對總數、有效分數配對數與每項指標，再用改善、持平、退步、單側及缺分數等篩選找案例。單筆呈現輸入、預期及兩側實際輸出、分數、理由／comment，並依回應提供 Trace 或 AgentOS Run 連結。重名分數無法消歧、型別不一致、缺資料與截斷都需明示。配對平均只納入同一指標兩側都有有限數值的案例，差值為 B−A。升降的好壞依指標方向解讀，方向未知只顯示數值變化。類別評分顯示分布與有效樣本數。
 - [ ] **現有執行權限與能力。** 各頁現有操作沿用原入口及條件。由選頁、展開、查詢、切換與重新載入觸發的是讀取，Chat 送出及 Workflow 執行操作仍由使用者明確選擇。新增的設定寫入、評測啟動、Queue 操作與管理變更沿既有 P3 能力與驗收條件另行規劃。

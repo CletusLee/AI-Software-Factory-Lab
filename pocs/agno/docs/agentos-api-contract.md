@@ -1,6 +1,8 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
-最後更新：2026-12-08（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
+最後更新：2026-12-09（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
+
+2026-12-09 用戶端補充：Workflow／Runs 與共用唯讀 GET 對 AgentOS 請求設 15 秒期限，逾時轉為畫面可重試錯誤；呼叫端取消仍維持取消語意。此為 UI client 行為，不改變 AgentOS 路徑、參數、schema 或授權契約。最新 production `/health` 與授權 `/workflows` 請求仍逾時，詳見[驗收證據](agent-ui-verification-evidence.md)。
 
 ## 快照摘要
 
