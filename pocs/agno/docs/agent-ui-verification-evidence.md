@@ -1,6 +1,38 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-09（台灣時間；最新驗收列於下方）
+日期：2026-12-10（台灣時間）
+
+## 2026-12-10 其餘桌機工作區
+
+| 工作區 | ChatGPT 內建瀏覽器驗收 |
+| --- | --- |
+| 共用頁框 | 1030×750 逐頁開啟九個目的地並檢查麵包屑及頁首。工作區框寬 806 px，document 寬 1030 px，無整頁橫向溢位。新截圖使用 1495×1253。 |
+| Overview | 切換 DB 先撤下舊紀錄，晚到的慢 DB 回應未覆蓋快 DB。DB 403 顯示近期活動的 Retry，同時部署健康維持 OK。具名 DB 的最近 Session 可開啟同一筆 Run，瀏覽器返回恢復原範圍，Pending approvals 可跳到 System。 |
+| Chat | 保存的 Team 對話載入合成附件、委派區與精確 Run 連結。Agent 隔離串流在同一 Run 上完成 Pause／Continue、Stop 至 CANCELLED 和重載後 Resume，恢復時保留既有部分輸出。 |
+| Agents／Teams | Agent 與 Team 提供角色、模型、DB、Chat、Runs 入口。Team 顯示兩個成員及一個 Workflow 引用，可開啟 Agent 後返回原 Team。 |
+| Tools／Skills／Models | 同名 `review_record` 工具的來源分別對應字串及整數 schema。Skill 反查兩個 Agent；Models 查看供應商及 runtime 使用元件。 |
+| Data | Knowledge 在選定 DB 顯示已配置 instance、索引、來源與明確提交後的搜尋結果。Memory／Learnings 可讀合成記錄。Memory 區分空 DB 與 403。File System 讀取選定檔案並在切換 Agent 後撤下內容，另一 Agent 顯示未配置。 |
+| System | 從總覽直接聚焦中央核准區，fixture 的核准可開啟對應的 PAUSED Run。排程顯示 Asia/Taipei，展開歷史後載入已完成紀錄與精確 View run；Queue 21 筆，包含 queued、running 和 completed，成功切第 2 頁。Registry 顯示合成紀錄；Components 和 Service accounts 的檢查回 HTTP 200。 |
+
+16 張桌機圖檔從 ChatGPT 內建瀏覽器擷取，已連至 Agent UI README。畫面資料來自隔離 fixture。實際 AgentOS 3.2.1 的待審核准、排程、Components、Service accounts 皆為 HTTP 200／零筆，Queue stats 回 HTTP 200。正式瀏覽器授權後總覽顯示 5 筆近期 Session，五列皆有精確 Run 連結。
+
+正式與隔離 UI 使用映像 `sha256:84e346fffb472fbd894eacb4fa2f6903bf59343ab49740f43979a3175c8c7534`。最終隔離 UI 透過瀏覽器檔案選擇器送出合成文字附件，Run 完成後重載原 URL，驗到同一筆 Run 和下載連結。測試檔已移除。
+
+## 2026-12-10 Workflow、Runs 與 Observe
+
+| 檢查 | ChatGPT 內建瀏覽器的結果 |
+| --- | --- |
+| Workflow Graph | 三個並行節點、true／false 分支與會合可辨識。實際縮放由 90% → 105% → Fit 87%，畫布高度維持 386 px。桌面展開畫布由 892 px 增至 1212 px，可還原節點詳情。以 Enter 選取 Test Agent，詳情顯示 1,100 ms、同一 step ID 和測試輸出。 |
+| Workflow Run 版本與嘗試 | 在具名 DB 的 Team storage 讀到兩次有相同 step ID 的嘗試、同名無 ID 的歧義結果與唯一名稱對應。換成舊 revision 後保留原始結果，現行圖不再套用舊狀態。 |
+| 精確 URL 與錯誤 | Workflow → Runs → Workflow 往返並用瀏覽器返回／前進，仍保持同一 Workflow、Session、Run。具名 DB 的未索引 Session 在兩個工作區均能讀取同一筆精確 Run。Runs 的 ERROR 先顯示 Run error，並列出缺少的 input／output、未對應步驟及 trace 導覽。不存在的 Run 顯示 404，可由 Run history 改選有資料的 Run。PAUSED → 延遲的 COMPLETED → ERROR 連續切換時，舊 PAUSED 和遲到的 COMPLETED 狀態均未覆寫 ERROR 結果。 |
+| Run 詳情與焦點 | 具名 DB 的 Session 以實際 Team type 讀到 compaction，顯示封存狀態、5 筆訊息、900 → 300 tokens 與相關 Run ID。從詳情點 Run history 還原原 Run 列的鍵盤焦點。 |
+| Workflow Launcher | 工單與情境均出現在請求預覽。Escape 關閉並還原觸發按鈕焦點。隔離環境完成同一 Run 的 PAUSED → Continue → COMPLETED、取消至 CANCELLED，以及重載後以原 Session／Run 接回背景串流。 |
+| Observe 版面 | 舊版 Evaluations 內容比 Traces／Metrics 低 41 px。新版 1495×1253 的三個主分頁內容起點 y=226、寬 1194 px。1030×750 時 y=213、寬 752 px，均與分頁列水平對齊。由捲動約 2120 px 的 Metrics 切換 Evaluations，再用瀏覽器返回，頁首與分頁列位置保持固定，內容從頂端開始。 |
+| Observe 資料 | Traces 展開根／子 span。Metrics 顯示不完整的 total_tokens 及可分開重試的 operational metrics。原生評測顯示 4／5 及理由、輸入、預期、實際輸出。A/B 退步篩選顯示 `finding_correct` 1 → 0 與兩側輸出。 |
+| 375×844 | Workflow、Runs、Observe 三分頁的 document 寬度均為 375 px，工作區沒有水平溢出。Workflow 預設 Step list，節點抽屜和窄版導覽可用 Escape 收合並還原焦點。Runs 從歷史列可用 Enter 進入詳情。 |
+| 實際 AgentOS | 使用 `.env` Token 在 ChatGPT 內建瀏覽器載入 Continuous Improvement 的 6 個節點與 Software Delivery 的 22 個節點。後者能切到 100% 的 4 節點並行區段，並可透過 Open run details 開啟既有的精確 Workflow Run。 |
+
+瀏覽器正向資料使用 Docker 隔離 fixture。九張 JPEG 已存入 Agent UI README 的截圖區，包含七張桌面及兩張 375 px。正式 AgentOS 以本機 `.env` Token 做唯讀查詢，Workflow 清單有兩筆，原生 Traces／Evaluations 目前為空。隔離情境的 Pause／Continue 與重連沒有執行正式流程。
 
 ## 2026-12-09 Workflow／Runs／Observe desktop
 

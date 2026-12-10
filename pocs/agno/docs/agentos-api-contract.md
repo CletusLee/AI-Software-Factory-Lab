@@ -4,6 +4,10 @@
 
 2026-12-09 用戶端補充：Workflow／Runs 共用唯讀 GET 設有 15 秒期限，逾時顯示可重試錯誤，呼叫端取消仍維持取消語意。Session list 的 `type` 表示儲存類型；Workflow 父層 Run 清單和詳情始終用 `type=workflow`，Session compaction 仍用實際的儲存類型。恢復 Langfuse 並重啟本機 AgentOS 後，`/health`、授權 `/workflows` 和現有 Session／Run GET 回復成功，見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。
 
+2026-12-10 用戶端補充：Workflow 與 Runs 的精確導覽沿用同一 DB、元件、Session 和 Run。Session 索引缺席時，Workflow 以相同 DB 和 `type=workflow` 讀取精確 Run，並要求回傳 Run、Session、Workflow 身分全部相符。保存的 `workflow_revision` 與目前定義不同時，UI 仍可查看該 Run 的原始結果和事件。步驟結果先依 `step_id` 比對，只有名稱唯一且沒有互相衝突的 ID 時才採名稱推定。隔離驗收包括具名 DB 的 Team storage、無索引 Run、重試、同名歧義及 revision 衝突。見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-workflowruns-與-observe)。
+
+2026-12-10 其餘桌機工作區使用 3.2.1 既有讀取路由。Overview 取更新時間排序的前五筆 Session，用相同 DB 查 `/sessions/{session_id}/run-previews` 並呈現各 Session 的最新父層 Run。待辦數字來自 `/approvals?status=pending` 的 `meta.total_count` 和 `/queue/stats` 的 `counts.queued`。System 以 `system_section` 定位區段，展開特定排程時才查 `/schedules/{schedule_id}/runs`。Chat 的精確 URL 保存 `db_id`、元件、`session` 和 `run_id`，SSE 續接沿用保存的游標。見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-其餘桌機工作區)。
+
 ## 快照摘要
 
 - 目前 runtime 為 Agno 3.2.1、OpenAPI 3.1.0：117 paths、149 HTTP operations、196 schemas。POC Factory extension 包含 catalog、definitions、work-items 與 read-only experiment-run routes。

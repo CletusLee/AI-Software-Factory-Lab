@@ -2,6 +2,29 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-10｜其餘桌機工作區續作
+
+- [x] 依能力計畫及 API 契約逐頁比對 Overview、Chat、Agents／Teams、Tools、Data 和 System。HTML 原型的表格、詳情及共用頁框樣式套用到其餘工作區，本輪以桌機為驗收範圍。
+- [x] Overview 改用配置與健康摘要、本地近期 Session 的 Run preview 及管理端點回傳的待辦數字。DB 切換時舊結果不再顯示；各來源可獨立重試。
+- [x] 隔離 mock 已加入桌機用 Session／Run、同名工具、Knowledge／Memory／Learnings／File System、Approvals、Schedules 和多頁 Queue 資料。保留既有 Workflow／Runs fixture。
+- [x] Chat 恢復既有附件、Stop／Continue／Resume 及逐則回覆的精確 Run 導覽。Agents／Teams 新增並列目錄及詳情，優先呈現角色、模型、能力、成員、引用與跨頁入口。
+- [x] Tools、Skills、Models 共用清單與詳情，已驗同名工具的不同 schema。Data 的四頁共用範圍與列表，File System 點檔案後才讀內容，換範圍即清除前一筆預覽。
+- [x] System 顯示中央 Approvals、Schedules 與可按需載入的執行歷史，另有部署、整合、Queue、Registry 和管理能力區段。Overview 的待辦捷徑保留 System 區段定位。
+- [x] ChatGPT 內建瀏覽器已驗桌機導覽、1030 px 版面、總覽精確連結、DB 慢回應隔離、Chat 執行控制、正向資料及空／錯誤情境。16 張桌機圖檔已在 Agent UI README 建立圖片索引。詳見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-其餘桌機工作區)。
+- [x] 正式及隔離 UI 已部署 `sha256:84e346fffb472fbd894eacb4fa2f6903bf59343ab49740f43979a3175c8c7534`。Docker 通過 pinned patch 套用、Next.js 編譯、lint／型別及靜態生成。正式瀏覽器授權後總覽讀到 5 筆有精確 Run 連結的近期 Session，且待辦捷徑可定位 System。使用同一 production build 的隔離瀏覽器完成合成文字附件送出及重載，原 Run 與附件下載連結皆恢復。
+
+## 2026-12-10｜Workflow、Runs 與 Observe 續作
+
+- [x] 以 Docker CLI 啟動既有 Agent UI、AgentOS、資料庫、Langfuse 與隔離 fixture。正式 UI 首頁、同源 health 和容器間 AgentOS health 均回 HTTP 200。
+- [x] 在 ChatGPT 內建瀏覽器建立 Observe 回歸基準。舊版 1495×1253 的 Traces／Metrics 內容起點為 y=226 px，Evaluations 為 y=267 px。1030×750 下也相差 41 px；共用分頁列和內容寬度另有 5 px 差距。此測量使用隔離 fixture。
+- [x] Observe 三個主分頁共用頁首寬度與捲動容器。Evaluations 的資料來源選擇列移入該分頁內容，評測詳情依 HTML 原型顯示分數、理由與輸入／輸出。新版在 1495×1253、1030×750 的三個分頁內容起點及寬度各自一致；深捲 Metrics 後切換與瀏覽器返回仍從該分頁的共同起點開啟。隔離資料確認原生評測 4／5 及 A/B 的 `finding_correct` 退步案例 1 → 0。
+- [x] 操作者可以用鍵盤跳至工作區及開啟遮罩的 Auth Token 表單。正式服務以 `.env` Token 驗證唯讀同源 Workflow list 2 筆，三種 Session 類型每次查詢各回 5 筆。正式原生 Traces／Evaluations 均回空資料。
+- [x] 隔離 AgentOS 新增具名歷史資料庫的 Team storage Workflow 與兩筆保存 Run，可以驗同名節點、依 ID 區分的重試、不同版本的 Run 結果及非空 compaction metadata。
+- [x] Workflow 提供固定高度圖面、縮圖跳轉、Fit、鍵盤操作、選取節點定位和展開畫布。Graph、Step list、時間軸及 inspector 共用結果。精確 Run 在 Session 索引缺席時可驗證身分後獨立載入；跨頁導覽維持 DB、Workflow、Session 和 Run。
+- [x] Launcher 將請求預覽與進階設定分開，關閉可回復原按鈕焦點。Runs 改用歷史表格與詳情，篩選／導覽以原子 URL 更新。隔離 fixture 驗證具名 DB、非空 compaction、版本差異、Run 往返、Pause／Continue、取消及背景重連。
+- [x] 集中覆驗 375 px 的三個工作區及鍵盤導覽。ChatGPT 內建瀏覽器擷取七張桌面及兩張窄版圖，已存入 `agent-ui-delivery/docs/screenshots/`、嵌入 Agent UI README，並打包進可重建的 UI patch。詳見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-workflowruns-與-observe)。
+- [x] 正式及隔離 UI 皆部署 `sha256:dd42a6407fe75a85e7a7cef583be974ed89557e64916be3e38fd4db074b893e2`。Docker 建置通過 pinned patch 套用、Next.js 編譯、lint／型別及靜態生成。最終正式瀏覽器以 `.env` Token 連線並讀到兩個 Workflow；最終隔離瀏覽器在 375 px 確認可聚焦工作區、讀取 Step list 且頁面寬度維持 375 px。
+
 ## 2026-12-09｜新版 Agent UI 截圖交付
 
 - [x] 使用 ChatGPT 內建瀏覽器擷取 Workflow Graph、Runs、Traces、Metrics、Evaluations 與 Langfuse A/B，並將截圖直接存入 `agent-ui-delivery/docs/screenshots/`，嵌入 Agent UI README。六張圖使用隔離 fixture 的合成資料，Token 欄位維持遮罩。

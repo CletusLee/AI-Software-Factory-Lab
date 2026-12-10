@@ -8,6 +8,21 @@
 
 2026-12-08｜[互動式 HTML 設計稿](agent-ui-ux-prototype.html)定義共同視覺方向，並示範 Workflows、Runs 與 Observe → Evaluations。以下將同一套版面與操作延伸至目前九個工作區，涵蓋 F01～F17。HTML 用於審閱互動，正式畫面使用部署的元件、定義與實際回應。計畫中的未勾選項是這次改版工作，原本的功能完成度與歷史驗收另見下方清單。
 
+### 2026-12-10 其餘桌機工作區
+
+- [x] **UX-00 桌機導覽與共用頁框。** 九個目的地以 URL 決定目前頁面，共用導覽選取、麵包屑、連線狀態與可見焦點。1030 px 桌面驗收的頁面寬度與 viewport 一致，表格保留自己的捲動範圍。
+- [x] **UX-01 總覽。** 先顯示部署及活動資料庫，再提供各元件目錄、近期 Session 對應的精確 Run、真實待審與 Queue 統計。各來源有載入與重試，DB 切換與返回可還原範圍。
+- [x] **UX-02／UX-04 Chat、Agents／Teams。** 固定 Chat 輸入區及執行控制，保存對話可查看附件、工具及 Run 連結。元件清單可搜尋，詳情先呈現角色、模型、成員、可用能力、Workflow 及 Chat／Runs 入口。從成員可返回原 Team。
+- [x] **UX-06／UX-07 Tools 與 Data。** Tools、Skills、Models 共用搜尋、列表與詳情。Knowledge、Memory、Learnings、File System 統一範圍選擇和詳情，驗證檢索、換範圍清除預覽、未配置及空清單。
+- [x] **UX-09 System。** 部署、整合與管理資料分區，Approvals 與 Schedules 可查實際記錄，排程歷史按需載入，Queue 統計和工作清單各自重試。各來源 HTTP 狀態與已檢查時間可辨識。
+- [x] **桌機畫面證據。** 各工作區新圖已放入 Agent UI README。完整瀏覽器步驟與隔離／實際資料範圍見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-其餘桌機工作區)。
+
+### 2026-12-10 Workflow、Runs 與 Observe 畫面交付
+
+- [x] **Workflow 畫布、清單、時間軸與節點詳情。** 固定高度畫布，支援縮放、Fit、拖曳、圖中縮圖、定位選取節點與全寬模式。Graph、Step list 和 timeline 共用節點選取；右側詳情讀取實際證據及各次嘗試。已驗同名歧義、ID 重試、唯一名稱推定與保存版本不符的情境。
+- [x] **Workflow Launcher 與 Runs 詳情。** Launcher 顯示精確請求預覽與可展開的執行設定。Runs 以篩選、Session、歷史表格、Run inspector 為主，保留工作項目、時間、狀態及原始證據。隔離環境已驗精確往返、未索引 Session、Team storage compaction、Pause／Continue、取消、重新載入及背景重連。
+- [x] **Observe 桌面及窄版。** 三個主分頁的頁首、分頁列、內容起點和寬度固定。Evaluations 的來源列位於內容區；原生評測及 A/B 依設計稿呈現輸入、預期與實際結果。375 px 上已檢查 Workflow、Runs、Observe 及窄版導覽焦點。九張 ChatGPT 內建瀏覽器截圖已附於 Agent UI README。實測數值與資料範圍見[驗收證據](agent-ui-verification-evidence.md#2026-12-10-workflowruns-與-observe)。
+
 ### 2026-12-09 桌面版共用頁框與 Workflow／Runs 最終續驗
 
 - [x] 實作設計稿的深色左側導覽、九個工作區入口、目前目的地選取樣式、淺色內容底色、`Agno Factory / 工作區` 麵包屑，以及依 AgentOS endpoint／token 顯示的連線狀態。主題色、標題比例、卡片表面和可見焦點一併套用到現有功能頁；既有 API 和 query 導覽不變。
@@ -47,12 +62,12 @@
 
 ### 主要互動與資料規則
 
-- [ ] **UX-03／UX-05 同一筆 Run。** 從列表、深連結或時間軸選取時，維持 endpoint、DB、Workflow／元件、Session 與 Run 的一致性。選取失效提示查不到，提供返回列表與重試。Workflow Runs 保留跨 Session type 的既有合併與去重，標示 Session 的實際儲存類型。重新載入、瀏覽器返回／前進要回到原 Run。切換 Run 時先清除上一筆的執行標記與輸出，再依新 Run 顯示結果。
+- [x] **UX-03／UX-05 同一筆 Run。** 從列表、深連結或時間軸選取時，維持 endpoint、DB、Workflow／元件、Session 與 Run 的一致性。選取失效提示查不到，提供返回列表與重試。Workflow Runs 保留跨 Session type 的既有合併與去重，標示 Session 的實際儲存類型。重新載入、瀏覽器返回／前進要回到原 Run。切換 Run 時先清除上一筆的執行標記與輸出，再依新 Run 顯示結果。2026-12-10 已驗精確往返、具名 DB、Session 未索引、404 和延遲回應隔離。
 - [x] **UX-03／UX-05 桌面正向導覽子項（2026-12-09，隔離 fixture）。** 精確 Runs deep link 載入所選 Workflow session／run；Runs → `View workflow path` 保留 workflow、session、run context；Browser Back 還原相同 Runs 詳情、Forward 還原相同 Workflow Graph 和所選 run。實際截圖在 ChatGPT browser 工具輸出目視確認，未寫入 repo。
 - [x] **UX-03／UX-05／UX-08 本輪桌面覆驗。** Graph 的實際縮放、Fit、分組與鍵盤節點操作通過。查 Workflow 父層 Run 用 `type=workflow`，瀏覽器已驗 Team storage 的 COMPLETED／PAUSED／ERROR、失效 Run 的 404／返回及延遲回應隔離。Observe 的三個分頁在相同桌面 viewport 保持相同位置和寬度，已驗原生 Eval inspector 與 A/B regression。資料來源與瀏覽結果見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。
 - [x] **新版桌面截圖交付。** ChatGPT 內建瀏覽器擷取的 Workflow、Runs、Traces、Metrics、Evaluations 與 A/B 截圖已存入 Agent UI repo，並嵌入 README；畫面標明使用合成 fixture 資料。
 - [x] **UX-03 Launcher／F08 隔離 lifecycle。** 執行與管理入口保留工單情境和請求預覽。同一 Run 的暫停繼續、取消保存及重新載入後背景重連，均已在 ChatGPT 內建瀏覽器使用 fixture 驗證。正式 AgentOS 的 PAUSED Continue 與 background reconnect 仍需可控執行資料。
-- [ ] **UX-03 流程圖與時間軸共用結果。** 遞迴讀取 `step_results.steps`，保留巢狀路徑與個別嘗試。可靠的節點 ID 或唯一名稱才可對應。只有目前定義時明示版本範圍，唯一名稱的結果標為參考對應。已知版本不相符、重名或無法辨識嘗試時，保留 Run 原始結果／事件供查看。區分流程 Run 及步驟的完成、錯誤、暫停、已紀錄、歧義與無對應結果，未提供的時間及耗時顯示缺資料。分支未執行只在有明確證據時標示。並行節點依事件時間排序，缺時間可列在「步驟結果」並保留來源順序。
+- [x] **UX-03 流程圖與時間軸共用結果。** 遞迴讀取 `step_results.steps`，保留巢狀路徑與個別嘗試。可靠的節點 ID 或唯一名稱才可對應。只有目前定義時明示版本範圍，唯一名稱的結果標為參考對應。已知版本不相符、重名或無法辨識嘗試時，保留 Run 原始結果／事件供查看。區分流程 Run 及步驟的完成、錯誤、暫停、已紀錄、歧義與無對應結果，未提供的時間及耗時顯示缺資料。分支未執行只在有明確證據時標示。並行節點依事件時間排序，缺時間可列在「步驟結果」並保留來源順序。2026-12-10 已用隔離 fixture 涵蓋同名歧義、可識別的重試及保存版本不一致。
 - [x] **UX-03 桌面正向結果子項（2026-12-09，隔離 fixture）。** 7-step fixture 的巢狀 outcome、唯一名稱對應、完成狀態、timeline、condition branches、parallel children、node evidence 與關係在 graph 中一致呈現；Runs 顯示相同 run 的 6 個巢狀 outcomes、輸入／輸出、事件、executor runs、session state 與 token metrics。錯誤、暫停、歧義、重名、無對應及正式 AgentOS 結果仍依上方缺口驗收。
 - [ ] **UX-08 內建評測。** 清單先顯示名稱、對象、類型、結果與時間，保留 DB、元件、模型、類型與分頁。詳情優先顯示該類型可解析的指標、原因、輸入、預期與實際結果，保留可公開的 JSON disclosure。沒有資料的欄位明示。以成功零筆作為正式空狀態，HTML 的「有資料範例」留在設計稿或隔離 fixture。
 - [ ] **UX-08 Langfuse A/B。** 先選可比較的 dataset、目標、維度、split、Agent 與兩個 run，必要時人工選定試次。並列版本、模型與評測來源，差異需可見。以 `dataset_item_id` 配對，先看配對總數、有效分數配對數與每項指標，再用改善、持平、退步、單側及缺分數等篩選找案例。單筆呈現輸入、預期及兩側實際輸出、分數、理由／comment，並依回應提供 Trace 或 AgentOS Run 連結。重名分數無法消歧、型別不一致、缺資料與截斷都需明示。配對平均只納入同一指標兩側都有有限數值的案例，差值為 B−A。升降的好壞依指標方向解讀，方向未知只顯示數值變化。類別評分顯示分布與有效樣本數。

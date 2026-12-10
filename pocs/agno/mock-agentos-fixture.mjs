@@ -2,25 +2,37 @@ import { createServer } from 'node:http'
 
 const port = Number(process.env.PORT || 7777)
 const attempts = new Map()
+const workflowHistoryDb = 'fixture-db-workflows'
+const workflowHistoryRevision = 'fixture-history-current'
+const desktopDb = 'fixture-db-desktop'
 
 const databases = [
   ['fixture-db-slow-a', 'Slow database A'],
   ['fixture-db-fast-b', 'Fast database B'],
   ['fixture-db-403', 'Forbidden database'],
   ['fixture-db-503-once', 'Retry after 503'],
-  ['fixture-db-drop-once', 'Retry after disconnect']
+  ['fixture-db-drop-once', 'Retry after disconnect'],
+  [workflowHistoryDb, 'Workflow history fixture'],
+  [desktopDb, 'Desktop workspace fixture']
 ].map(([db_id, display_name]) => ({
   db_id,
   domain_config: { display_name }
 }))
 
 const fixtureAgents = [
-  { id: 'fixture-agent-alpha', name: 'Alpha Fixture Agent' },
-  { id: 'fixture-agent-beta', name: 'Beta Fixture Agent' }
+  { id: 'fixture-agent-alpha', name: 'Alpha Fixture Agent', db_id: desktopDb },
+  { id: 'fixture-agent-beta', name: 'Beta Fixture Agent', db_id: desktopDb }
 ]
 const fixtureTeams = [
-  { id: 'fixture-team-gamma', name: 'Gamma Fixture Team' }
+  { id: 'fixture-team-gamma', name: 'Gamma Fixture Team', db_id: desktopDb }
 ]
+const workspaceSkill = {
+  id: 'fixture-review-evidence',
+  name: 'Review evidence',
+  description: 'Compare the fixture checks before recording a review.',
+  instructions: 'Read the run evidence and record which checks completed.'
+}
+const workspaceModel = { name: 'FixtureModel', model: 'fixture-model', provider: 'fixture' }
 
 const factoryAgentDefinition = (component) => ({
   ...component,
@@ -28,21 +40,41 @@ const factoryAgentDefinition = (component) => ({
   summary: 'Synthetic detail used to verify Workflow component switching.',
   inputs: 'Fixture input',
   outputs: 'Fixture output',
-  skills: [],
+  skills: component.id === 'fixture-team-gamma' ? [] : [workspaceSkill],
   instructions: 'Never execute; this record exists only for UI verification.',
   revision: 'fixture-revision',
   source: 'fixture'
 })
 const runtimeComponent = (component) => ({
   ...component,
-  model: { name: 'FixtureModel', model: 'fixture-model', provider: 'fixture' },
-  tools: []
+  role: 'Review saved verification evidence',
+  model: workspaceModel,
+  tools: component.id === 'fixture-team-gamma' ? [] : [{
+    name: 'review_record',
+    description: 'Read one verification record.',
+    parameters: {
+      type: 'object',
+      properties: {
+        record_id: { type: component.id === 'fixture-agent-alpha' ? 'string' : 'integer' }
+      },
+      required: ['record_id']
+    }
+  }]
 })
 
 const sendJson = (response, status, body) => {
   if (response.destroyed) return
   response.writeHead(status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(body))
+}
+
+const recordPage = (url, records, defaultLimit = 20) => {
+  const page = Number(url.searchParams.get('page') || 1)
+  const limit = Number(url.searchParams.get('limit') || defaultLimit)
+  return {
+    data: records.slice((page - 1) * limit, page * limit),
+    meta: { page, limit, total_pages: Math.ceil(records.length / limit), total_count: records.length }
+  }
 }
 
 const sessionPayload = (name) => ({
@@ -97,6 +129,76 @@ const workflowFixtureSessions = [
   }))
 ]
 
+const workflowHistorySession = {
+  session_id: 'fixture-workflow-history-session',
+  session_name: 'Verification history (Team storage)',
+  session_type: 'team',
+  component_id: 'fixture-team-gamma',
+  team_id: 'fixture-team-gamma',
+  workflow_id: 'fixture-secondary-workflow',
+  db_id: workflowHistoryDb,
+  created_at: 1796792880,
+  updated_at: 1796793420
+}
+const desktopSessions = [fixtureAgents[0], fixtureTeams[0]].map((component, index) => {
+  const type = index === 0 ? 'agent' : 'team'
+  return {
+    session_id: `fixture-desktop-${type}-session`,
+    session_name: index === 0 ? 'Review the release checklist' : 'Review evidence with the team',
+    session_type: type,
+    component_id: component.id,
+    [`${type}_id`]: component.id,
+    created_at: 1796793000 - index * 60,
+    updated_at: 1796793420 - index * 60
+  }
+})
+const unindexedHistorySession = {
+  ...workflowHistorySession,
+  session_id: 'fixture-workflow-unindexed-session'
+}
+const historyStep = {
+  step_id: 'fixture-primary-audit',
+  step_name: 'Audit evidence',
+  step_type: 'agent'
+}
+const workflowHistoryRuns = [
+  {
+    run_id: 'fixture-history-retries',
+    status: 'COMPLETED',
+    created_at: 1796793420,
+    workflow_revision: workflowHistoryRevision,
+    run_input: { work_item: 'FIXTURE-482' },
+    content: 'The retry completed. One legacy result has an ambiguous step name.',
+    step_results: [
+      { ...historyStep, success: false, error: 'First attempt timed out.', created_at: 1796793410 },
+      { ...historyStep, success: true, content: 'Second attempt completed.', created_at: 1796793415 },
+      { step_name: historyStep.step_name, content: 'Legacy name-only audit result.' },
+      { step_name: 'Summarize audit', success: true, content: 'Unique-name match.' }
+    ]
+  },
+  {
+    run_id: 'fixture-history-prior-revision',
+    status: 'COMPLETED',
+    created_at: 1796793300,
+    workflow_revision: 'fixture-history-previous',
+    step_results: [{ ...historyStep, success: true, content: 'Previous-definition evidence.' }]
+  }
+].map((run) => ({
+  ...run,
+  session_id: workflowHistorySession.session_id,
+  workflow_id: workflowHistorySession.workflow_id
+}))
+const findWorkflowHistorySession = (sessionId, dbId) =>
+  dbId === workflowHistoryDb
+    ? [workflowHistorySession, unindexedHistorySession].find(({ session_id }) => session_id === sessionId)
+    : undefined
+const findScopedFixtureSession = (sessionId, dbId) => {
+  if (!dbId) return findFixtureSession(sessionId)
+  if (dbId === desktopDb) return desktopSessions.find((session) => session.session_id === sessionId)
+  return findWorkflowHistorySession(sessionId, dbId)
+}
+
+const fixtureChatRuns = new Map()
 const fixtureLaunchRuns = new Map()
 const fixtureLaunchSessions = new Map()
 const launchScenarios = [
@@ -111,6 +213,12 @@ const findFixtureSession = (sessionId) =>
 
 const fixtureSessionRuns = (session, type) => {
   const session_id = session.session_id
+  if (session === workflowHistorySession && type === 'workflow') return workflowHistoryRuns
+  if (session === unindexedHistorySession && type === 'workflow') return [{
+    ...workflowHistoryRuns[0],
+    run_id: 'fixture-history-unindexed',
+    session_id
+  }]
   if (type === 'workflow' && session.workflow_id) {
     const launched = [...fixtureLaunchRuns.values()].reverse()
       .map(({ run }) => run)
@@ -123,13 +231,39 @@ const fixtureSessionRuns = (session, type) => {
     return [...launched, ...seeded]
   }
   if (type === session.session_type && (type === 'agent' || type === 'team')) {
-    return [{
+    const launched = [...fixtureChatRuns.values()]
+      .map(({ run }) => run)
+      .filter((run) => run.session_id === session_id)
+    if (session_id.startsWith('fixture-desktop-chat-session-')) return launched
+    const run = {
       run_id: `${session_id}-run`,
       session_id,
       [`${type}_id`]: session.component_id,
       status: 'COMPLETED',
       created_at: session.created_at + 30
-    }]
+    }
+    if (!desktopSessions.includes(session)) return [run]
+    const output = type === 'team'
+      ? 'The team reviewed the evidence and found two checks ready for sign-off.'
+      : 'The checklist includes a passing retry test and a reviewed release note.'
+    return [{
+      ...run,
+      run_input: { input_content: 'Summarize the saved release verification.', input_content_type: 'str' },
+      content: output,
+      messages: [
+        { role: 'user', content: 'Summarize the saved release verification.', created_at: run.created_at },
+        { role: 'assistant', content: output, created_at: run.created_at }
+      ],
+      input_media: { files: [{ filename: 'verification.txt', mime_type: 'text/plain', content: 'Rml4dHVyZSBldmlkZW5jZS4=' }] },
+      tools: [{
+        tool_call_id: 'fixture-review-tool-call',
+        tool_name: type === 'team' ? 'delegate_task_to_member' : 'review_record',
+        tool_args: { record_id: 'FIXTURE-482' },
+        result: 'Two synthetic verification checks.'
+      }],
+      metrics: { total_tokens: 80 },
+      events: [{ event: type === 'team' ? 'TeamRunCompleted' : 'RunCompleted' }]
+    }, ...launched]
   }
   return []
 }
@@ -263,9 +397,164 @@ const handleFixtureLaunch = async (request, response, url, workflowId, runId, op
   return response.end()
 }
 
+const chatFixtureForm = async (request) => {
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of request) {
+    bytes += chunk.length
+    if (bytes > 128 * 1024) throw new Error('Fixture request is too large.')
+    chunks.push(chunk)
+  }
+  return new Request('http://fixture.local', {
+    method: 'POST',
+    headers: { 'content-type': request.headers['content-type'] || 'application/x-www-form-urlencoded' },
+    body: Buffer.concat(chunks)
+  }).formData()
+}
+
+const chatFixtureEvent = (record, name, data = {}) => {
+  const event = {
+    event: record.type === 'agent' ? name : 'Team' + name,
+    run_id: record.run.run_id,
+    session_id: record.run.session_id,
+    [record.type + '_id']: record.componentId,
+    event_index: record.run.events.length,
+    created_at: record.run.created_at,
+    ...data
+  }
+  record.run.events.push(event)
+  if (record.response) writeFixtureEvent(record.response, event)
+}
+
+const finishChatFixtureRun = (record, cancelled = false) => {
+  clearTimeout(record.timer)
+  record.run.status = cancelled ? 'CANCELLED' : 'COMPLETED'
+  if (!cancelled) {
+    const delta = 'Synthetic reply completed.'
+    record.run.content += delta
+    chatFixtureEvent(record, 'RunContent', { content: delta })
+  }
+  chatFixtureEvent(record, cancelled ? 'RunCancelled' : 'RunCompleted', { content: record.run.content })
+  record.response?.end()
+  record.response = undefined
+}
+
+const handleChatFixtureRun = async (request, response, url, { type, componentId, runId, operation }) => {
+  const roster = type === 'agent' ? fixtureAgents : fixtureTeams
+  if (!roster.some(({ id }) => id === componentId)) {
+    return sendJson(response, 404, { detail: 'Fixture chat component not found.' })
+  }
+
+  const form = operation === 'cancel' ? new FormData() : await chatFixtureForm(request)
+  const requestedSession = form.get('session_id') || url.searchParams.get('session_id')
+  if (!operation) {
+    const input = form.get('message')
+    if (typeof input !== 'string' || !input.trim()) {
+      return sendJson(response, 422, { detail: 'Enter a message to start this synthetic chat run.' })
+    }
+    const existing = requestedSession && desktopSessions.find((session) => session.session_id === requestedSession)
+    if (requestedSession && (!existing || existing.component_id !== componentId || existing.session_type !== type)) {
+      return sendJson(response, 404, { detail: 'Chat fixture session does not belong to this component.' })
+    }
+
+    const ordinal = fixtureChatRuns.size + 1
+    const session_id = existing?.session_id || 'fixture-desktop-chat-session-' + ordinal
+    const created_at = Math.floor(Date.now() / 1000)
+    const files = await Promise.all(form.getAll('files').filter((file) => typeof file !== 'string').map(async (file) => ({
+      filename: file.name,
+      mime_type: file.type || 'application/octet-stream',
+      size: file.size,
+      content: file.type.startsWith('text/') ? await file.text() : Buffer.from(await file.arrayBuffer()).toString('base64')
+    })))
+    if (existing) {
+      existing.updated_at = created_at
+    } else {
+      desktopSessions.unshift({
+        session_id, session_name: input.split('\n', 1)[0], session_type: type,
+        [type + '_id']: componentId, component_id: componentId, created_at, updated_at: created_at
+      })
+    }
+
+    const record = {
+      type, componentId, response,
+      run: {
+        run_id: 'fixture-desktop-chat-run-' + ordinal, session_id, [type + '_id']: componentId,
+        created_at, status: 'RUNNING', run_input: input, input_media: { files },
+        content: 'Synthetic reply started. ', events: []
+      }
+    }
+    fixtureChatRuns.set(record.run.run_id, record)
+    beginFixtureStream(response)
+    chatFixtureEvent(record, 'RunStarted')
+    chatFixtureEvent(record, 'RunContent', { content: record.run.content })
+
+    if (input.toLowerCase().startsWith('fixture pause')) {
+      record.run.status = 'PAUSED'
+      chatFixtureEvent(record, 'RunPaused')
+      record.response = undefined
+      return response.end()
+    }
+    if (input.toLowerCase().startsWith('fixture stop')) {
+      record.timer = setTimeout(() => finishChatFixtureRun(record), 45000)
+      record.timer.unref()
+      response.once('close', () => { if (record.response === response) record.response = undefined })
+      return
+    }
+    if (input.toLowerCase().startsWith('fixture reconnect') && form.get('background') === 'true') {
+      setTimeout(() => {
+        if (record.response === response) record.response = undefined
+        response.socket?.destroy()
+      }, 750).unref()
+      return
+    }
+    return finishChatFixtureRun(record)
+  }
+
+  const record = fixtureChatRuns.get(runId)
+  if (!record || record.type !== type || record.componentId !== componentId ||
+      (requestedSession && requestedSession !== record.run.session_id)) {
+    return sendJson(response, 404, { detail: 'Synthetic chat run not found in this component and session.' })
+  }
+  if (operation === 'cancel') {
+    if (record.run.status !== 'RUNNING') return sendJson(response, 409, { detail: 'The chat run is not running.' })
+    finishChatFixtureRun(record, true)
+    return sendJson(response, 200, record.run)
+  }
+  if (operation === 'continue' && record.run.status === 'PAUSED') {
+    record.response = response
+    beginFixtureStream(response)
+    return finishChatFixtureRun(record)
+  }
+  if (operation === 'resume' && record.run.status === 'RUNNING') {
+    const cursor = Number(form.get('last_event_index'))
+    if (!form.has('last_event_index') || !Number.isInteger(cursor) || cursor < 0 || cursor >= record.run.events.length) {
+      return sendJson(response, 422, { detail: 'The synthetic stream cursor is invalid.' })
+    }
+    record.response = response
+    beginFixtureStream(response)
+    record.run.events.slice(cursor + 1).forEach((event) => writeFixtureEvent(response, event))
+    return finishChatFixtureRun(record)
+  }
+  return sendJson(response, 409, { detail: 'The synthetic run is in the wrong lifecycle state.' })
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url || '/', `http://127.0.0.1:${port}`)
   const pathname = url.pathname.replace(/\/$/, '') || '/'
+  const chatMatch = pathname.match(/^\/(agents|teams)\/([^/]+)\/runs(?:\/([^/]+)\/(cancel|continue|resume))?$/)
+  if (request.method === 'POST' && chatMatch) {
+    const [, family, componentId, runId, operation] = chatMatch
+    void handleChatFixtureRun(request, response, url, {
+      type: family === 'agents' ? 'agent' : 'team',
+      componentId: decodeURIComponent(componentId),
+      runId,
+      operation
+    }).catch(() => {
+      if (response.headersSent) response.end()
+      else sendJson(response, 400, { detail: 'Could not read the synthetic Chat request.' })
+    })
+    return
+  }
   const launchMatch = pathname.match(/^\/workflows\/([^/]+)\/runs(?:\/([^/]+)\/(cancel|continue|resume))?$/)
   if (request.method === 'POST' && launchMatch) {
     const [, workflowId, runId, operation] = launchMatch
@@ -291,6 +580,8 @@ const server = createServer((request, response) => {
   }
   if (pathname === '/info') {
     return sendJson(response, 200, {
+      agno_version: '3.2.1',
+      os_id: 'agent-ui-fixture',
       agentos_version: 'fixture',
       agentos_id: 'agent-ui-fixture',
       auth_enabled: false,
@@ -307,16 +598,28 @@ const server = createServer((request, response) => {
       ],
       session: { dbs: databases },
       interfaces: [],
-      available_models: []
+      available_models: [workspaceModel]
     })
   }
   if (pathname === '/factory/revision') {
     return sendJson(response, 200, { revision: 'fixture-revision' })
   }
-  if (pathname === '/agents') {
-    return sendJson(response, 200, fixtureAgents)
+  if (pathname === '/factory/catalog') {
+    return sendJson(response, 200, {
+      revision: 'fixture-revision',
+      scope: 'Synthetic Factory catalog',
+      skills: [{
+        ...workspaceSkill,
+        agents: fixtureAgents.map(({ id, name }) => ({ id, name, group: 'Fixture' }))
+      }]
+    })
   }
-  if (pathname === '/teams') return sendJson(response, 200, fixtureTeams)
+  if (pathname === '/agents') {
+    return sendJson(response, 200, fixtureAgents.map((component) => ({ ...component, model: workspaceModel })))
+  }
+  if (pathname === '/teams') {
+    return sendJson(response, 200, fixtureTeams.map((component) => ({ ...component, model: workspaceModel })))
+  }
   const agentMatch = pathname.match(/^\/agents\/([^/]+)$/)
   if (agentMatch) {
     const component = fixtureAgents.find(({ id }) => id === agentMatch[1])
@@ -328,7 +631,7 @@ const server = createServer((request, response) => {
   if (teamMatch) {
     const component = fixtureTeams.find(({ id }) => id === teamMatch[1])
     return component
-      ? sendJson(response, 200, { ...runtimeComponent(component), mode: 'coordinate', members: [] })
+      ? sendJson(response, 200, { ...runtimeComponent(component), mode: 'coordinate', members: fixtureAgents })
       : sendJson(response, 404, { detail: 'Fixture Team not found.' })
   }
   const factoryAgentMatch = pathname.match(/^\/factory\/agents\/([^/]+)$/)
@@ -344,7 +647,8 @@ const server = createServer((request, response) => {
     return component
       ? sendJson(response, 200, {
           ...factoryAgentDefinition(component),
-          members: [],
+          members: [{ id: fixtureAgents[0].id, name: fixtureAgents[0].name, role: 'Review verification evidence' }],
+          workflows: [{ id: 'fixture-workflow', name: 'Fixture Workflow' }],
           instructions: 'Synthetic Team detail only; never delegate or execute.'
         })
       : sendJson(response, 404, { detail: 'Fixture Team definition not found.' })
@@ -407,8 +711,12 @@ const server = createServer((request, response) => {
     return sendJson(response, 200, {
       id: 'fixture-secondary-workflow',
       name: 'Secondary Fixture Workflow',
-      revision: 'fixture-revision',
-      steps: [{ id: 'secondary-proof-step', name: 'Secondary proof step', type: 'agent', ref: 'fixture-agent-beta' }]
+      revision: workflowHistoryRevision,
+      steps: [
+        { id: 'fixture-primary-audit', name: 'Audit evidence', type: 'agent', ref: 'fixture-agent-alpha' },
+        { id: 'fixture-secondary-audit', name: 'Audit evidence', type: 'agent', ref: 'fixture-agent-beta' },
+        { id: 'secondary-proof-step', name: 'Summarize audit', type: 'agent', ref: 'fixture-agent-beta' }
+      ]
     })
   }
   if (pathname === '/sessions') {
@@ -438,21 +746,21 @@ const server = createServer((request, response) => {
     }
     const type = url.searchParams.get('type')
     const componentId = url.searchParams.get('component_id')
-    const matchingSessions = [...fixtureLaunchSessions.values(), ...workflowFixtureSessions].filter((session) =>
-      session.session_type === type && (!componentId || session.component_id === componentId)
-    ).sort((left, right) => right.created_at - left.created_at)
-    const page = Number(url.searchParams.get('page') || 1)
-    const limit = Number(url.searchParams.get('limit') || 5)
-    return sendJson(response, 200, {
-      data: matchingSessions.slice((page - 1) * limit, page * limit),
-      meta: { page, limit, total_pages: Math.ceil(matchingSessions.length / limit), total_count: matchingSessions.length }
-    })
+    const availableSessions = dbId === workflowHistoryDb ? [workflowHistorySession] :
+      dbId === desktopDb ? desktopSessions : [...fixtureLaunchSessions.values(), ...workflowFixtureSessions]
+    const matchingSessions = availableSessions.filter((session) =>
+      (!type || session.session_type === type) && (!componentId || session.component_id === componentId)
+    ).sort((left, right) => url.searchParams.get('sort_by') === 'updated_at'
+      ? right.updated_at - left.updated_at
+      : right.created_at - left.created_at)
+    return sendJson(response, 200, recordPage(url, matchingSessions, 5))
   }
   const sessionRunsMatch = pathname.match(/^\/sessions\/([^/]+)\/(runs|run-previews)$/)
   if (sessionRunsMatch) {
     const sessionId = decodeURIComponent(sessionRunsMatch[1])
-    const session = findFixtureSession(sessionId)
-    if (!session || url.searchParams.has('db_id')) {
+    const dbId = url.searchParams.get('db_id')
+    const session = findScopedFixtureSession(sessionId, dbId)
+    if (!session) {
       return sendJson(response, 404, { detail: 'Fixture session not found.' })
     }
     const status = url.searchParams.get('status')
@@ -465,21 +773,24 @@ const server = createServer((request, response) => {
     )
     const previewsOnly = sessionRunsMatch[2] === 'run-previews'
     return sendJson(response, 200, previewsOnly
-      ? runs.map(({ run_id, session_id, status, created_at, workflow_id }) =>
-          ({ run_id, session_id, status, created_at, workflow_id }))
+      ? runs.map(({ run_id, session_id, status, created_at, workflow_id, agent_id, team_id }) =>
+          ({ run_id, session_id, status, created_at, workflow_id, agent_id, team_id }))
       : runs)
   }
   const sessionRunMatch = pathname.match(/^\/sessions\/([^/]+)\/runs\/([^/]+)$/)
   if (sessionRunMatch) {
     const sessionId = decodeURIComponent(sessionRunMatch[1])
     const runId = decodeURIComponent(sessionRunMatch[2])
-    const session = findFixtureSession(sessionId)
+    const dbId = url.searchParams.get('db_id')
+    const session = findScopedFixtureSession(sessionId, dbId)
     const type = url.searchParams.get('type')
     const run = session && fixtureSessionRuns(session, type).find(({ run_id }) => run_id === runId)
-    if (!run || url.searchParams.has('db_id')) {
+    if (!run) {
       return sendJson(response, 404, { detail: 'Fixture run not found.' })
     }
-    if (fixtureLaunchRuns.get(runId)?.run === run) return sendJson(response, 200, run)
+    if (session.db_id === workflowHistoryDb || desktopSessions.includes(session) || fixtureLaunchRuns.get(runId)?.run === run) {
+      return sendJson(response, 200, run)
+    }
     if (type !== 'workflow') {
       return sendJson(response, 200, {
         ...run,
@@ -567,7 +878,22 @@ const server = createServer((request, response) => {
       session_state: { release_candidate: 'release/2026.12' }
     }), 900)
   }
-  if (/^\/sessions\/[^/]+\/compactions$/.test(pathname)) {
+  const compactionMatch = pathname.match(/^\/sessions\/([^/]+)\/compactions$/)
+  if (compactionMatch) {
+    const historySession = findWorkflowHistorySession(
+      decodeURIComponent(compactionMatch[1]), url.searchParams.get('db_id')
+    )
+    if (historySession === workflowHistorySession && url.searchParams.get('type') === historySession.session_type) {
+      return sendJson(response, 200, [{
+        id: 'fixture-history-compaction',
+        run_id: 'fixture-history-retries',
+        messages_compacted: 5,
+        tokens_before: 900,
+        tokens_after: 300,
+        archived: true,
+        created_at: '2026-12-09T05:17:00Z'
+      }])
+    }
     return sendJson(response, 200, [])
   }
   const trace = {
@@ -739,11 +1065,153 @@ const server = createServer((request, response) => {
       return sendJson(response, 503, { detail: 'Fixture user directory is not configured.' })
     }
   }
-  if (pathname === '/approvals' || pathname === '/queue') {
-    return sendJson(response, 503, { detail: 'Fixture capability is disabled.' })
+  if (pathname === '/memories' || pathname === '/learnings') {
+    const sample = pathname === '/memories' ? {
+      memory_id: 'fixture-release-memory',
+      memory: 'The review checks retry behavior before recording release evidence.',
+      topics: ['release review', 'retry'],
+      agent_id: 'fixture-agent-alpha',
+      updated_at: '2026-12-09T05:17:00Z'
+    } : {
+      learning_id: 'fixture-release-learning',
+      learning_type: 'learned_knowledge',
+      namespace: 'release_verification',
+      content: { title: 'Retry evidence', insight: 'Include the check result and evidence source.' },
+      updated_at: '2026-12-09T05:17:00Z'
+    }
+    const dbId = url.searchParams.get('db_id')
+    if (dbId === 'fixture-db-403') return sendJson(response, 403, { detail: 'Fixture database is forbidden.' })
+    return sendJson(response, 200, recordPage(url, !dbId || dbId === desktopDb ? [sample] : []))
+  }
+  if (pathname === '/knowledge/config') {
+    const dbId = url.searchParams.get('db_id')
+    if (!dbId) return sendJson(response, 503, { detail: 'Choose a fixture Knowledge database.' })
+    if (dbId !== desktopDb) return sendJson(response, 404, { detail: 'Fixture database has no Knowledge instance.' })
+    return sendJson(response, 200, {
+      name: 'Release verification',
+      knowledge_id: 'fixture-review-knowledge',
+      vector_dbs: [{ id: 'fixture-review-index', name: 'Review index', search_types: ['vector'] }],
+      readers: [],
+      chunkers: []
+    })
+  }
+  if (pathname === '/knowledge/content') {
+    return sendJson(response, 200, recordPage(url, url.searchParams.get('db_id') === desktopDb ? [{
+      id: 'fixture-checklist',
+      name: 'Release verification checklist',
+      description: 'A fixture source describing the retry and release checks.',
+      type: 'text',
+      status: 'completed',
+      metadata: { source: 'Synthetic document', revision: 'fixture-revision' },
+      updated_at: '2026-12-09T05:17:00Z'
+    }] : []))
+  }
+  if (pathname === '/knowledge/search' && request.method === 'POST') {
+    return sendJson(response, 200, recordPage(url, [{
+      id: 'fixture-checklist-excerpt',
+      name: 'Release verification checklist',
+      content_id: 'fixture-checklist',
+      content_origin: 'Synthetic document',
+      content: 'Record the retry check and the reviewed release notes before sign-off.',
+      reranking_score: 0.92
+    }]))
+  }
+  if (pathname.startsWith('/filesystem/')) {
+    const agent = url.searchParams.get('agent_id')
+    const namespace = url.searchParams.get('namespace')
+    if ((!agent && !namespace) || (agent && namespace)) return sendJson(response, 422, { detail: 'Choose one fixture scope.' })
+    if (agent !== 'fixture-agent-alpha' && namespace !== 'release') {
+      return sendJson(response, 404, { detail: 'This scope does not have a FileSystem.' })
+    }
+    const file = { path: 'review/checklist.txt', type: 'file', size_bytes: 70, version: 1, updated_at: 1796793420 }
+    const text = 'Release verification\nRetry behavior passed.\nRelease note reviewed.\n'
+    const directory = url.searchParams.get('directory') || ''
+    const query = url.searchParams.get('query')?.toLowerCase() || ''
+    if (pathname === '/filesystem/content') {
+      if (url.searchParams.get('path') !== file.path) return sendJson(response, 404, { detail: 'Fixture file not found.' })
+      return sendJson(response, 200, {
+        ...file, content: text, line_count: 3, truncated: false, offset: 0, next_offset: null
+      })
+    }
+    const entries = pathname === '/filesystem/entries'
+      ? (directory ? directory === 'review' ? [file] : [] : [{ path: 'review', type: 'directory' }])
+      : pathname === '/filesystem/search'
+        ? (query && text.toLowerCase().includes(query)
+          ? [{ ...file, line: 2, snippet: 'Retry behavior passed.', match_count: 1 }] : [])
+        : (file.path.includes(query) ? [file] : [])
+    const page = recordPage(url, entries)
+    return sendJson(response, 200, { entries: page.data, meta: page.meta, directory })
+  }
+  if (pathname === '/approvals') {
+    const status = url.searchParams.get('status')
+    return sendJson(response, 200, recordPage(url, [{
+      id: 'fixture-approval-release',
+      status: 'pending',
+      source_type: 'workflow',
+      source_name: 'Fixture Workflow',
+      approval_type: 'confirmation',
+      pause_type: 'confirmation',
+      run_status: 'PAUSED',
+      workflow_id: 'fixture-workflow',
+      session_id: 'fixture-workflow-team-session',
+      run_id: 'fixture-workflow-run-0246',
+      created_at: 1796793180
+    }].filter((record) => !status || record.status === status)))
+  }
+  if (pathname === '/schedules') {
+    const enabled = url.searchParams.get('enabled')
+    return sendJson(response, 200, recordPage(url, [{
+      id: 'fixture-schedule-review',
+      name: 'Daily verification review',
+      enabled: true,
+      timezone: 'Asia/Taipei',
+      cron_expr: '0 9 * * 1-5',
+      target_type: 'workflow',
+      target_id: 'fixture-workflow'
+    }].filter((record) => enabled === null || String(record.enabled) === enabled)))
+  }
+  if (pathname === '/schedules/fixture-schedule-review/runs') {
+    return sendJson(response, 200, recordPage(url, [{
+      id: 'fixture-schedule-execution',
+      schedule_id: 'fixture-schedule-review',
+      status: 'completed',
+      status_code: 200,
+      attempt: 1,
+      triggered_at: 1796793300,
+      completed_at: 1796793420,
+      session_id: 'fixture-workflow-team-session',
+      run_id: 'fixture-workflow-run-0248'
+    }]))
+  }
+  if (pathname === '/queue/stats') {
+    return sendJson(response, 200, { counts: { queued: 2, running: 1, completed: 18 }, oldest_queued_age_seconds: 12 })
+  }
+  if (pathname === '/queue/jobs') {
+    const statuses = ['queued', 'running', ...Array(18).fill('completed'), 'queued']
+    return sendJson(response, 200, recordPage(url, statuses.map((status, index) => ({
+      id: `fixture-job-${index + 1}`,
+      job_type: 'workflow_run',
+      component_type: 'workflow',
+      component_id: 'fixture-workflow',
+      status,
+      attempt: status === 'queued' ? 0 : 1,
+      max_attempts: 3,
+      created_at: 1796793420 - index * 60,
+      payload: { synthetic_private_value: true }
+    }))))
+  }
+  if (pathname === '/components' || pathname === '/service-accounts') {
+    return sendJson(response, 200, recordPage(url, []))
   }
   if (pathname === '/registry') {
-    return sendJson(response, 200, { data: [], meta: { page: 1, limit: 10, total_pages: 0, total_count: 0 } })
+    const type = url.searchParams.get('type')
+    const name = url.searchParams.get('name')?.toLowerCase()
+    return sendJson(response, 200, recordPage(url, [{
+      id: 'fixture-registry-review',
+      name: 'verify_release',
+      type: 'function',
+      description: 'Synthetic registry entry for release verification.'
+    }].filter((record) => (!type || type === record.type) && (!name || record.name.includes(name))), 10))
   }
 
   return sendJson(response, 404, { detail: 'Fixture route not found.' })
