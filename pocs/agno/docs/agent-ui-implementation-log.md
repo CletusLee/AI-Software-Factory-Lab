@@ -2,6 +2,33 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-10｜Observe（Metrics 與 Traces）互動原型定案與接手規格（尚未實作）
+
+- [x] 依能力計畫、API 契約與 Langfuse／Langflow 介面原則，完成 [agent-ui-ux-prototype.html](agent-ui-ux-prototype.html) 的 Observe → **Traces** 與 **Metrics** 互動原型更新，並以本機 Headless Chrome 目視核對桌面版（1440×1080）版面層次、Trace 長標題截斷、葉節點耗時計算與窄版 `minmax(0, 1fr)` 規則。本次**僅更新 HTML 原型與四份規格文件，未改動 `agent-ui-delivery` 或任何部署映像**。
+- [ ] **接手實作範圍（僅限 Observe 前端呈現與狀態管理，不動後端 API）**：
+  - 主要檔案：`agent-ui-delivery/src/components/observability/ObservabilityExplorer.tsx`、`agent-ui-delivery/src/components/observability/observe.module.css`（可依需求於 `src/components/observability/` 拆出純呈現子元件，如 `TraceWorkbench.tsx`、`MetricsDashboard.tsx`，維持 `ObserveTabs.tsx` 頁首與分頁列高度零位移）。
+  - 既有 API client（`src/api/os.ts`）與型別（`src/types/os.ts`）已涵蓋 `/traces`、`/traces/{trace_id}`、`/trace_session_stats`、`/metrics` 及 6 個 `/os/metrics/*`，不須改寫後端或新增端點。
+- [ ] **建議實作順序（供後續接手者逐步交付）**：
+  1. **拆出獨立 Retry 狀態**：將現行 `ObservabilityExplorer.tsx` 共用的單一 `refreshKey` 改為每個 `/os/metrics/{name}` 與 `/trace_session_stats` 各自獨立的 retry trigger，確保單一端點重試只重查該來源、不閃爍或清除其他已載入卡片。
+  2. **實作 Metrics（UX-08C）**：
+     - 頂部精簡為單列條件列（7D／3D／1D 快速範圍、UTC 起訖日、選填 `table`、載入按鈕與「成本：API 未提供（不估算）」標示）。
+     - 建立 4 張核心 KPI 卡（Runs、成功率／推算失敗率、Sessions、Tokens），嚴格沿用既有 `getFailureRateMetric` 與 `tokenTotalsComplete`（缺欄顯示 `Incomplete`、明確 `0` 顯示 `0`、0 runs 顯示 `N/A`）。
+     - 以純 CSS Flex + inline SVG 建立主圖切換（`執行量`／`Tokens`／`延遲趨勢 P50·P95`）與點擊同步當日摘要條；右側以 CSS `conic-gradient` 甜甜圈與橫條呈現 `models`。
+     - 下方左欄呈現 `latency`（Avg／P50／P95／Max 統一尺度橫條 + Avg TTFT／P95 TTFT／Model Call）；右欄改為精簡的 6 端點狀態與獨立重試清單（**勿再額外堆疊 6 張重複營運大卡**）。
+     - 底部保留預設收合 `<details>` 的 `GET /metrics` 逐日明細表，點日期列同步圖表選取日。
+  3. **實作 Traces（UX-08B）**：
+     - 上方改為精簡一列篩選列（狀態切換 + 精確 `run_id`／`session_id`／查詢）與單行摘要條（含 `/trace_session_stats` 獨立錯誤／重試與可移除 filter chips）。
+     - 撰寫純函式遞迴展平 `TraceDetail.tree`（`TraceNode.spans`），以 `Date.parse(start_time / end_time)` 計算相對 Waterfall 座標與葉節點耗時分布，並處理單筆 `TraceNode` 回應與時間戳缺席降級（不可產生 `NaN%`）。
+     - 實作雙模式版面：預設「左清單（約 `300 px`，含 `min-width: 0` 省略防截斷）+ 右上瀑布圖／下 Input·Output 並排」；點 `專注檢視` 隱藏清單並改為左右雙欄。
+     - 補齊錯誤根因一鍵定位、父節點展開／收合、`只看錯誤`、`↑`／`↓` 鍵盤切換 Span、Span 詳情三分頁（`輸入/輸出`、`Metadata`、`Raw JSON`；錯誤區塊一律置於 Input／Output 之前），以及「僅 `session_id` 多筆不自動開啟」與「`run_id` 查無結果不猜配」防護。
+  4. **隔離 fixture 與回歸交付**：先於隔離 fixture 驗過[新 UX 驗收矩陣](agent-ui-verification-evidence.md#2026-12-10-observe-metrics-與-traces-新-ux-驗收規格)（含桌面、1030 px、375 px、125% 縮放與鍵盤），再以正式部署做授權唯讀回歸，最後從 pinned base 重產 `pocs/agno/agent-ui.patch` 並跑完 Docker production build（compile／lint／TypeScript／static generation）。
+- [ ] **實作避雷清單（務必逐條檢查）**：
+  - 禁止把原型的「範例情境」選單或任何合成資料放進正式 UI。
+  - 禁止估算或顯示成本金額（`$`）；禁止引入額外重型圖表套件。
+  - 禁止改名或刪除既有 `nuqs` URL query keys；禁止讓 Observe 三分頁的頁首／分頁列起點產生高度跳動。
+  - 禁止在預設模式強塞「清單 + 瀑布圖 + Span 詳情」三欄並排；窄版單欄 Grid 一律用 `minmax(0, 1fr)`，不可用裸 `1fr`。
+  - 禁止在葉節點分布條把父層與子層 Span 耗時重複加總，也不可把 `TraceNode.duration` 字串直接當數字相除。
+
 ## 2026-12-10｜其餘桌機工作區續作
 
 - [x] 依能力計畫及 API 契約逐頁比對 Overview、Chat、Agents／Teams、Tools、Data 和 System。HTML 原型的表格、詳情及共用頁框樣式套用到其餘工作區，本輪以桌機為驗收範圍。

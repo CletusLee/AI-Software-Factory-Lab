@@ -108,6 +108,22 @@ Workflow、Runs、Traces、Metrics、Evaluations 與 A/B 的新版截圖已從 C
 
 每個切片驗完後補記日期、UI image／source revision、AgentOS 版本、viewport、資料來源（隔離或真實唯讀）、步驟、預期與實際、對應 HTTP 路徑／狀態，以及畫面或其他可重查證據。使用合成 ID 及去識別化資料。需憑證、真實寫入或模型呼叫的情境依既有權限處理，未驗項維持待驗。配套見[改版資料契約](agentos-api-contract.md#agent-ui-ux-改版資料契約)。
 
+### 2026-12-10 Observe Metrics 與 Traces 新 UX 驗收規格
+
+> 狀態：待實作後執行。
+
+本表對應 2026-12-10 定案之 [Metrics 與 Traces 互動原型](agent-ui-ux-prototype.html) 與[能力計畫 UX-08A～08D](agent-ui-capability-plan.md#2026-12-10-observe-metrics-與-traces-ux-精進規格)。目前僅在 HTML 原型完成本機 Headless Chrome 目視確認；正式實作完成後須逐列通過以下驗收項並補記實測數值與截圖，**未實作前不得將原型畫面當作正式驗收證據**。
+
+| 驗收編號 | 範圍與操作步驟 | 必須通過的客觀條件 | 資料來源 |
+| --- | --- | --- | --- |
+| **OBS-V01 共用頁框零跳動** | 於 1440×1080 與 1030×750 依序切換 `Traces` → `Metrics` → `Evaluations`，並深捲後切回或按瀏覽器返回。 | 三分頁主頁首、DB 選取器、分頁列 `y` 起點與內容區寬度誤差為 `0 px`；正式畫面不含原型「範例情境」選單。 | 隔離 fixture + 正式唯讀 |
+| **OBS-V02 Traces 雙模式與截斷** | 載入含長標題、多層巢狀 Span 與錯誤節點的 Trace；檢視預設兩欄，再點擊 `專注檢視` 切換並還原。 | 預設清單列長標題以 `...` 省略，右側狀態 badge 與耗時不被截斷；預設詳情採上瀑布圖／下 Input·Output 並排，`專注檢視` 隱藏左側清單改為左右雙欄（無三欄擠壓）。 | 隔離 fixture |
+| **OBS-V03 Waterfall、根因定位與鍵盤** | 點 `定位錯誤 Span →`、切換 `瀑布圖`／`階層樹`、收合父節點、開關 `只看錯誤`、用 `↑`／`↓` 鍵切換 Span、切 `輸入/輸出`／`Metadata`／`Raw JSON`。 | 錯誤 Span 立即高亮且錯誤訊息排在 Input／Output 之前；`null` 欄位明示 `Not returned`；葉節點耗時分布僅計無子節點者（總和不因父子重複加總爆表）；缺時間戳時無 `NaN%` 破圖；輸入框聚焦時不攔截方向鍵。 | 隔離 fixture |
+| **OBS-V04 Traces 精確關聯與局部錯誤** | 分別測試：(a) 僅 `trace_session_id` 命中 2 筆 Trace；(b) 精確 `trace_run_id` 0 筆；(c) 無 `run_id` 之 Trace；(d) `/trace_session_stats` 503 並點該區 `重試`；(e) 正式部署 200／0 筆。 | (a) 顯示「此 Session 相關 Traces」橫幅且**不自動開啟第一筆**；(b) 明示查無該 Run 原生 Trace、不猜配；(c) 顯示 `未關聯 Run`；(d) 清單仍可操作，點重試只重查 `/trace_session_stats`；(e) 呈現成功空狀態且與 Langfuse 區隔。 | (a)-(d) 隔離 fixture；(e) 正式唯讀 |
+| **OBS-V05 Metrics 4 KPI 與邊界數值** | 分別載入：(a) 正常 7 日；(b) 零執行單日（0 runs、明確 0 token）；(c) 任一日缺 `total_tokens`；(d) `total_runs > 0` 且 `success_rate = 0`。 | (a) 4 卡完整且無第二組重複營運大卡；(b) Runs=`0`、Tokens=`0`（非缺值）、成功率與推算失敗率皆=`N/A`；(c) Token 卡顯示 `Incomplete` 且**無部分加總**，逐日明細標示缺欄日；(d) 失敗率=`100.0%`；所有情境常駐「成本：API 未提供（不估算）」。 | 隔離 fixture + 正式唯讀 |
+| **OBS-V06 Metrics 圖表、Latency/TTFT 與獨立重試** | 切換主圖 `執行量`／`Tokens`／`延遲趨勢`，點選不同日期列並展開底部逐日明細表；檢視 Latency/TTFT；模擬 `/os/metrics/latency` 504 與 `/os/metrics/users` 503，分別點擊單一端點 `重試`。 | 圖表與當日摘要條同步；Latency 呈現 Avg／P50／P95／Max 與 Avg TTFT／P95 TTFT／Model Call；`users` 503 以非阻斷警告列呈現且無個別使用者明細；點擊 `latency` 重試**僅送出 `/os/metrics/latency` 請求**，其他 5 端點不重載且畫面不清除。 | 隔離 fixture（含網路請求驗證）+ 正式唯讀 |
+| **OBS-V07 窄版 375 px 與 125% 縮放** | 於 375×844 與桌面 125% 縮放開啟 Traces、Metrics、Evaluations 並操作篩選、圖表與 Span 詳情。 | `document.documentElement.scrollWidth <= window.innerWidth`（375 px 無整頁橫向溢位），表格與瀑布圖於各自容器內捲動，所有按鈕與輸入框可完整點擊與聚焦。 | 隔離 fixture |
+
 ## 近期實際驗收
 
 ### 2026-12-08 ChatGPT in-app browser FileSystem acceptance

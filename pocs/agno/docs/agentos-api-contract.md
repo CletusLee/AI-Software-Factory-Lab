@@ -45,6 +45,42 @@
 - 內建評測沿用 `view=observability&observability_view=evals` 及既有 `eval_*`／`db_id`。兩側實驗選擇沿用 `experiment_a`／`experiment_b`。新子頁或案例欄位先核對 URL allowlist 並驗舊網址。Trace 外連需要回應的 `trace_url`。AgentOS Run 連結以可驗證的 `component_type`、`component_id`、`session_id`、`agno_run_id` 及可確定的 DB 範圍建立。只有 trace 的 review-gate 案例仍可查看 trace。
 - 各讀取沿現有同源 proxy 與認證流程。成功空陣列、401、403、查無 ID 或 scope、422 參數錯誤、配置相關 503 及暫時性失敗按實際路由與回應處理。跨頁只帶必要識別和篩選。憑證及內容留在各自既有的處理範圍。局部 Retry 以目前的 scope 重查相關區塊。
 
+### Observe（Traces 與 Metrics）前端投影與防呆契約（2026-12-10 原型定案，待實作）
+
+本節對應 [agent-ui-ux-prototype.html](agent-ui-ux-prototype.html) 與[能力計畫 UX-08A～08D](agent-ui-capability-plan.md#2026-12-10-observe-metrics-與-traces-ux-精進規格)。**無需新增或修改任何 AgentOS 後端路由**；所有資料皆來自現有 3.2.1 唯讀 GET 端點與 `agent-ui-delivery/src/types/os.ts` 型別。
+
+#### 1. 必留 URL Query Keys（不可更名或移除）
+- 共用：`view=observability`、`observability_view=traces|metrics|evals`、`db_id`。
+- Traces：`trace_run_id`、`trace_session_id`、`trace_status`、`trace_id`、`trace_page`。
+- Metrics：`metrics_start`、`metrics_end`、`metrics_table`。
+- Evaluations：`eval_source`、`eval_page`、`eval_run_id`、`experiment_a`、`experiment_b`。
+- 視覺互動狀態（專注檢視 `focusMode`、瀑布圖／樹狀切換、Span 展開／收合、Span 詳情子分頁、Metrics 主圖指標切換、圖表選取日）保留於元件本地 state，不寫入 URL allowlist。
+
+#### 2. Traces（`GET /traces`、`GET /traces/{trace_id}`、`GET /trace_session_stats`）投影規則與防呆
+| 畫面區塊／規則 | 實際 API 欄位與型別（見 `src/types/os.ts`） | 實作防呆（避免常見錯誤） |
+| --- | --- | --- |
+| 清單列 | `TraceSummary`：`trace_id`、`name`、`status`、`duration`（**字串**）、`start_time`、`end_time`、`total_spans`、`error_count`、`run_id`、`session_id`、`agent_id`／`team_id`／`workflow_id` | `duration` 為字串而非毫秒數字；列內相對長度條若需數值，須以 `Date.parse(end_time) - Date.parse(start_time)` 計算，無法解析時隱藏長度條、保留原文字。 |
+| 巢狀 Span 展開 | `TraceDetail.tree: TraceNode[]`，每個 `TraceNode` 含可選 `spans?: TraceNode[] \| null` | **不可假設 API 回傳扁平陣列**；須遞迴展平 `tree` 並記錄 `depth`、`parentId`、`hasChildren`。同時保留 API 回傳單筆 `TraceNode`（無 `tree` 欄位）的既有降級顯示。 |
+| Waterfall 瀑布圖座標 | `TraceNode.start_time`、`TraceNode.end_time`（ISO 字串） | 以根 Trace（或所有可解析 Span 的 `[minStart, maxEnd]`）計算 `left%` 與 `width%`。若時間戳缺席、無法解析或總長 `<= 0`，**禁止輸出 `NaN%`／`Infinity%`**，改降級顯示階層樹或純文字耗時。 |
+| 葉節點耗時分布條 | 僅取 `!node.spans \|\| node.spans.length === 0` 的葉節點依 `node.type` 彙總 | **不可把父層與子層耗時一起加總**（否則總和會大於實際 Trace 耗時）。無法算出正數毫秒時隱藏此條。 |
+| 錯誤根因定位 | 搜尋遞迴展開後最後（最深）一個 `status.toUpperCase() === 'ERROR'` 或有 `error` 文字的 Span | 詳情頁首提供一鍵跳轉按鈕；Span 詳情中 `error` 區塊**必須顯示於 Input／Output 之前**。 |
+| 輸入／輸出／Metadata | `span.input`、`span.output`、`span.metadata`、`span.extra_data` | `null`／`undefined`／`""` 一律明示 `Not returned`；物件採格式化 JSON 呈現並提供複製與完整 Trace Raw JSON disclosure。 |
+| 僅 `session_id` 查詢 | URL／篩選含 `trace_session_id`、無 `trace_run_id`、無 `trace_id`，且清單筆數 `> 1` | 顯示「此 Session 的相關 Traces，不自動推測對應 Run」提示，**禁止自動選取並載入第一筆詳情**。 |
+| 精確 `run_id` 空結果 | `trace_run_id` 有值但 `GET /traces` 回 200／0 筆 | 顯示精確查無此 Run 原生 Trace 之空狀態，**禁止改查未篩選清單或猜配最新一筆**。 |
+| 跨頁關聯與 Langfuse | `run_id`、`session_id`、`agent_id`／`team_id`／`workflow_id`、`db_id` | 僅在回應具備可驗證身分時顯示 `關聯 Run` 連結；外部 Langfuse 連結僅於已配置宿主機網址時出現，並保留相同 `trace_id`，與原生 Trace 明確區隔。 |
+| Session 統計錯誤隔離 | `GET /trace_session_stats` | 擁有獨立錯誤狀態與獨立 `重試` 按鈕；失敗時不影響 `GET /traces` 清單與詳情。 |
+
+#### 3. Metrics（`GET /metrics` 與 6 個 `GET /os/metrics/*`）投影規則與防呆
+| 畫面區塊／規則 | 實際 API 欄位與白名單 | 實作防呆（避免常見錯誤） |
+| --- | --- | --- |
+| 日期與資料表參數 | `starting_date`、`ending_date`（`YYYY-MM-DD`，UTC inclusive `>=` 與 `<=`）、`db_id`、選填 `table`（僅 `GET /metrics` 支援 `table`） | `GET /os/metrics/*` **不傳 `table`**；`GET /os/metrics/users` 僅接受 `starting_date`、`ending_date`（見 3.2.1 OpenAPI 清單）。 |
+| Runs 總量與推算失敗率 | `GET /metrics` 日加總（`agent_runs_count + team_runs_count + workflow_runs_count`）與 `GET /os/metrics/runs`（`total_runs`、`success_rate`、`previous_total_runs`、`change_percent`） | 推算失敗率僅於 `total_runs > 0` 且 `0 <= success_rate <= 100` 時以 `100 - success_rate` 計算；`total_runs === 0` 時成功率與失敗率皆顯示 `N/A`。 |
+| Tokens 完整性判斷 | `DayAggregatedMetrics.token_metrics`（`input_tokens`、`output_tokens`、`total_tokens`） | 必須逐日檢查 `typeof row.token_metrics?.total_tokens === 'number' && Number.isFinite(...)`：全數有效且總和為 `0` 時顯示 `0`（註記非缺值）；**只要任一日缺少，總計卡必須顯示 `Incomplete` 且不得顯示部分總和**。 |
+| 成本欄位 | AgentOS 3.2.1 未提供任何 cost 欄位 | **嚴禁依 token 數估算金額**；固定標示「成本：API 未提供（不估算）」。 |
+| 延遲與 TTFT | `GET /os/metrics/latency`：`runs_count`、`avg_duration_ms`、`median_duration_ms`、`p95_duration_ms`、`max_duration_ms`、`avg_time_to_first_token_ms`、`p95_time_to_first_token_ms`、`avg_model_call_ms`、`metrics[]`（逐日 `date`、`median_duration_ms`、`p95_duration_ms`） | 任一子欄位未回傳時顯示 `Not returned`／`未提供`；`runs_count === 0` 顯示空狀態；每日延遲折線圖對無資料日略過連線。 |
+| 模型占比 | `GET /os/metrics/models`：`total_model_runs`、`window_days`、`models[].{model_id, model_provider, runs_count, runs_share}` | `total_model_runs === 0` 時不除以 0，顯示無分母空狀態。 |
+| 6 端點獨立重試與 Users 503 | `/os/metrics/{runs\|sessions\|tokens\|models\|latency\|users}` | 須拆為**每端點各自獨立的 retry trigger**（不可只靠單一 `refreshKey` 重載全部 6 支 API）。`/os/metrics/users` 回 503 時顯示未配置提示、不阻斷他區；即使回 200 亦**不得顯示個別使用者紀錄**。 |
+
 ## 3.2.1 local Langfuse experiment-run API (2026-12-07)
 
 AgentOS 提供兩個只讀 Factory 路由，供 Agent UI 的 Evaluations A/B comparator 讀取 Langfuse dataset runs：

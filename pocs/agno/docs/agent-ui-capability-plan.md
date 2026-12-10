@@ -6,7 +6,57 @@
 
 ## Agent UI UX 改版計畫
 
-2026-12-08｜[互動式 HTML 設計稿](agent-ui-ux-prototype.html)定義共同視覺方向，並示範 Workflows、Runs 與 Observe → Evaluations。以下將同一套版面與操作延伸至目前九個工作區，涵蓋 F01～F17。HTML 用於審閱互動，正式畫面使用部署的元件、定義與實際回應。計畫中的未勾選項是這次改版工作，原本的功能完成度與歷史驗收另見下方清單。
+2026-12-08｜[互動式 HTML 設計稿](agent-ui-ux-prototype.html)定義共同視覺方向，原示範 Workflows、Runs 與 Observe → Evaluations，並於 **2026-12-10** 擴充定案 **Observe → Traces（F11）與 Metrics（F12）** 互動原型（參考 Langfuse 工作台與 Langflow 流程畫布，採單層資訊、克制不重複之設計）。以下將同一套版面與操作延伸至目前九個工作區，涵蓋 F01～F17。HTML 用於審閱互動，正式畫面使用部署的元件、定義與實際回應，**不得將原型的「範例情境」選單或合成資料帶入正式版**。計畫中的未勾選項是待實作／待驗收工作，原本的功能完成度與歷史驗收另見下方清單。
+
+### 2026-12-10 Observe Metrics 與 Traces UX 精進規格
+
+> 狀態：已定案原型，**尚未實作**。
+
+本節依 2026-12-10 更新之 [HTML 原型](agent-ui-ux-prototype.html) 定義 Observe → **Traces（F11）** 與 **Metrics（F12）** 的下一輪實作規格。目前**僅完成原型與文件定案，尚未修改正式程式碼**。實作時嚴格遵守以下結構與防呆邊界，避免過度設計、資訊重複或誤造欄位。
+
+- [ ] **UX-08A 共用 Observe 頁框與反過度設計原則。**
+  - `Traces`、`Metrics`、`Evaluations` 維持既有固定頁首、`db_id` 資料庫選取器與主分頁列（`ObserveTabs`），三個分頁內容起點與寬度完全一致（zero layout shift）。
+  - 保留既有所有 URL query keys（`observability_view`、`db_id`、`trace_*`、`metrics_*`、`eval_*`、`experiment_*`），不得破壞舊書籤或改名。
+  - **禁止把原型的「範例情境」下拉選單、合成資料或假 Langfuse 網址寫進正式 UI**；也禁止引入額外重型圖表套件（沿用純 CSS／輕量 inline SVG，避免膨脹 bundle 或破壞 static generation）。
+  - 保留既有 15 秒唯讀逾時與請求取消／競態隔離（切換 DB、分頁、日期或 Trace 時撤下不相符詳情，遲到回應不得覆寫目前選取）。
+
+- [ ] **UX-08B Traces（F11）Langfuse 風格雙模式工作台。**
+  - **篩選列與單行摘要條**：上方一列提供狀態切換（`全部`／`OK`／`ERROR`／`UNSET`）、精確 `run_id`、精確 `session_id`、關鍵字／Trace ID 搜尋與清除；下方以單行摘要條取代多張大型 KPI 卡，同列顯示原生 Trace 總數、錯誤筆數、`/trace_session_stats` 涵蓋 Session 數（獨立錯誤／Retry）與目前啟用的 filter chips（可單獨點 `×` 移除），並明確標註「原生 `GET /traces` 與外部 Langfuse OTel 分開標示」。
+  - **避免三欄擠壓的雙模式版面**：
+    - **預設檢視（清單 + 詳情兩欄）**：左側固定寬度原生 Trace 清單（約 `300 px`，保留分頁控制與長標題省略，不可截斷右側狀態 badge 與耗時）；右側依序呈現「Trace 頁首 → Span 瀑布圖／階層樹 → 下方 Span 詳情（Input／Output 雙欄並排）」。
+    - **專注檢視（`Focus Trace` 切換按鈕）**：收合左側清單，右側切換為 Langfuse 經典左右雙欄（左：Span 瀑布圖／階層樹；右：Span 詳情面板，Input／Output 改為單欄上下排列）。
+  - **根因快速定位與葉節點耗時分布**：
+    - 當 Trace 含失敗 Span（`status === 'ERROR'` 或有 `error`）時，在詳情頁首顯示醒目錯誤提示與一鍵 **`定位錯誤 Span →`** 按鈕，點擊直接選取最深層失敗節點。
+    - 葉節點耗時分布條僅加總**沒有子 Span 的葉節點**（`!span.spans?.length`）依類型（`Model`／`Tool`／`Agent` 等）統計，**禁止把父層與子層耗時重複加總**；缺少有效時間戳時隱藏該分布條。
+  - **Span 瀑布圖（Waterfall）與階層樹（Tree）**：
+    - 提供 `瀑布圖 Waterfall` 與 `階層樹 Tree` 切換、`只看錯誤` 篩選、父節點展開／收合（`▾`／`▸`）與 **`↑`／`↓` 鍵盤切換 Span**（焦點位於輸入框時不攔截）。
+    - 瀑布圖以 ISO `start_time`／`end_time` 換算相對起點與寬度；若 API 回傳缺少可解析時間戳或總耗時 `<= 0`，優雅降級顯示文字耗時／階層樹，不得出現 `NaN%` 或版面破圖。
+  - **Span 詳情三分頁**：`輸入 / 輸出`（有錯誤時**錯誤區塊必須排在 Input／Output 之前**；欄位缺席或 null 明確顯示 `Not returned`，提供複製按鈕）、`Metadata`（Span ID／Type／step_type、Run／Session／Component 身分與 `metadata`／`extra_data` 鍵值）、`Raw JSON`（所選 Span 與可展開之完整 Trace JSON disclosure）。
+  - **精確關聯與防猜配規則（F11 必驗）**：
+    - 僅帶 `session_id`（無 `run_id`）且回傳多筆 Trace 且無明確 `trace_id` 時，顯示提示橫幅「此 Session 的相關 Traces，不自動推測對應 Run」，**不自動開啟第一筆**，由使用者手動選取。
+    - 帶精確 `run_id` 查詢回傳 0 筆時，明示查無此 Run 的原生 Trace（HTTP 200／0 筆），**不得改撈其他 Session 或最新紀錄**。
+    - `關聯 Run` 連結只在回應具備可驗證的 `run_id`、`session_id` 與元件身分時顯示，否則標示 `未關聯 Run`。
+    - 外部 Langfuse 連結僅於已設定宿主機 Langfuse 網址且有 `trace_id` 時呈現，保留相同 `trace_id`。
+
+- [ ] **UX-08C Metrics（F12）單層資訊儀表板與獨立營運端點重試。**
+  - **精簡條件列**：單列整合快速範圍（7 天／3 天／單日）、UTC 起訖日選擇（含起訖日 `>= starting_date` 且 `<= ending_date`）、選填資料表輸入（`table`，留空用預設）與載入按鈕，並常駐明確標示 **`成本：API 未提供（不估算）`**。
+  - **4 張核心 KPI 卡（禁止重複堆疊第二組營運大卡）**：
+    1. `總執行量 Runs`（含前期增減 `%`、Agent／Team／Workflow 比例微條與分類計數）。
+    2. `成功率 / 推算失敗率`（僅當 `total_runs > 0` 且 `success_rate` 為 `0–100` 有限數值時以 `100 - success_rate` 顯示失敗率；`total_runs === 0` 時成功率與失敗率皆顯示 `N/A`，並註明「無執行，無分母」）。
+    3. `Sessions 總數`（含前期比較與跨元件說明）。
+    4. `Token 用量`（所有日列皆有有限 `total_tokens` 時顯示總計與 Input／Output 比例；若總和為 `0` 必須明確顯示 `0` 並註記非缺值；只要任一日缺 `total_tokens`，必須顯示 **`Incomplete`** 並附頂部警示，**嚴禁呈現部分加總**）。
+  - **互動每日趨勢圖 + 模型占比**：
+    - 左側主圖支援切換 `執行量`（Agent／Team／Workflow 堆疊長條）、`Tokens`（Input／Output 堆疊，缺欄日期以虛線標記「缺值」）、`延遲趨勢`（P50／P95 inline SVG 折線，零執行日略過連線）。點擊任一日長條或明細列可同步更新圖表下方的當日摘要條（含跳至 Traces 入口）。
+    - 右側呈現 `GET /os/metrics/models` 甜甜圈圖與模型排名（`model_id`、`model_provider`、`runs_count`、`runs_share`）；0 runs 時顯示無分母空狀態。
+  - **延遲分布／TTFT + 精簡 6 端點狀態清單（取代 6 張重複大卡）**：
+    - 左下呈現 `GET /os/metrics/latency` 的 `Avg`／`Median (P50)`／`P95`／`Max` 統一尺度橫條與 `Avg TTFT`／`P95 TTFT`／`Avg Model Call` 摘要卡，並帶獨立 `重試` 按鈕。
+    - 右下以精簡列表集中列出 6 個 `/os/metrics/{runs|sessions|tokens|models|latency|users}` 端點的 HTTP 狀態、白名單摘要與**各自獨立的 `重試` 按鈕**（單一點擊只重查該端點，不可觸發整頁重載）。`/os/metrics/users` 的 HTTP 503（未配置 `user_directory`）以不阻斷的警告列呈現；即便未來啟用也不顯示個別使用者明細。
+  - **可展開逐日明細表**：頁面底部以 `<details>` 呈現 `GET /metrics` 逐日資料（日期、Agent／Team／Workflow、Runs、Sessions、Input／Output／Total Tokens 與完整性標記），預設收合以保持首屏清爽；點日期可同步圖表選取日。
+
+- [ ] **UX-08D 響應式 375 px 與鍵盤無障礙防呆。**
+  - 所有窄版單欄 CSS Grid 必須使用 `minmax(0, 1fr)`（禁止裸用 `1fr`），避免表格或瀑布圖捲動區撐寬整頁；375 px 下 `document.documentElement.scrollWidth` 必須維持 `375`。
+  - 所有卡片、清單列與 flex 容器具備 `min-width: 0`，長名稱／Trace ID 採截斷或容器內換行。
+  - 保留可見焦點、Tab／Enter／Escape、Traces 瀑布圖 `↑`／`↓` 導覽，以及 125% 瀏覽器縮放檢查。
 
 ### 2026-12-10 其餘桌機工作區
 
@@ -57,7 +107,7 @@
 | **UX-05 Runs（F07）** | 保留 Agent／Team／Workflow、元件、DB、日期及狀態篩選。依 Session 與 Run 分層，清單顯示時間、類型、狀態與可取得的工單。詳情優先呈現狀態、用量、輸入輸出與錯誤，再提供事件、工具、Workflow 步驟、Session state／compactions。保留 Run → Workflow 路徑、Run → Trace 和回到原清單的操作。 |
 | **UX-06 Tools（F06、F17）** | Tools／Skills／Models 共用搜尋、清單與詳情。工具顯示用途、來源元件及可展開的參數 schema。Skill 顯示說明、instructions 與引用元件。模型顯示 ID、provider 與使用元件。相同名稱按來源識別。當只查到部分元件時顯示涵蓋範圍。Registry records 留在 System，兩個入口的語意各自明確。 |
 | **UX-07 Data（F09、F10、F17）** | Knowledge／Memory／Learnings／File System 四個入口共用範圍選擇、清單、摘要與詳情。Knowledge 顯示 instance、來源與索引狀態，依能力開放檢索。Memory／Learnings 顯示允許的摘要、來源、範圍與更新時間。File System 先選 Agent 或 namespace，再開啟條目、搜尋與分頁。點檔案才讀內容。保留零筆、未配置與暫時失敗的不同提示。 |
-| **UX-08 Observe（F11、F12、F13）** | Traces 利用 DB、Run、Session 等關聯定位，選取 span 查看耗時、錯誤與可公開證據。Metrics 以日期、DB、可用的資料表篩選，顯示日序列和 operational metrics 的單位與涵蓋範圍。Evaluations 下放 AgentOS 內建評測／Langfuse 實驗比較兩個子頁。各自保留篩選、選取、錯誤及重試。 |
+| **UX-08 Observe（F11、F12、F13）** | 共用固定頁首、DB 與三分頁列。Traces 採雙模式工作台（預設左清單 + 右上瀑布圖／下 Input·Output；可切「專注檢視」為左右雙欄），含錯誤根因定位、葉節點耗時分布、可收合 Waterfall／Tree、`↑↓` 鍵導覽與精確關聯防猜配。Metrics 採 4 張核心 KPI、互動趨勢切換（執行量／Tokens／延遲）、模型占比、Latency／TTFT 詳情、精簡 6 端點獨立重試清單與預設收合逐日明細，嚴守 0／N/A／Incomplete／無成本規則。Evaluations 保留內建評測／Langfuse A/B 兩個子頁。 |
 | **UX-09 System（F14～F17）** | 將部署與整合、Approvals、Schedules、Durable Queue、Registry、管理能力分組。健康檢查顯示範圍、HTTP 結果與最後檢查時間。Approvals 區分中央審批、暫停 Run 與 POC 業務審查。Schedules 明示時區及 scheduler 狀態，使用者展開才載入歷史。Queue 計數和工作清單各自重試。Components／Service Accounts 等依現有能力呈現唯讀狀態。已回傳的安全摘要才列入畫面。 |
 
 ### 主要互動與資料規則
