@@ -2,6 +2,19 @@
 
 日期：2026-12-10（台灣時間）
 
+## 2026-12-11｜Observe 隔離資料驗證（進行中）
+
+- ChatGPT 內建瀏覽器使用 `localhost:3003` 的開發 UI，透過獨立 mock AgentOS 檢查合成資料；這些結果不代表正式服務具備相同資料。
+- `fixture-db-observe-complete` 的失敗 Trace 顯示 5 個 span、3 個失敗 span；「定位錯誤 Span」選到最深層 `Run candidate tests`，錯誤文字排在 Input／Output 之前。葉節點分布為 tool 2000 ms、model 500 ms、step 500 ms。
+- 完整 Metrics 範例顯示 Runs 8、成功率 75%、推算失敗率 25%、Sessions 6、Tokens 800；users endpoint 的 503 只在自身狀態列顯示。缺值資料顯示 `Incomplete` 與不顯示部分加總的警示；零值資料顯示 Runs／Sessions／Tokens 為 0，成功率與失敗率為 `N/A`，模型占比顯示無分母。
+- 精確 Run ID 查無資料時顯示 HTTP 200／0 筆，移除篩選後恢復原清單；Focus 模式收起清單，按向下鍵可由根 Span 切換到下一個 Span。
+- `fixture-db-observe-multiple` 的同一 Session 回傳兩筆 Trace；僅帶 Session 時顯示不猜配提示且沒有自動選取。手動選取第二筆後，瀏覽器 Back 恢復未選取狀態，Forward 恢復該 Trace 詳情。
+- Metrics 的 users 503 列按 Retry 時，其他 KPI 保留；開發 UI 請求紀錄顯示重試階段只新增 `/os/metrics/users`，未重查其他五個營運端點或每日指標。此項僅驗 users 重試一次，其他端點與競態仍須另驗。
+- 零執行修正後，延遲卡及 endpoint 狀態列均顯示沒有可用的延遲分母；未將 API 的零值誤稱為實測延遲。
+- 慢／快 DB fixture 分別標記 111／222，慢端延遲 1.8 秒。Metrics 由快切慢再立即切快時，舊資料先撤下，最後保留 Fast B 的逐日 222 與營運端點數值；代理紀錄中慢端請求提早結束，與取消一致。這只覆蓋一次 DB 切換與取消，不代表所有延遲回應及切頁組合均已驗證。
+- 375×844 的 Metrics 與 Workflow 文件寬度與 viewport 均為 375 px。側欄重複導覽已修正，重驗展開、Escape 收合與焦點返回；Workflow Graph 的條件及平行分支可見，選取 Security Agent 開啟對應節點詳情。精確過濾／競態、完整鍵盤及其餘窄版驗證仍待完成。
+- 最終 production image `sha256:168e4d082ca1e9f18131fe2ec48ee91f3ad897ce81fc098c8b79d15d6ba2bfb7` 已通過 patch apply、編譯、lint／型別與 5 個靜態頁面生成，UI HTTP 200。正式 UI 容器啟動後，容器內使用既有憑證透過 UI 代理查詢 `/workflows` 得 HTTP 200；內建瀏覽器新分頁未設定 token，因此未以該頁宣稱正式資料畫面驗收。
+
 ## 2026-12-10 其餘桌機工作區
 
 | 工作區 | ChatGPT 內建瀏覽器驗收 |

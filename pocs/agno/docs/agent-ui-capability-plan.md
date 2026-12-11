@@ -10,9 +10,11 @@
 
 ### 2026-12-10 Observe Metrics 與 Traces UX 精進規格
 
-> 狀態：已定案原型，**尚未實作**。
+> 狀態：新版工作台已實作；完整驗收仍在進行。
 
-本節依 2026-12-10 更新之 [HTML 原型](agent-ui-ux-prototype.html) 定義 Observe → **Traces（F11）** 與 **Metrics（F12）** 的下一輪實作規格。目前**僅完成原型與文件定案，尚未修改正式程式碼**。實作時嚴格遵守以下結構與防呆邊界，避免過度設計、資訊重複或誤造欄位。
+2026-12-11 進度：Traces 與 Metrics 的新版工作台已實作並部署，375 px 的 Metrics、Workflow 與側欄已有隔離 fixture 驗證；真實正向資料、競態、獨立重試、125% 縮放、完整鍵盤及本輪截圖仍待驗收，因此 UX-08A～D 主項暫不打勾。最新結果見[實作紀錄](agent-ui-implementation-log.md#2026-12-11observe-改版進行中)與[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-隔離資料驗證進行中)。
+
+本節依 2026-12-10 更新之 [HTML 原型](agent-ui-ux-prototype.html) 定義 Observe → **Traces（F11）** 與 **Metrics（F12）** 的實作及驗收規格。實作時遵守以下結構與防呆邊界，避免過度設計、資訊重複或誤造欄位。
 
 - [ ] **UX-08A 共用 Observe 頁框與反過度設計原則。**
   - `Traces`、`Metrics`、`Evaluations` 維持既有固定頁首、`db_id` 資料庫選取器與主分頁列（`ObserveTabs`），三個分頁內容起點與寬度完全一致（zero layout shift）。

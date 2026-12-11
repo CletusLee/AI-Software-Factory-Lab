@@ -5,6 +5,7 @@ const attempts = new Map()
 const workflowHistoryDb = 'fixture-db-workflows'
 const workflowHistoryRevision = 'fixture-history-current'
 const desktopDb = 'fixture-db-desktop'
+const observeDbs = ['fixture-db-observe-complete', 'fixture-db-observe-missing', 'fixture-db-observe-zero', 'fixture-db-observe-multiple']
 
 const databases = [
   ['fixture-db-slow-a', 'Slow database A'],
@@ -13,7 +14,13 @@ const databases = [
   ['fixture-db-503-once', 'Retry after 503'],
   ['fixture-db-drop-once', 'Retry after disconnect'],
   [workflowHistoryDb, 'Workflow history fixture'],
-  [desktopDb, 'Desktop workspace fixture']
+  [desktopDb, 'Desktop workspace fixture'],
+  [observeDbs[0], 'Observe: complete values'],
+  [observeDbs[1], 'Observe: missing values'],
+  [observeDbs[2], 'Observe: zero values'],
+  [observeDbs[3], 'Observe: multiple traces per session'],
+  ['fixture-db-observe-slow', 'Observe: slow response'],
+  ['fixture-db-observe-fast', 'Observe: fast response']
 ].map(([db_id, display_name]) => ({
   db_id,
   domain_config: { display_name }
@@ -541,6 +548,56 @@ const handleChatFixtureRun = async (request, response, url, { type, componentId,
 const server = createServer((request, response) => {
   const url = new URL(request.url || '/', `http://127.0.0.1:${port}`)
   const pathname = url.pathname.replace(/\/$/, '') || '/'
+  const raceDb = url.searchParams.get('db_id')
+  if (raceDb === 'fixture-db-observe-slow' || raceDb === 'fixture-db-observe-fast') {
+    const slow = raceDb.endsWith('-slow')
+    const label = slow ? 'Slow A' : 'Fast B'
+    const value = slow ? 111 : 222
+    const delay = slow ? 1800 : 40
+    const sendRace = (body, status = 200) => setTimeout(() => sendJson(response, status, body), delay)
+    const raceTrace = {
+      trace_id: 'fixture-trace-race', name: `Race trace ${label}`, status: 'OK', duration: '2s',
+      total_spans: 1, error_count: 0, run_id: 'fixture-race-run', session_id: 'fixture-race-session',
+      start_time: '2026-12-09T05:16:00.000Z', end_time: '2026-12-09T05:16:02.000Z',
+      created_at: '2026-12-09T05:16:00.000Z'
+    }
+    if (pathname === '/traces') {
+      const matches = ['trace_id', 'run_id', 'session_id', 'status'].every(
+        key => !url.searchParams.has(key) || url.searchParams.get(key) === raceTrace[key]
+      )
+      return sendRace(recordPage(url, matches ? [raceTrace] : [], 10))
+    }
+    if (pathname === '/traces/fixture-trace-race') return sendRace({
+      ...raceTrace, input: { source: label, value }, output: { source: label, value },
+      tree: [{ id: 'fixture-race-span', name: `Race span ${label}`, type: 'workflow', status: 'OK',
+        duration: '2s', start_time: raceTrace.start_time, end_time: raceTrace.end_time,
+        output: { source: label, value } }]
+    })
+    if (pathname === '/trace_session_stats') return sendRace(recordPage(url, [{
+      session_id: raceTrace.session_id, total_traces: 1, first_trace_at: raceTrace.start_time,
+      last_trace_at: raceTrace.start_time
+    }], 10))
+    if (pathname === '/metrics') {
+      const start = url.searchParams.get('starting_date') || '2026-12-08'
+      const end = url.searchParams.get('ending_date') || '2026-12-09'
+      const rows = [...new Set([start, end])].map(date => ({
+        date, agent_runs_count: value, agent_sessions_count: value, team_runs_count: 0,
+        team_sessions_count: 0, workflow_runs_count: 0, workflow_sessions_count: 0, users_count: 0,
+        token_metrics: { input_tokens: value, output_tokens: 0, total_tokens: value }, model_metrics: [],
+        created_at: `${date}T00:00:00Z`, updated_at: `${date}T23:59:59Z`
+      }))
+      return sendRace({ metrics: rows, updated_at: '2026-12-09T00:00:00Z' })
+    }
+    if (pathname.startsWith('/os/metrics/')) {
+      const metric = pathname.split('/').at(-1)
+      const common = { window_days: 1, updated_at: '2026-12-09T00:00:00Z' }
+      if (metric === 'runs') return sendRace({ ...common, total_runs: value, success_rate: 100, previous_total_runs: value, change_percent: 0, metrics: [] })
+      if (metric === 'sessions') return sendRace({ ...common, total_sessions: value, previous_total_sessions: value, change_percent: 0, metrics: [] })
+      if (metric === 'tokens') return sendRace({ ...common, total_tokens: value, previous_total_tokens: value, change_percent: 0, metrics: [] })
+      if (metric === 'models') return sendRace({ ...common, total_model_runs: value, models: [{ model_id: `race-${label}`, model_provider: 'fixture', runs_count: value, runs_share: 100 }] })
+      if (metric === 'latency') return sendRace({ ...common, runs_count: value, avg_duration_ms: value, median_duration_ms: value, p95_duration_ms: value, max_duration_ms: value, metrics: [] })
+    }
+  }
   const chatMatch = pathname.match(/^\/(agents|teams)\/([^/]+)\/runs(?:\/([^/]+)\/(cancel|continue|resume))?$/)
   if (request.method === 'POST' && chatMatch) {
     const [, family, componentId, runId, operation] = chatMatch
@@ -908,6 +965,72 @@ const server = createServer((request, response) => {
     data: items,
     meta: { page: 1, limit: 10, total_pages: items.length ? 1 : 0, total_count: items.length }
   })
+  // Separate databases make these synthetic cases opt-in and preserve older fixtures.
+  const observeScenario = observeDbs.indexOf(url.searchParams.get('db_id'))
+  const failedTrace = {
+    trace_id: 'fixture-trace-failed-multilevel', name: 'Failed release verification', status: 'ERROR',
+    duration: '6s', total_spans: 5, error_count: 1,
+    run_id: 'fixture-workflow-run-0247', session_id: 'fixture-workflow-session',
+    workflow_id: 'fixture-workflow', start_time: '2026-12-09T05:16:00.000Z',
+    end_time: '2026-12-09T05:16:06.000Z', created_at: '2026-12-09T05:16:00.000Z'
+  }
+  const secondTrace = {
+    ...failedTrace, trace_id: 'fixture-trace-followup', name: 'Successful retry verification', status: 'OK',
+    duration: '2s', total_spans: 1, error_count: 0, run_id: 'fixture-workflow-run-0248',
+    start_time: '2026-12-09T05:17:00.000Z', end_time: '2026-12-09T05:17:02.000Z',
+    created_at: '2026-12-09T05:17:00.000Z'
+  }
+  if (observeScenario >= 0 && pathname === '/traces') {
+    const traces = observeScenario === 3 ? [failedTrace, secondTrace] : [failedTrace]
+    const matches = traces.filter((item) => ['trace_id', 'run_id', 'session_id', 'status'].every(
+      (key) => !url.searchParams.has(key) || url.searchParams.get(key) === item[key]
+    ))
+    return sendJson(response, 200, recordPage(url, matches, 10))
+  }
+  if (observeScenario === 3 && pathname === '/traces/fixture-trace-followup') {
+    if (url.searchParams.has('run_id') && url.searchParams.get('run_id') !== secondTrace.run_id) {
+      return sendJson(response, 404, { detail: 'Trace not found for this run.' })
+    }
+    return sendJson(response, 200, {
+      ...secondTrace, input: { work_item: 'FIXTURE-482' }, output: { gate: 'passed' },
+      tree: [{ id: 'followup-root', name: 'Successful retry', type: 'workflow', status: 'OK',
+        duration: '2s', start_time: secondTrace.start_time, end_time: secondTrace.end_time,
+        output: { tests: 42, failures: 0 } }]
+    })
+  }
+  if (observeScenario >= 0 && pathname === '/traces/fixture-trace-failed-multilevel') {
+    if (observeScenario === 3 && url.searchParams.has('run_id') && url.searchParams.get('run_id') !== failedTrace.run_id) {
+      return sendJson(response, 404, { detail: 'Trace not found for this run.' })
+    }
+    return sendJson(response, 200, {
+      ...failedTrace, input: { work_item: 'FIXTURE-482' }, error: 'Verification failed: candidate tests failed.',
+      tree: [{
+        id: 'failed-root', name: 'Release verification', type: 'workflow', status: 'ERROR', duration: '6s',
+        start_time: failedTrace.start_time, end_time: failedTrace.end_time,
+        spans: [{
+          id: 'failed-review', name: 'Review candidate', type: 'step', status: 'ERROR', duration: '4s',
+          start_time: '2026-12-09T05:16:01.000Z', end_time: '2026-12-09T05:16:05.000Z',
+          spans: [{
+            id: 'failed-tests', name: 'Run candidate tests', type: 'tool', status: 'ERROR', duration: '2s',
+            start_time: '2026-12-09T05:16:02.000Z', end_time: '2026-12-09T05:16:04.000Z',
+            input: { suite: 'retry' }, output: { passed: 41, failed: 1 }, error: 'Retry test failed.'
+          }, {
+            id: 'failed-model', name: 'Analyze results', type: 'model', status: 'OK', duration: '0.5s',
+            start_time: '2026-12-09T05:16:04.000Z', end_time: '2026-12-09T05:16:04.500Z'
+          }]
+        }, {
+          id: 'failed-report', name: 'Record failure', type: 'step', status: 'OK', duration: '0.5s',
+          start_time: '2026-12-09T05:16:05.000Z', end_time: '2026-12-09T05:16:05.500Z'
+        }]
+      }]
+    })
+  }
+  if (observeScenario >= 0 && pathname === '/trace_session_stats') {
+    return sendJson(response, 200, recordPage(url, [{
+      session_id: failedTrace.session_id, workflow_id: failedTrace.workflow_id, total_traces: observeScenario === 3 ? 2 : 1,
+      first_trace_at: failedTrace.start_time, last_trace_at: observeScenario === 3 ? secondTrace.start_time : failedTrace.start_time
+    }], 10))
+  }
   if (pathname === '/traces') {
     const filters = [['run_id', trace.run_id], ['session_id', trace.session_id], ['status', trace.status]]
     const matches = filters.every(([key, value]) => !url.searchParams.has(key) || url.searchParams.get(key) === value)
@@ -977,6 +1100,29 @@ const server = createServer((request, response) => {
   if (pathname === '/metrics') {
     const start = url.searchParams.get('starting_date') || '2026-11-17'
     const end = url.searchParams.get('ending_date') || '2026-11-18'
+    if (observeScenario >= 0) {
+      const dates = start === end ? [start] : [start, end]
+      const rows = dates.map((date, index) => {
+        const base = {
+          date, agent_runs_count: 2, agent_sessions_count: 1, team_runs_count: 1,
+          team_sessions_count: 1, workflow_runs_count: 1, workflow_sessions_count: 1,
+          users_count: 1, created_at: `${date}T00:00:00Z`, updated_at: `${date}T23:59:59Z`
+        }
+        if (observeScenario === 2) return {
+          ...base, agent_runs_count: 0, agent_sessions_count: 0, team_runs_count: 0,
+          team_sessions_count: 0, workflow_runs_count: 0, workflow_sessions_count: 0,
+          users_count: 0, token_metrics: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, model_metrics: []
+        }
+        if (observeScenario === 1 && index === dates.length - 1) return {
+          ...base, token_metrics: { input_tokens: 300 }, model_metrics: []
+        }
+        return {
+          ...base, token_metrics: { input_tokens: 300, output_tokens: 100, total_tokens: 400 },
+          model_metrics: [{ model_id: 'fixture-model', model_provider: 'fixture', input_tokens: 300, output_tokens: 100, total_tokens: 400 }]
+        }
+      })
+      return sendJson(response, 200, { metrics: rows, updated_at: '2026-12-09T00:00:00Z' })
+    }
     const rows = start === end
       ? [{
           date: start,
@@ -1011,6 +1157,46 @@ const server = createServer((request, response) => {
   if (pathname.startsWith('/os/metrics/')) {
     const metric = pathname.split('/').at(-1)
     const common = { window_days: 1, updated_at: '2026-11-22T00:00:00Z' }
+    if (observeScenario >= 0 && metric === 'latency') {
+      const dates = [url.searchParams.get('starting_date') || '2026-11-17', url.searchParams.get('ending_date') || '2026-11-18']
+      const zero = observeScenario === 2
+      const missing = observeScenario === 1
+      return sendJson(response, 200, {
+        window_days: 2, updated_at: '2026-12-09T00:00:00Z', runs_count: zero ? 0 : 4,
+        ...(missing ? {} : { avg_duration_ms: zero ? 0 : 1200, median_duration_ms: zero ? 0 : 1000,
+          p95_duration_ms: zero ? 0 : 2200, max_duration_ms: zero ? 0 : 2500,
+          avg_time_to_first_token_ms: zero ? 0 : 120, p95_time_to_first_token_ms: zero ? 0 : 220,
+          avg_model_call_ms: zero ? 0 : 600, p95_model_call_ms: zero ? 0 : 900 }),
+        metrics: [...new Set(dates)].map((date, index) => ({
+          date, runs_count: zero ? 0 : 2,
+          ...(!missing || index === 0 ? { median_duration_ms: zero ? 0 : 1000, p95_duration_ms: zero ? 0 : 2200 } : {})
+        }))
+      })
+    }
+    if (observeScenario >= 0 && ['runs', 'sessions', 'tokens', 'models'].includes(metric)) {
+      const zero = observeScenario === 2
+      const missing = observeScenario === 1
+      const days = url.searchParams.get('starting_date') === url.searchParams.get('ending_date') ? 1 : 2
+      const runCount = zero ? 0 : days * 4
+      const sessionCount = zero ? 0 : days * 3
+      const tokenCount = zero ? 0 : days * 400
+      if (metric === 'runs') return sendJson(response, 200, {
+        ...common, total_runs: runCount, ...(missing ? {} : { success_rate: zero ? 0 : 75 }),
+        previous_total_runs: 0, change_percent: zero ? 0 : 100, metrics: []
+      })
+      if (metric === 'sessions') return sendJson(response, 200, {
+        ...common, total_sessions: sessionCount, previous_total_sessions: 0,
+        change_percent: zero ? 0 : 100, metrics: []
+      })
+      if (metric === 'tokens') return sendJson(response, 200, {
+        ...common, ...(missing ? {} : { total_tokens: tokenCount }), previous_total_tokens: 0,
+        change_percent: zero ? 0 : 100, metrics: []
+      })
+      return sendJson(response, 200, {
+        ...common, total_model_runs: zero ? 0 : days * 2,
+        models: zero || missing ? [] : [{ model_id: 'fixture-model', model_provider: 'fixture', runs_count: days * 2, runs_share: 100 }]
+      })
+    }
     if (metric === 'runs') {
       return sendJson(response, 200, {
         ...common,

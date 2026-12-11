@@ -2,6 +2,14 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-11｜Observe 改版進行中
+
+- 已接線 Metrics 儀表板及 Traces 工作台，TypeScript 檢查通過。隔離 fixture 的失敗 Trace、Metrics 完整／缺值／零值已在 ChatGPT 內建瀏覽器驗證；細節與限制見[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-隔離資料驗證進行中)。
+- Workflow 圖的窄版已加入直向可選節點及條件／平行分支呈現；375 px 已驗分支、節點詳情與無整頁溢出。375 px Metrics 亦無整頁溢出；修正側欄重複導覽後已驗展開、Escape 收合及焦點返回。
+- 已重產 pinned base patch，Docker production build 完成 patch apply、Next.js compile、lint／type 與靜態頁面生成，最終映像 `sha256:168e4d082ca1e9f18131fe2ec48ee91f3ad897ce81fc098c8b79d15d6ba2bfb7` 已部署至 `localhost:3000`；UI HTTP 200，透過 UI 代理的授權 Workflow 唯讀請求亦為 HTTP 200。內建瀏覽器可載入正式 Observe 頁，但該新分頁尚無 token，不能視為授權資料畫面驗收。`localhost:3003` 為連接合成資料的開發 UI；其驗證與正式資料分開記錄。
+- 尚待完整精確過濾／競態、重試隔離、125% 縮放及鍵盤回歸，還有本輪截圖檔案加入 README。原生 Traces／Metrics 的真實正向資料與 Langfuse trace 對應仍須實際資料佐證。
+- 切換查詢 scope 時，Trace、每日 Metrics 與營運端點已加入同步顯示隔離並取消舊請求；Session 多筆不猜配、Browser Back／Forward 和 Metrics 的一次慢／快 DB 切換已用 fixture 覆驗。其他延遲回應與切頁組合仍待測試。
+
 ## 2026-12-10｜Observe（Metrics 與 Traces）互動原型定案與接手規格（尚未實作）
 
 - [x] 依能力計畫、API 契約與 Langfuse／Langflow 介面原則，完成 [agent-ui-ux-prototype.html](agent-ui-ux-prototype.html) 的 Observe → **Traces** 與 **Metrics** 互動原型更新，並以本機 Headless Chrome 目視核對桌面版（1440×1080）版面層次、Trace 長標題截斷、葉節點耗時計算與窄版 `minmax(0, 1fr)` 規則。本次**僅更新 HTML 原型與四份規格文件，未改動 `agent-ui-delivery` 或任何部署映像**。

@@ -11,6 +11,8 @@ RUN git init \
     && git checkout --detach FETCH_HEAD
 
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_LANGFUSE_PROJECT_URL=""
+ENV NEXT_PUBLIC_LANGFUSE_PROJECT_URL=${NEXT_PUBLIC_LANGFUSE_PROJECT_URL}
 
 # The POC patch changes source files only, so keep the locked dependency layer reusable.
 RUN pnpm install --frozen-lockfile
