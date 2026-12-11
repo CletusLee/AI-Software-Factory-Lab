@@ -1,6 +1,22 @@
 # Agno POC Agent UI 驗收與畫面證據
 
-日期：2026-12-10（台灣時間）
+日期：2026-12-11（台灣時間）
+
+## 2026-12-11｜Observe 工作台與窄版驗收
+
+ChatGPT 內建瀏覽器使用 `localhost:3003` 的隔離 UI 與 `fixture-db-observe-edge`。資料和 ID 為合成測試資料。正式 AgentOS 3.2.1 的唯讀結果另列。
+
+| 驗收 | 實測結果 |
+| --- | --- |
+| OBS-V01 固定頁框 | 1440×1080 的 Traces／Metrics／Evaluations 內容 y=225.17、寬 1141.91 px。1030×750 的內容 y=212.59、寬 751.56 px。每個尺寸的標題、DB 和主分頁列 y 值亦完全相同。 |
+| OBS-V02／V03 工作台 | 桌面清單列寬 298 px，長標題 183 px 容器對 617 px 文字寬並以 ellipsis 截斷，仍顯示 `6s` 與 `ERROR`。專注模式隱藏清單，瀑布圖與詳情左右並列。根因定位選到 `Run candidate tests`，錯誤排在 Input 前。葉節點 tool 2000 ms、model 500 ms、step 500 ms。已驗 Tree、折疊、錯誤篩選、向下鍵移動焦點與選取、Metadata、Raw JSON。缺時戳的單一 Span 顯示原文字耗時、未關聯 Run、兩個 `Not returned`，未產生 `NaN` 或 `Infinity` CSS。 |
+| OBS-V04 Trace 關聯與重試 | 精確 Run 0 筆明示 HTTP 200。Session 2 筆先顯示提示並等待選用。慢失敗 Trace 切到快速成功 Trace，切至 Evaluations 再返回仍選後者。成功 Trace 可開啟同一具名 DB 的保存 Workflow Run `fixture-workflow-run-0248`，再由 Run 返回唯一 Trace。Session stats 的 503 保留 3 筆 Trace，重試恢復至 2 個 Sessions。在瀏覽器操作的重試區間，代理只新增一筆 `/trace_session_stats` 200。正式 UI 已使用 `.env` Token，原生 Trace 成功回傳 0 筆。 |
+| OBS-V05／V06 Metrics | 2026-12-04 至 12-10 共 7 個 UTC 日期、24 Runs、18 Sessions、2,400 Tokens、0.0% 成功率與 100.0% 推算失敗率。12-07 零執行日選取後摘要與明細同步，延遲顯示缺值。缺總 Token 的資料顯示 `Incomplete`；零資料顯示 `0` 與成功／失敗率 `N/A`。Latency 504 時其他來源保留，Latency 重試回 200 並顯示 24 measured runs、P50／P95、TTFT、Model Call；Users 繼續顯示 503。3D、瀏覽器返回及前進還原各自 URL 日期範圍。 |
+| OBS-V07 窄版與鍵盤 | 375×844 的九個工作區，文件寬皆為 375 px，主區內容寬與 scrollWidth 相同。Observe 三頁內容均寬 346 px，根因定位僅捲動工作區，頂部導覽 y=0。Drawer 用 Tab／Shift+Tab 保留焦點，Escape 回到展開按鈕，跳至內容連結聚焦 workspace。Workflow 的 true／false、parallel、節點詳情及關閉後焦點回原節點已測。另測 300×675 的 Observe 三頁，文件寬 300 px。快捷鍵未改變內建瀏覽器的 viewport 或 DPR，實際 125% 縮放仍待支援。 |
+
+正式資料在 2026-12-05 至 12-11 UTC 回傳 4 個每日彙總列（合計 42 次執行）。營運 Runs 端點另回報 24 次、成功率 83.3%，UI 標示成功率分母 24 與推算失敗率 16.7%。營運 sessions、tokens、models、latency 皆回 200，users 回 503。正式瀏覽器也驗到原生 Evaluations 0 筆。唯讀 API 抽查確認 Memory、Learnings、Approvals、Schedules、Components、Service Accounts 為 200／0，Queue 為 200／1，Knowledge 和指定 Agent File System 未配置。
+
+九張桌面與窄版截圖已嵌入 [Agent UI README](../../../agent-ui-delivery/README.md#observe)，包含 System Registry 的桌面與 375 px 記錄及篩選介面。
 
 ## 2026-12-11｜Observe 隔離資料驗證（進行中）
 
@@ -123,9 +139,9 @@ Workflow、Runs、Traces、Metrics、Evaluations 與 A/B 的新版截圖已從 C
 
 ### 2026-12-10 Observe Metrics 與 Traces 新 UX 驗收規格
 
-> 狀態：待實作後執行。
+> 狀態：工作台已實作。已執行的桌機、窄版及正式唯讀結果見[本輪驗收紀錄](#2026-12-11observe-工作台與窄版驗收)。
 
-本表對應 2026-12-10 定案之 [Metrics 與 Traces 互動原型](agent-ui-ux-prototype.html) 與[能力計畫 UX-08A～08D](agent-ui-capability-plan.md#2026-12-10-observe-metrics-與-traces-ux-精進規格)。目前僅在 HTML 原型完成本機 Headless Chrome 目視確認；正式實作完成後須逐列通過以下驗收項並補記實測數值與截圖，**未實作前不得將原型畫面當作正式驗收證據**。
+本表保留 2026-12-10 定案之 [Metrics 與 Traces 互動原型](agent-ui-ux-prototype.html) 與[能力計畫 UX-08A～08D](agent-ui-capability-plan.md#2026-12-10-observe-metrics-與-traces-ux-精進規格)的驗收條件。畫面與實測值以實際 Agent UI 的驗收紀錄為準。
 
 | 驗收編號 | 範圍與操作步驟 | 必須通過的客觀條件 | 資料來源 |
 | --- | --- | --- | --- |

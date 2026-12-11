@@ -2,6 +2,17 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## 2026-12-11｜Observe 桌面覆驗與窄版續作
+
+- Docker CLI 已啟動正式 Agent UI、AgentOS、Langfuse 及隔離 fixture。以 `.env` 的既有 Token 在 ChatGPT 內建瀏覽器連線正式 UI，原生 Traces 成功回傳 0 筆。
+- 隔離瀏覽器於 1440×1080 和 1030×750 比較 Traces、Metrics、Evaluations 的標題、DB、分頁列與內容區，三頁在同一尺寸的座標及寬度一致。既有正式 UI 的九個工作區在 375×844 文件及主內容均無水平溢位。
+- 新增 `fixture-db-observe-edge`，可覆驗長 Trace 標題、單一 Span 缺時戳、精確 Run 往返、慢回應、日序列零執行、0% 成功率，以及 Session stats 503／Latency 504 的個別重試。已通過 Node 語法與隔離 HTTP 檢查。
+- 依 HTML 原型將 680 px 以下的收合導覽改為頂部深色橫列，讓工作區使用全寬。展開後保留分組及設定，加入對話框語意和 Tab 循環，Escape 返回原控制。
+- 完成 Traces 預設／專注工作台、精確連結與獨立重試，修正缺時間戳和鍵盤焦點。Metrics 補齊圖表、零值／缺值邊界、獨立重試、整頁刷新與比較來源。15 秒唯讀逾時與 URL query keys 均沿用。窄版捲動修正後，根因定位只捲動工作區。
+- 正式資料的每日彙總顯示 42 次執行，營運 Runs 端點回 24 次。成功率卡顯示營運分母，前期比較標示營運來源。九張 ChatGPT 內建瀏覽器截圖已存入 Agent UI README 並納入 pinned-base patch。隔離／正式結果及未驗項見[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-工作台與窄版驗收)。
+- 最終映像 `sha256:8dcb12e1d85fe4c9ce6f8cb816c9cb69d2a3639f9c349d640ad12e0548cf2e94` 已通過 pinned patch apply、Next.js compile、lint／TypeScript 及 5 個靜態頁面生成。正式 `localhost:3000` 與成品隔離驗收 `localhost:3002` 均為 Healthy。重整正式瀏覽器後已驗 42 次每日執行、21 Sessions、620,862 Tokens，營運分母 24 與成功率 83.3%。
+- 待正式資料的驗收包含原生 Trace／Langfuse 對應與目前無紀錄或未配置的來源。已驗實際 375 px 與 300 px CSS 寬度；內建瀏覽器的 125% 縮放及完整逐控制項鍵盤稽核仍列待驗。
+
 ## 2026-12-11｜Observe 改版進行中
 
 - 已接線 Metrics 儀表板及 Traces 工作台，TypeScript 檢查通過。隔離 fixture 的失敗 Trace、Metrics 完整／缺值／零值已在 ChatGPT 內建瀏覽器驗證；細節與限制見[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-隔離資料驗證進行中)。

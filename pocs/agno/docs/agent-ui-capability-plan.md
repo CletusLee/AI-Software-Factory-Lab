@@ -10,19 +10,19 @@
 
 ### 2026-12-10 Observe Metrics 與 Traces UX 精進規格
 
-> 狀態：新版工作台已實作；完整驗收仍在進行。
+> 狀態：新版 Traces 與 Metrics 工作台已實作。隔離桌面／窄版及正式成功空狀態已有證據，正式正向資料與實際瀏覽器縮放仍待驗收。
 
-2026-12-11 進度：Traces 與 Metrics 的新版工作台已實作並部署，375 px 的 Metrics、Workflow 與側欄已有隔離 fixture 驗證；真實正向資料、競態、獨立重試、125% 縮放、完整鍵盤及本輪截圖仍待驗收，因此 UX-08A～D 主項暫不打勾。最新結果見[實作紀錄](agent-ui-implementation-log.md#2026-12-11observe-改版進行中)與[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-隔離資料驗證進行中)。
+2026-12-11 續作：桌面固定頁框、精確 Trace、Metrics 的零值／缺值／0% 成功率、獨立重試及主要競態已有隔離驗收。375 px 的九個工作區已量測文件與內容寬度。截圖已放入 Agent UI README。最新結果見[實作紀錄](agent-ui-implementation-log.md#2026-12-11observe-桌面覆驗與窄版續作)與[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-工作台與窄版驗收)。
 
 本節依 2026-12-10 更新之 [HTML 原型](agent-ui-ux-prototype.html) 定義 Observe → **Traces（F11）** 與 **Metrics（F12）** 的實作及驗收規格。實作時遵守以下結構與防呆邊界，避免過度設計、資訊重複或誤造欄位。
 
-- [ ] **UX-08A 共用 Observe 頁框與反過度設計原則。**
+- [x] **UX-08A 共用 Observe 頁框與反過度設計原則。**
   - `Traces`、`Metrics`、`Evaluations` 維持既有固定頁首、`db_id` 資料庫選取器與主分頁列（`ObserveTabs`），三個分頁內容起點與寬度完全一致（zero layout shift）。
   - 保留既有所有 URL query keys（`observability_view`、`db_id`、`trace_*`、`metrics_*`、`eval_*`、`experiment_*`），不得破壞舊書籤或改名。
   - **禁止把原型的「範例情境」下拉選單、合成資料或假 Langfuse 網址寫進正式 UI**；也禁止引入額外重型圖表套件（沿用純 CSS／輕量 inline SVG，避免膨脹 bundle 或破壞 static generation）。
   - 保留既有 15 秒唯讀逾時與請求取消／競態隔離（切換 DB、分頁、日期或 Trace 時撤下不相符詳情，遲到回應不得覆寫目前選取）。
 
-- [ ] **UX-08B Traces（F11）Langfuse 風格雙模式工作台。**
+- [x] **UX-08B Traces（F11）Langfuse 風格雙模式工作台。**
   - **篩選列與單行摘要條**：上方一列提供狀態切換（`全部`／`OK`／`ERROR`／`UNSET`）、精確 `run_id`、精確 `session_id`、關鍵字／Trace ID 搜尋與清除；下方以單行摘要條取代多張大型 KPI 卡，同列顯示原生 Trace 總數、錯誤筆數、`/trace_session_stats` 涵蓋 Session 數（獨立錯誤／Retry）與目前啟用的 filter chips（可單獨點 `×` 移除），並明確標註「原生 `GET /traces` 與外部 Langfuse OTel 分開標示」。
   - **避免三欄擠壓的雙模式版面**：
     - **預設檢視（清單 + 詳情兩欄）**：左側固定寬度原生 Trace 清單（約 `300 px`，保留分頁控制與長標題省略，不可截斷右側狀態 badge 與耗時）；右側依序呈現「Trace 頁首 → Span 瀑布圖／階層樹 → 下方 Span 詳情（Input／Output 雙欄並排）」。
@@ -40,7 +40,7 @@
     - `關聯 Run` 連結只在回應具備可驗證的 `run_id`、`session_id` 與元件身分時顯示，否則標示 `未關聯 Run`。
     - 外部 Langfuse 連結僅於已設定宿主機 Langfuse 網址且有 `trace_id` 時呈現，保留相同 `trace_id`。
 
-- [ ] **UX-08C Metrics（F12）單層資訊儀表板與獨立營運端點重試。**
+- [x] **UX-08C Metrics（F12）單層資訊儀表板與獨立營運端點重試。**
   - **精簡條件列**：單列整合快速範圍（7 天／3 天／單日）、UTC 起訖日選擇（含起訖日 `>= starting_date` 且 `<= ending_date`）、選填資料表輸入（`table`，留空用預設）與載入按鈕，並常駐明確標示 **`成本：API 未提供（不估算）`**。
   - **4 張核心 KPI 卡（禁止重複堆疊第二組營運大卡）**：
     1. `總執行量 Runs`（含前期增減 `%`、Agent／Team／Workflow 比例微條與分類計數）。
@@ -551,6 +551,7 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
 - [x] **V01 資料真實性。** 已於[新版驗收證據](agent-ui-verification-evidence.md#v01-page-to-route-evidence-index)逐頁記錄 UI 區域、唯讀 method/path/status 與可核對欄位／筆數；Docker CLI 確認 Agent UI、AgentOS、Agno DB 同屬 `agno-factory-local` Compose project。Run 記錄可重查 ID `5898977d-3a48-4af6-a0a8-12e618b78724`；Trace／Approval 沒有真實記錄或 ID，分別記為空資料與 disabled 503。Browser 不提供 HAR，因此 route mapping 以 UI source 與同部署的唯讀 API 結果交叉核對，沒有宣稱封包層追蹤。
 - [x] **V02 失敗與恢復（目前 UI 路徑已驗）。** 真實部署驗證無 Token 的 401、Approvals／Queue 設定型 503 及彼此獨立 Retry；隔離 mock 驗 loading、成功空、403 no-permission、既有 Factory/runtime 404 局部錯誤、一次 503 Retry、fixture socket drop 經 proxy 呈 502 後 Retry 成功、快速 DB A（慢）→B（快）切換後延遲 A 不覆寫 B。UI 會保留 selector 與 Retry。這不代替真實 AgentOS／模型 stream TCP 中止、request-log 隔離或外部服務 outage，仍由 P0.4／F16 追蹤。
 - [ ] **V03 窄版與無障礙。**
+  - [x] 2026-12-11 覆驗 375×844 的九個工作區無水平溢位，完成頂部導覽 Tab／Shift+Tab 循環、Escape 焦點回復、跳至主要內容、Workflow 節點詳情焦點回復及 Trace 方向鍵操作。Observe 另驗 300×675 單欄。詳見[本輪驗收](agent-ui-verification-evidence.md#2026-12-11observe-工作台與窄版驗收)。
   - [x] 2.9.0 已驗 Workflow／Agent／Team 的桌機與 590／470／375px 排版，以及 375px／1280px 的 Runs、Data、Observability。Chat、Workflow 分支、Agent 詳情與側欄抽屜畫面留在[歷史驗收證據](agent-ui-verification-evidence.md#historical-verification-evidence-agno-290-ui-checkpoints)。
   - [x] `sha256:8f1269…` 在 ChatGPT in-app browser 的 375×844 viewport 驗 Overview、Runs、Tools、Skills、Models、Observability、System。document/body 寬 375px；Overview 主內容 client／scroll 寬 334px、Tools／Skills／Models 主內容寬 323px，均無水平溢位。前一 image `sha256:bab1260…` 再於 375×844 和 300×675 CSS viewport 切過九個工作區，document/body 無水平溢位；主內容寬分別為 323–334px、248–259px。300×675 是 375px 螢幕 125% zoom 的尺寸代理，不宣稱為實際 zoom。畫面證據目前只存在 browser tool output。[3.2.1 驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)
   - [x] 前一 image `sha256:bab1260…` 的 compact sidebar 已驗 keyboard sequence：聚焦 `Collapse sidebar` 後 Tab 到 Overview、再以 Tab 移至 Tools 並按 Enter，會切到 Tools、收合 overlay 且把焦點返回 `Expand sidebar`；Escape 與抽屜外點擊也可收合並還焦點。
@@ -565,9 +566,9 @@ P1 的 Workflow／Agent／Team 故事與 Runs 窄版截圖是 2.9.0 的驗收紀
   - [x] 2026-11-22 isolated Workflow fixture 在 375×844 驗 Tree／Graph inspector：初始焦點、Tab／Shift+Tab 循環、Escape／Close 焦點返回均通過；後續 fixture 增加三個 parallel children，Graph 以單欄直向排列且 document/body 無水平溢位。以純鍵盤聚焦 Graph node 後按 Enter 可開啟 inspector，關閉後焦點返回原節點。完整跨頁 Tab 稽核與實際 125% zoom 仍未驗；詳見[驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)。
 - [x] **V04 相容性與建置。** 2026-11-23 production Docker build 通過 patch check/apply、Next compile、lint、TypeScript 與 static generation；UI image `sha256:1d2e02ed08ceab93e13c05066c3021e6e0c0ab897385a2b8df07e93400e7258c` 已部署。Docker CLI 確認 `factory-agent-ui` running／3000、`/` 與 `/api/agentos/health` 為 200、未授權 `/api/agentos/config` 為 401；production container 未注入 proxy Token。UI、AgentOS、Agno DB 同屬 `agno-factory-local`，Agno DB healthy，AgentOS 3.2.1。Dynamic `/api/agentos/[...path]` route 已在 image inventory。授權 System／Runs 的 browser 覆驗位於前一 production image `335cab6…`；final image `1d2e02e…` 另以 ChatGPT browser no-token reload 驗 refresh accessible name／401。重建方式見 [POC 操作方式](../README.md)。
 - [ ] **V04b 外部整合另驗。** Langfuse web／worker 與相依服務運行，public health 200／3.227.1，AgentOS 啟動日誌顯示 OTel exporter enabled；Langfuse UI 要求登入，尚無已確認的 AgentOS run／session 對應。Gateway `/health`、`/report` 為 200，既有 PAY-482 報告日期為 2026-11-14。Backstage Guest Catalog 有 48 entities／366 relations；Graph 已設 `system:default/ai-factory` root，ChatGPT browser 顯示 Agents、Teams、Skills、Software Delivery 等 nodes 與 relations。外部 health failure isolation 已以隔離 network 注入；未停止真實服務，也未建立新模型 run 或驗實際 trace 匯出。Langfuse correlation remains open；詳見[驗收證據](agent-ui-verification-evidence.md)。
-- [ ] **V05 交接證據。**
+- [x] **V05 交接證據。**
   - [x] 實作、Docker build/runtime 與待驗項目已記入[實作紀錄](agent-ui-implementation-log.md)。2.9.0 截圖保存在 `docs/screenshots/`。3.2.1 的 System 桌面與 compactions 空狀態已記入[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)。
-  - [ ] 將 ChatGPT browser screenshot API 的新版 System／Registry 桌面與 375px 畫面另存至 repo。截圖已在 browser tool output 擷取與目視檢查，最新 image 的 Overview／Metrics／System／搜尋畫面也已擷取；目前工具沒有受支援方式寫入 `docs/screenshots/`。只使用 ChatGPT 內建瀏覽器擷取，沒有擷取整個電腦桌面。
+  - [x] 2026-12-11 使用 ChatGPT 內建瀏覽器擷取新版 System／Registry 桌面與 375 px 畫面，存放於 Agent UI `docs/screenshots/` 並嵌入 README。另附 Observe 工作台、Metrics 與窄版 Workflow 證據。
 - [x] **V06 目前部署能力交接已完成（不代表所有功能家族都已交付）。** P0～P2 的資料來源與可讀／成功空／未配置／disabled／未驗狀態已列於 [V01 route evidence index](agent-ui-verification-evidence.md#v01-page-to-route-evidence-index) 與 [3.2.1 API crosswalk](agentos-api-contract.md#321-live-tag-family-routeconfigauthdata-crosswalk-2026-11-22)；兩條 P1 瀏覽路徑及一筆真實 session → run 有可重查證據。此交接明列已驗能力、已知不可用項目及資料不足項目；仍開放的 Fxx／P0～P3／V03～V05 依各節追蹤，寫入操作獨立由 P3 管理。
 
 ## 歷史規劃 review 紀錄（2.9.0，2026-11-21）

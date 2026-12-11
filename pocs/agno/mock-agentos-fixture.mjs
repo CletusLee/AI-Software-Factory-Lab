@@ -6,6 +6,11 @@ const workflowHistoryDb = 'fixture-db-workflows'
 const workflowHistoryRevision = 'fixture-history-current'
 const desktopDb = 'fixture-db-desktop'
 const observeDbs = ['fixture-db-observe-complete', 'fixture-db-observe-missing', 'fixture-db-observe-zero', 'fixture-db-observe-multiple']
+const observeEdgeDb = 'fixture-db-observe-edge'
+const observeEdgeDates = [
+  '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'
+]
+const observeEdgeZeroDate = '2026-12-07'
 
 const databases = [
   ['fixture-db-slow-a', 'Slow database A'],
@@ -19,6 +24,7 @@ const databases = [
   [observeDbs[1], 'Observe: missing values'],
   [observeDbs[2], 'Observe: zero values'],
   [observeDbs[3], 'Observe: multiple traces per session'],
+  [observeEdgeDb, 'Observe: failure and timing edges'],
   ['fixture-db-observe-slow', 'Observe: slow response'],
   ['fixture-db-observe-fast', 'Observe: fast response']
 ].map(([db_id, display_name]) => ({
@@ -73,6 +79,13 @@ const sendJson = (response, status, body) => {
   if (response.destroyed) return
   response.writeHead(status, { 'content-type': 'application/json' })
   response.end(JSON.stringify(body))
+}
+
+const firstObserveAttempt = (path) => {
+  const key = `${observeEdgeDb}:${path}`
+  if (attempts.has(key)) return false
+  attempts.set(key, 1)
+  return true
 }
 
 const recordPage = (url, records, defaultLimit = 20) => {
@@ -135,6 +148,8 @@ const workflowFixtureSessions = [
     updated_at: 1796792700 - index * 60
   }))
 ]
+
+const observeEdgeSession = workflowFixtureSessions.find((session) => session.session_id === 'fixture-workflow-session')
 
 const workflowHistorySession = {
   session_id: 'fixture-workflow-history-session',
@@ -202,6 +217,7 @@ const findWorkflowHistorySession = (sessionId, dbId) =>
 const findScopedFixtureSession = (sessionId, dbId) => {
   if (!dbId) return findFixtureSession(sessionId)
   if (dbId === desktopDb) return desktopSessions.find((session) => session.session_id === sessionId)
+  if (dbId === observeEdgeDb) return observeEdgeSession.session_id === sessionId ? observeEdgeSession : undefined
   return findWorkflowHistorySession(sessionId, dbId)
 }
 
@@ -548,9 +564,9 @@ const handleChatFixtureRun = async (request, response, url, { type, componentId,
 const server = createServer((request, response) => {
   const url = new URL(request.url || '/', `http://127.0.0.1:${port}`)
   const pathname = url.pathname.replace(/\/$/, '') || '/'
-  const raceDb = url.searchParams.get('db_id')
-  if (raceDb === 'fixture-db-observe-slow' || raceDb === 'fixture-db-observe-fast') {
-    const slow = raceDb.endsWith('-slow')
+  const requestedDbId = url.searchParams.get('db_id')
+  if (requestedDbId === 'fixture-db-observe-slow' || requestedDbId === 'fixture-db-observe-fast') {
+    const slow = requestedDbId.endsWith('-slow')
     const label = slow ? 'Slow A' : 'Fast B'
     const value = slow ? 111 : 222
     const delay = slow ? 1800 : 40
@@ -804,6 +820,7 @@ const server = createServer((request, response) => {
     const type = url.searchParams.get('type')
     const componentId = url.searchParams.get('component_id')
     const availableSessions = dbId === workflowHistoryDb ? [workflowHistorySession] :
+      dbId === observeEdgeDb ? [observeEdgeSession] :
       dbId === desktopDb ? desktopSessions : [...fixtureLaunchSessions.values(), ...workflowFixtureSessions]
     const matchingSessions = availableSessions.filter((session) =>
       (!type || session.session_type === type) && (!componentId || session.component_id === componentId)
@@ -966,10 +983,16 @@ const server = createServer((request, response) => {
     meta: { page: 1, limit: 10, total_pages: items.length ? 1 : 0, total_count: items.length }
   })
   // Separate databases make these synthetic cases opt-in and preserve older fixtures.
-  const observeScenario = observeDbs.indexOf(url.searchParams.get('db_id'))
+  const observeScenario = observeDbs.indexOf(requestedDbId)
+  const observeEdge = requestedDbId === observeEdgeDb
+  const hasObserveScenario = observeScenario >= 0 || observeEdge
+  const traceSessionHasSeveral = observeScenario === 3 || observeEdge
   const failedTrace = {
-    trace_id: 'fixture-trace-failed-multilevel', name: 'Failed release verification', status: 'ERROR',
-    duration: '6s', total_spans: 5, error_count: 1,
+    trace_id: 'fixture-trace-failed-multilevel',
+    name: observeEdge
+      ? 'Failed release verification for a candidate spanning multiple retries, parallel checks, and recorded outcomes'
+      : 'Failed release verification',
+    status: 'ERROR', duration: '6s', total_spans: 5, error_count: observeEdge ? 3 : 1,
     run_id: 'fixture-workflow-run-0247', session_id: 'fixture-workflow-session',
     workflow_id: 'fixture-workflow', start_time: '2026-12-09T05:16:00.000Z',
     end_time: '2026-12-09T05:16:06.000Z', created_at: '2026-12-09T05:16:00.000Z'
@@ -980,14 +1003,24 @@ const server = createServer((request, response) => {
     start_time: '2026-12-09T05:17:00.000Z', end_time: '2026-12-09T05:17:02.000Z',
     created_at: '2026-12-09T05:17:00.000Z'
   }
-  if (observeScenario >= 0 && pathname === '/traces') {
-    const traces = observeScenario === 3 ? [failedTrace, secondTrace] : [failedTrace]
+  const orphanTrace = {
+    trace_id: 'fixture-trace-timing-unavailable', name: 'Verification without timing data',
+    status: 'UNSET', duration: '0.75s', total_spans: 1, error_count: 0,
+    session_id: 'fixture-orphan-session', created_at: '2026-12-09T05:18:00.000Z'
+  }
+  if (hasObserveScenario && pathname === '/traces') {
+    const traces = traceSessionHasSeveral ? [failedTrace, secondTrace] : [failedTrace]
+    if (observeEdge) traces.push(orphanTrace)
     const matches = traces.filter((item) => ['trace_id', 'run_id', 'session_id', 'status'].every(
       (key) => !url.searchParams.has(key) || url.searchParams.get(key) === item[key]
     ))
-    return sendJson(response, 200, recordPage(url, matches, 10))
+    const page = recordPage(url, matches, 10)
+    if (observeEdge && url.searchParams.get('run_id') === failedTrace.run_id) {
+      return setTimeout(() => sendJson(response, 200, page), 1800)
+    }
+    return sendJson(response, 200, page)
   }
-  if (observeScenario === 3 && pathname === '/traces/fixture-trace-followup') {
+  if (traceSessionHasSeveral && pathname === '/traces/fixture-trace-followup') {
     if (url.searchParams.has('run_id') && url.searchParams.get('run_id') !== secondTrace.run_id) {
       return sendJson(response, 404, { detail: 'Trace not found for this run.' })
     }
@@ -998,11 +1031,19 @@ const server = createServer((request, response) => {
         output: { tests: 42, failures: 0 } }]
     })
   }
-  if (observeScenario >= 0 && pathname === '/traces/fixture-trace-failed-multilevel') {
-    if (observeScenario === 3 && url.searchParams.has('run_id') && url.searchParams.get('run_id') !== failedTrace.run_id) {
+  if (observeEdge && pathname === '/traces/fixture-trace-timing-unavailable') {
+    if (url.searchParams.has('run_id')) return sendJson(response, 404, { detail: 'Trace has no associated run.' })
+    return sendJson(response, 200, {
+      id: 'fixture-span-no-timing', name: orphanTrace.name, type: 'tool', step_type: 'tool_call',
+      status: orphanTrace.status, duration: orphanTrace.duration, input: null, output: null,
+      metadata: { timing: 'unavailable' }, extra_data: { source: 'observe-edge-fixture' }
+    })
+  }
+  if (hasObserveScenario && pathname === '/traces/fixture-trace-failed-multilevel') {
+    if (traceSessionHasSeveral && url.searchParams.has('run_id') && url.searchParams.get('run_id') !== failedTrace.run_id) {
       return sendJson(response, 404, { detail: 'Trace not found for this run.' })
     }
-    return sendJson(response, 200, {
+    const detail = {
       ...failedTrace, input: { work_item: 'FIXTURE-482' }, error: 'Verification failed: candidate tests failed.',
       tree: [{
         id: 'failed-root', name: 'Release verification', type: 'workflow', status: 'ERROR', duration: '6s',
@@ -1023,13 +1064,26 @@ const server = createServer((request, response) => {
           start_time: '2026-12-09T05:16:05.000Z', end_time: '2026-12-09T05:16:05.500Z'
         }]
       }]
-    })
+    }
+    if (observeEdge) return setTimeout(() => sendJson(response, 200, detail), 1800)
+    return sendJson(response, 200, detail)
   }
-  if (observeScenario >= 0 && pathname === '/trace_session_stats') {
-    return sendJson(response, 200, recordPage(url, [{
-      session_id: failedTrace.session_id, workflow_id: failedTrace.workflow_id, total_traces: observeScenario === 3 ? 2 : 1,
-      first_trace_at: failedTrace.start_time, last_trace_at: observeScenario === 3 ? secondTrace.start_time : failedTrace.start_time
-    }], 10))
+  if (hasObserveScenario && pathname === '/trace_session_stats') {
+    if (observeEdge && firstObserveAttempt(pathname)) {
+      return sendJson(response, 503, { detail: 'Synthetic session statistics outage. Retry to recover.' })
+    }
+    const sessions = [{
+      session_id: failedTrace.session_id, workflow_id: failedTrace.workflow_id, total_traces: traceSessionHasSeveral ? 2 : 1,
+      first_trace_at: failedTrace.start_time, last_trace_at: traceSessionHasSeveral ? secondTrace.start_time : failedTrace.start_time
+    }]
+    if (observeEdge) sessions.push({
+      session_id: orphanTrace.session_id, total_traces: 1,
+      first_trace_at: orphanTrace.created_at, last_trace_at: orphanTrace.created_at
+    })
+    return sendJson(response, 200, recordPage(url, sessions, 10))
+  }
+  if (observeEdge && pathname.startsWith('/traces/')) {
+    return sendJson(response, 404, { detail: 'Trace not found in this fixture database.' })
   }
   if (pathname === '/traces') {
     const filters = [['run_id', trace.run_id], ['session_id', trace.session_id], ['status', trace.status]]
@@ -1097,18 +1151,26 @@ const server = createServer((request, response) => {
     return sendJson(response, 200, { ...experiment, items, meta: { returned_count: items.length, truncated: false } })
   }
 
+  const edgeStart = url.searchParams.get('starting_date') || observeEdgeDates[0]
+  const edgeEnd = url.searchParams.get('ending_date') || observeEdgeDates.at(-1)
+  const edgeDatesInRange = observeEdge ? observeEdgeDates.filter((date) => date >= edgeStart && date <= edgeEnd) : []
+  const edgeActiveDays = edgeDatesInRange.filter((date) => date !== observeEdgeZeroDate).length
   if (pathname === '/metrics') {
     const start = url.searchParams.get('starting_date') || '2026-11-17'
     const end = url.searchParams.get('ending_date') || '2026-11-18'
-    if (observeScenario >= 0) {
-      const dates = start === end ? [start] : [start, end]
+    if (hasObserveScenario) {
+      if (observeEdge && url.searchParams.get('table') === 'fixture-missing-table') {
+        return sendJson(response, 404, { detail: 'Synthetic daily metrics table not found.' })
+      }
+      const requestedDates = [...new Set([start, end])]
+      const dates = observeEdge ? edgeDatesInRange : requestedDates
       const rows = dates.map((date, index) => {
         const base = {
           date, agent_runs_count: 2, agent_sessions_count: 1, team_runs_count: 1,
           team_sessions_count: 1, workflow_runs_count: 1, workflow_sessions_count: 1,
           users_count: 1, created_at: `${date}T00:00:00Z`, updated_at: `${date}T23:59:59Z`
         }
-        if (observeScenario === 2) return {
+        if (observeScenario === 2 || (observeEdge && date === observeEdgeZeroDate)) return {
           ...base, agent_runs_count: 0, agent_sessions_count: 0, team_runs_count: 0,
           team_sessions_count: 0, workflow_runs_count: 0, workflow_sessions_count: 0,
           users_count: 0, token_metrics: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, model_metrics: []
@@ -1121,7 +1183,11 @@ const server = createServer((request, response) => {
           model_metrics: [{ model_id: 'fixture-model', model_provider: 'fixture', input_tokens: 300, output_tokens: 100, total_tokens: 400 }]
         }
       })
-      return sendJson(response, 200, { metrics: rows, updated_at: '2026-12-09T00:00:00Z' })
+      const result = { metrics: rows, updated_at: '2026-12-09T00:00:00Z' }
+      if (observeEdge && dates.length === 1 && dates[0] === observeEdgeDates[0]) {
+        return setTimeout(() => sendJson(response, 200, result), 1800)
+      }
+      return sendJson(response, 200, result)
     }
     const rows = start === end
       ? [{
@@ -1156,32 +1222,43 @@ const server = createServer((request, response) => {
   }
   if (pathname.startsWith('/os/metrics/')) {
     const metric = pathname.split('/').at(-1)
-    const common = { window_days: 1, updated_at: '2026-11-22T00:00:00Z' }
-    if (observeScenario >= 0 && metric === 'latency') {
-      const dates = [url.searchParams.get('starting_date') || '2026-11-17', url.searchParams.get('ending_date') || '2026-11-18']
-      const zero = observeScenario === 2
+    const common = { window_days: observeEdge ? edgeDatesInRange.length : 1, updated_at: '2026-11-22T00:00:00Z' }
+    if (hasObserveScenario && metric === 'latency') {
+      if (observeEdge && edgeDatesInRange.length === observeEdgeDates.length && firstObserveAttempt(pathname)) {
+        return sendJson(response, 504, { detail: 'Synthetic latency timeout. Retry to recover.' })
+      }
+      const dates = observeEdge ? edgeDatesInRange : [
+        url.searchParams.get('starting_date') || '2026-11-17', url.searchParams.get('ending_date') || '2026-11-18'
+      ]
+      const zero = observeScenario === 2 || (observeEdge && edgeActiveDays === 0)
       const missing = observeScenario === 1
       return sendJson(response, 200, {
-        window_days: 2, updated_at: '2026-12-09T00:00:00Z', runs_count: zero ? 0 : 4,
+        window_days: observeEdge ? dates.length : 2, updated_at: '2026-12-09T00:00:00Z',
+        runs_count: observeEdge ? edgeActiveDays * 4 : (zero ? 0 : 4),
         ...(missing ? {} : { avg_duration_ms: zero ? 0 : 1200, median_duration_ms: zero ? 0 : 1000,
           p95_duration_ms: zero ? 0 : 2200, max_duration_ms: zero ? 0 : 2500,
           avg_time_to_first_token_ms: zero ? 0 : 120, p95_time_to_first_token_ms: zero ? 0 : 220,
           avg_model_call_ms: zero ? 0 : 600, p95_model_call_ms: zero ? 0 : 900 }),
-        metrics: [...new Set(dates)].map((date, index) => ({
-          date, runs_count: zero ? 0 : 2,
-          ...(!missing || index === 0 ? { median_duration_ms: zero ? 0 : 1000, p95_duration_ms: zero ? 0 : 2200 } : {})
-        }))
+        metrics: [...new Set(dates)].map((date, index) => {
+          if (observeEdge && date === observeEdgeZeroDate) return { date, runs_count: 0 }
+          const variation = observeEdge ? observeEdgeDates.indexOf(date) * 50 : 0
+          return {
+            date, runs_count: zero ? 0 : (observeEdge ? 4 : 2),
+            ...(!missing || index === 0 ? { median_duration_ms: zero ? 0 : 1000 + variation, p95_duration_ms: zero ? 0 : 2200 - variation } : {})
+          }
+        })
       })
     }
-    if (observeScenario >= 0 && ['runs', 'sessions', 'tokens', 'models'].includes(metric)) {
+    if (hasObserveScenario && ['runs', 'sessions', 'tokens', 'models'].includes(metric)) {
       const zero = observeScenario === 2
       const missing = observeScenario === 1
-      const days = url.searchParams.get('starting_date') === url.searchParams.get('ending_date') ? 1 : 2
+      const singleDay = url.searchParams.get('starting_date') === url.searchParams.get('ending_date')
+      const days = observeEdge ? edgeActiveDays : (singleDay ? 1 : 2)
       const runCount = zero ? 0 : days * 4
       const sessionCount = zero ? 0 : days * 3
       const tokenCount = zero ? 0 : days * 400
       if (metric === 'runs') return sendJson(response, 200, {
-        ...common, total_runs: runCount, ...(missing ? {} : { success_rate: zero ? 0 : 75 }),
+        ...common, total_runs: runCount, ...(missing ? {} : { success_rate: zero || observeEdge ? 0 : 75 }),
         previous_total_runs: 0, change_percent: zero ? 0 : 100, metrics: []
       })
       if (metric === 'sessions') return sendJson(response, 200, {

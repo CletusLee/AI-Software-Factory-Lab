@@ -45,7 +45,9 @@
 - 內建評測沿用 `view=observability&observability_view=evals` 及既有 `eval_*`／`db_id`。兩側實驗選擇沿用 `experiment_a`／`experiment_b`。新子頁或案例欄位先核對 URL allowlist 並驗舊網址。Trace 外連需要回應的 `trace_url`。AgentOS Run 連結以可驗證的 `component_type`、`component_id`、`session_id`、`agno_run_id` 及可確定的 DB 範圍建立。只有 trace 的 review-gate 案例仍可查看 trace。
 - 各讀取沿現有同源 proxy 與認證流程。成功空陣列、401、403、查無 ID 或 scope、422 參數錯誤、配置相關 503 及暫時性失敗按實際路由與回應處理。跨頁只帶必要識別和篩選。憑證及內容留在各自既有的處理範圍。局部 Retry 以目前的 scope 重查相關區塊。
 
-### Observe（Traces 與 Metrics）前端投影與防呆契約（2026-12-10 原型定案，待實作）
+### Observe（Traces 與 Metrics）前端投影與防呆契約（2026-12-11 已實作）
+
+本輪 Traces 與 Metrics 使用原有唯讀 GET 並統一套用 15 秒逾時與取消。隔離環境已驗精確 Trace、局部重試與 Metrics 邊界。正式原生 Traces 成功回傳空集合，原生 Trace 與外部 Langfuse 的正向實際對應仍待資料。詳見[驗收證據](agent-ui-verification-evidence.md#2026-12-11observe-工作台與窄版驗收)。
 
 本節對應 [agent-ui-ux-prototype.html](agent-ui-ux-prototype.html) 與[能力計畫 UX-08A～08D](agent-ui-capability-plan.md#2026-12-10-observe-metrics-與-traces-ux-精進規格)。**無需新增或修改任何 AgentOS 後端路由**；所有資料皆來自現有 3.2.1 唯讀 GET 端點與 `agent-ui-delivery/src/types/os.ts` 型別。
 
