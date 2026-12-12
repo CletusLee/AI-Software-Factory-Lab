@@ -60,6 +60,10 @@ The repository includes three independent implementations of the shared AI Softw
 | Agno + Grafana Tempo | Independent Agno AgentOS POC; OpenTelemetry OTLP/HTTP to Tempo; Grafana Explore | `Set-Location pocs/agno-tempo; docker compose -p agno-factory-tempo build agentos backstage agent-ui; docker compose -p agno-factory-tempo up -d` | AgentOS `:7877`, Agent UI `:3010`, LibreChat `:3090`, Backstage `:7107`, Grafana `:3002`, report `:7878/report` | [Agno + Tempo POC README](pocs/agno-tempo/README.md) |
 | CrewAI | CrewAI API; optional Langfuse observability | `Set-Location pocs/crewai; docker compose up -d --build crewai-api` | API `:7790`; optional LibreChat `:3081`, Backstage `:7008`, Langfuse `:3002` | [CrewAI POC README](pocs/crewai/README.md) |
 
+### Standalone Agent UI for Agno 3.2.1
+
+To connect your own AgentOS, start with the [standalone Agent UI quick start](https://github.com/CletusLee/agent-ui#quick-start). The [verified frontend revision](https://github.com/CletusLee/agent-ui/tree/d89af7198e7c7dde01a28084534cd640595814fd) supports public and Bearer connections without this Lab or a backend patch. See the [native test results](pocs/agno/docs/agent-ui-verification-evidence.md#native-agentos-verification) and the [next phase of capability-aware UI work](pocs/agno/docs/agent-ui-capability-plan.md#capability-aware-ui-scope).
+
 ### Switch between two local AgentOS instances
 
 Use the [dual AgentOS guide](pocs/agno/README.md#two-local-agentos-instances) to run two APIs with separate sessions on one PostgreSQL server. The optional secondary uses one worker capped at 0.75 CPU and 768 MiB. Open the [Agent UI Control Plane](https://github.com/CletusLee/agent-ui#switch-between-two-live-agentos-instances) and import [the tested connection profiles](pocs/agno/docs/agentos-connections.json). The primary used port 7787 during verification. The Compose default is 7777.

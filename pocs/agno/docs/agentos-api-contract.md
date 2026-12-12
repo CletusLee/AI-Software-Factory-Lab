@@ -1,5 +1,84 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+## Capability-Aware UI API
+
+2026-12-12（台灣）｜**前端契約草案，尚未實作或驗收。** [能力計畫](agent-ui-capability-plan.md#capability-aware-ui-scope) · [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [驗收證據](agent-ui-verification-evidence.md#capability-aware-ui-verification)
+
+CAP-01～CAP-10 為 P0，CAP-11 為 P1。本階段沿用 [原生直連與選用擴充](#native-agentos-api) 和 [CP-00 認證與隔離](#cp-00-api)。所有判定都在前端完成，無須修改 AgentOS、加裝 SDK 或提供新的能力端點。
+
+### CAP-01、CAP-02　能力登錄與證據來源
+
+以功能、操作與適用範圍為單位記錄能力。每筆保留狀態、原因代碼、證據來源（方法與路徑範本或設定欄位）、HTTP 狀態碼、檢查時間及能否重試。清單、單筆、執行與管理權限分開判斷。讀得到 Agent 清單，仍須等使用者實際送出 Chat 才能確認該次模型執行結果。
+
+| 能力 | 優先採用的證據 | 判定範圍 |
+| --- | --- | --- |
+| 連線與部署 | 既有 `GET /health`、`/info`、`/config` | 前兩者只供診斷。沿用可讀且格式有效的設定作為啟用條件，公開服務須明確選擇免 Token。 |
+| Agents、Teams、Workflows | 設定摘要及 `/agents`、`/teams`、`/workflows` 的實際 GET | 同一範圍以有效的即時清單為準。詳情欄位缺漏只影響依賴該欄位的內容。 |
+| Sessions、Runs | `session.dbs`、`/sessions`、`/sessions/{session_id}/run-previews`、`/sessions/{session_id}/runs/{run_id}` | 依 DB、元件類型及資源 ID 核對。缺少比較所需的識別欄位，僅停用該筆比較。 |
+| Data、Observe | 各自的設定及 `/memories`、`/learnings`、`/knowledge/config`、`/traces`、`/metrics`、`/eval-runs` | 沿用各功能原有的 DB、資料表與查詢條件。單一來源失敗不影響其他資料集。 |
+| Operations、System | `/approvals`、`/schedules`、`/queue/stats`、`/queue/jobs`、`/registry` | 依部署與實際操作分開判斷。原生 3.2.1 範例的路徑清單未列出上述兩條 Queue 路由。佇列統計可讀也不保證工作清單可讀。 |
+
+優先重用連線檢查與工作區正常讀取的結果。若需補充路由證據，可按需讀取同一服務的 `GET /openapi.json`，比對方法和路徑範本。規格列出路由只代表有宣告，無法證明已配置、已授權或能成功執行。規格缺項、無法讀取或版本不明時保留未知，不阻擋原生頁面。不得依伺服器名稱或版本號推斷功能。
+
+### CAP-03　狀態與判定規則
+
+| 狀態 | 證據與處理 |
+| --- | --- |
+| Unknown | 尚無足夠證據、可選設定欄位缺漏或宣告互相矛盾。保留按需確認途徑。 |
+| Checking | 同一範圍已有讀取進行中，重用該請求。取消時回復仍有效的先前判定，否則回到 Unknown。 |
+| Available | 目標操作成功且回應符合該版契約。合法空陣列或空分頁為可用但目前無資料。 |
+| Unsupported | 僅採信適用於當前服務與操作、明確表示不支援的可靠宣告。單筆 404 僅表示該筆未找到，單次清單 404 也不足以永久停用功能。 |
+| Not Configured | 該版本的設定或可辨識的結構化回應明示必要資源未配置。不得從空集合、缺欄位或 HTTP 503 單獨推定。 |
+| Restricted | HTTP 403 限制該資源或操作，保留原因及其他可用來源。 |
+| Error | 逾時、網路失敗、未能辨識的 5xx、格式錯誤等讀取失敗。提供局部重試，不回填零值。 |
+
+HTTP 401 交由認證流程處理，只撤銷與請求相符的憑證版本。公開模式提示需要認證。不得改以其他帳號或連線重送。重新認證後重新判定該連線的能力。
+
+### CAP-04～CAP-07　導覽、工作區、請求控制與替代操作
+
+- **CAP-04、CAP-05**　自動模式下隱藏確認不支援的專屬入口、分頁及卡片。只有所有適用子功能均確認不支援或屬未啟用的選用擴充，才隱藏父入口。未配置、受限與暫時失敗保留各自說明。舊連結顯示限制與可用去處。
+- **CAP-06**　已確認不支援的操作停止一般請求。未知能力只在有需要時使用既有唯讀 GET，不全站掃描、不送出測試寫入、不以建立 Run 或操作排程驗證能力。讀取沿用 15 秒逾時，禁止自動重送執行。
+- **CAP-07**　七類 `/factory/*` 沿用下方選用端點對照。未勾選時隱藏專屬功能且零請求，這是使用者選項，不能當成伺服器不支援的證據。即使規格列出擴充也不自動開啟。擴充缺失或緩慢時保留原生詳情、流程圖、手動輸入及評估。歷史不可用時保留可用的即時對話。
+
+### CAP-08～CAP-11　診斷、隔離、相容性與顯示偏好
+
+- **CAP-08**　System → Capabilities 讀取上述前端狀態。Re-check 只重新確認所選範圍的有效宣告及必要唯讀來源，沿用擴充開關。僅揭露去識別化的證據，不記錄 Token、完整請求、原始回應、提示詞或私人資料。
+- **CAP-09**　以連線 ID、正規化目標、使用者與憑證版本、功能及操作區隔狀態，依需要再區分 DB 與資源。切換、改址、換帳號或 Token、偵測版本變動及手動重查時，取消失效請求並拒收舊結果。不得讓遲到的成功或 401 改寫新連線。Direct 與 Mock 隔離。
+- **CAP-10**　依版本、配置、權限核對實際請求、狀態轉移及應為零的請求。將原生服務、選用擴充與攔截故障的證據分開。路徑清單只供比對，不能取代實際執行與串流事件驗收。
+- **CAP-11（P1）**　Automatic、Show all、Developer mode 只改變呈現與診斷細節。顯示更多入口不授予權限、不開啟擴充、不觸發額外掃描，也不能繞過請求控制。
+
+## Native AgentOS API
+
+2026-12-12（台灣）｜**Agent UI 獨立開源相容性，原生 3.2.1 基線已實作，擴充與比較驗收範圍見下文。** [能力計畫](agent-ui-capability-plan.md#native-agentos-scope) · [實作紀錄](agent-ui-implementation-log.md#native-agentos-implementation) · [驗收證據](agent-ui-verification-evidence.md#native-agentos-verification)
+
+**3.2.1 實測邊界**　前端 `d89af71`，原生 SQLite 範例的 [106 條路徑](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-paths.txt) 與 [權限矩陣](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-agentos.md)。其他版本未測。
+
+- GET /health 回 200、status，/info 回 200、agno_version、os_id、auth_mode。兩者作為診斷，公開讀取。啟用 security_key 時未帶 Bearer 讀 /config 及元件資源回 401，正確憑證回 200。公開服務由使用者勾選免 Token，仍以 /config 成功才啟用。要求至少一項元件清單或 session.dbs 陣列，缺少可選傳回值不代表零筆。
+- 三類目錄為未分頁陣列，各項以唯一字串 id 選取。清單與連線檢查摘要不同時顯示提示並採用當前清單。側欄切頁清除舊元件與 run/session 選取，明確深連結保留目的頁合法欄位。
+- 預設不探測擴充。使用者逐項宣告後才讀取，成功只代表當次資料可用。未宣告為未知，404 僅代表該資源未找到，403 為受限。401 只清除相符連線版本的憑證，公開模式則要求認證。15 秒逾時、5xx 和格式錯誤可重試。修改目標或認證時中止前版查詢，不快取錯誤為永久缺失。
+- Chat 以 multipart POST /agents/{id}/runs 或 /teams/{id}/runs 傳 message 和 stream=true。Workflow 以表單 POST /workflows/{id}/runs 傳 message、stream=true、background=false。依序核對 RunCompleted、TeamRunCompleted 或 WorkflowCompleted，Team 和 Workflow 的內層 RunCompleted 不能代表根執行結束。讀取 /sessions、/sessions/{id}/runs、/sessions/{id}/run-previews 和 /sessions/{id}/runs/{run_id} 時依類型與 db_id 定位。3.2.1 範例部分詳情不回 session_id，缺少比較識別條件時不推定一致。觀測與擴充實驗資料分開授權。
+
+以下保留選用端點對照及完整驗收條件。
+
+**選用契約**　以下是待核對的前端行為，不代表所有 Agno 版本都提供相同路由。原生指目標 AgentOS 自身公開的 API。擴充指同一服務另行提供的選用端點。舊補丁僅涉及表中前三列，其他列是獨立能力。
+
+| 選用 GET 端點 | 額外資料 | 缺少時的預期行為 |
+| --- | --- | --- |
+| `/factory/agents/{id}` | 分組、摘要、設計輸入輸出、原始指令、Skills 與版本 | 用 `/agents/{id}` 顯示有提供的角色、模型、工具及執行時指令。保留原生對話。 |
+| `/factory/teams/{id}` | 成員補充說明、團隊定義與版本 | 用 `/teams/{id}` 顯示可見成員與執行時設定。未提供成員時不推定為空。 |
+| `/factory/workflows/{id}` | 擴充步驟樹、版本、元件反向引用 | 用 `/workflows/{id}` 可解析的步驟繪圖，標明來源。資料不足時說明限制，不推斷沒有引用。 |
+| `/factory/revision` | 定義版本 | 隱藏選用版本欄位，保留原生服務版本與健康狀態。 |
+| `/factory/catalog` | Skills 目錄與引用 | 保留原生工具、模型及可讀的技能資料，不填造空目錄。 |
+| `/factory/work-items` | 工單與情境選單 | 保留手動輸入、預覽與後端支援的執行方式。 |
+| `/factory/experiments/runs` 及 `/{dataset}/{run}` 明細 | Langfuse 實驗 A/B 比較 | 僅限制該比較功能。原生 Traces、Metrics、Evaluations 與 Runs 比較分開判定。 |
+
+- [x] **UI-NATIVE.01**　用實際版本的路由與回應核對 `/health`、`/info`、`/config` 的認證、必要欄位與缺值行為。區分未啟用認證、缺少憑證及權限不足。連線成立不代表模型可用。
+- [x] **UI-NATIVE.02**　核對 `/agents`、`/teams`、`/workflows` 的清單格式、分頁、詳情 ID 與有效選取。記錄 `/config` 摘要和清單不一致時的取值與提示，避免跨類型共用 ID。
+- [x] **UI-NATIVE.03**　定義支援、未支援、未知與受限的判定依據。優先使用可用的能力宣告或明確設定；缺少宣告時維持原生模式。禁止用寫入探測、背景掃描或伺服器名稱猜測。能力狀態依連線、目標與憑證版本隔離。
+- [ ] **UI-NATIVE.04**　逐列確認上述回應與替代行為。沿用 [CP-00](#cp-00-api) 的認證規則。401 處理相符憑證，403 表示該來源受限，單筆 404 不足以判定整類端點缺失。逾時、5xx、格式錯誤需可局部重試，不永久停用或回填零值。
+- [ ] **UI-NATIVE.05**　依版本補齊 Chat、Workflow 執行、Session、Run 與觀測讀取的最小請求、串流事件及結束狀態。用相同案例驗證有無擴充時的原生請求一致，失敗不得自動重送執行或切換服務。
+- [x] **UI-NATIVE.06**　將已驗證的版本、端點、認證、權限、必要資料、替代行為及證據連結整理成公開對照表。原生支援、選用擴充與未測項目分列。
+
 ## CP Mock API
 
 2026-12-12（台灣）｜**前端隔離規則已通過本機合成測試與正式建置反向檢查。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [實作紀錄](agent-ui-implementation-log.md#cp-mock-implementation) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification)

@@ -1,5 +1,73 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## Capability-Aware UI Verification
+
+2026-12-12（台灣）｜**能力感知驗收計畫，CAP-01～CAP-11 尚未實作、未測。** [能力計畫](agent-ui-capability-plan.md#capability-aware-ui-scope) · [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+
+下方 [Native AgentOS 實測](#native-agentos-verification) 的 `d89af71` 是改版前基線。既有的擴充開關與成功執行紀錄只供比對。每項 CAP 都要在實作後重跑，分開記錄真實直連、測試攔截和 Mock 結果。
+
+### CAP 測試環境矩陣
+
+| 環境 | 測試配置與對照 | 必查結果 |
+| --- | --- | --- |
+| A1 最小原生 | 僅一個 Agent，無資料庫，模型可用 | 可即時對話。檢查歷史功能的設定提示，重整後不宣稱已保存對話。 |
+| A2 原生元件 | Agent、Team、Workflow，另測其中一類清單成功回傳空陣列 | 進入目錄、對話及流程圖。空清單仍有入口。 |
+| A3 SQLite、A4 PostgreSQL | 分別建立可辨識的 Session 與 Run | 重開 Session，核對 DB、元件、Session、Run ID。缺少必要識別欄位時停用比較，保留詳情。 |
+| A5 Knowledge、A6 觀測 | 分別啟用 Knowledge、Traces 和 Metrics，另測 Memory、Evaluations 有資料與無資料 | 逐項核對 Data、Observe 分頁，確認其中一項失敗時其他來源仍可讀。 |
+| B 部分擴充、C 完整擴充 | B 只啟用 catalog，C 七類全開，再逐一撤除 | B 僅新增 Skills。C 核對每項擴充內容及降級結果，保留原生功能。 |
+| D 權限受限 | 同網址切換可讀及受限身分，另模擬過期憑證 | 403 限制單一來源，401 只處理相符的認證。 |
+| E 離線與故障 | 斷線再恢復，另注入個別慢回應、逾時、5xx 和錯誤格式 | 可局部重試，服務恢復後能重新判定。不可把暫時錯誤記為永久不支援。 |
+| V 版本差異 | 以 3.2.1 為對照，重跑目標穩定版及前一支援版，記錄實際版號 | 逐版比對路由、欄位、認證、串流結束事件和畫面。缺少環境的版本列為未測。 |
+
+### P0 驗收清單
+
+- [ ] **CAP-01　能力清單**　對照各工作區列出能力、資料來源及使用它的入口。逐項切換單一能力，檢查側欄、分頁、卡片、搜尋、操作按鈕及請求判斷一致。原生 Evaluations 與擴充實驗比較應獨立。
+- [ ] **CAP-02　能力探索**　清空測試設定後連線，分別記錄首次載入、開啟功能、重新檢查的請求。核對 `/health`、`/info`、`/config` 與可選的 `/openapi.json`。停用 OpenAPI 或省略欄位後，無其他證據的能力維持 Unknown，仍可開啟有證據的功能。不得掃描所有路由或用寫入測試能力。
+- [ ] **CAP-03　狀態判斷**　延遲讀取並記錄 Unknown → Checking → 結果。成功空陣列為 Available，明確未配置為 Not Configured，確認不支援才是 Unsupported。另測 Restricted、Error、重新認證及重試恢復。單筆 404 不得停用整類功能。
+- [ ] **CAP-04　動態導覽**　逐一確認 Workflows、Runs、Teams 和 Skills 的入口。Data 或 Observe 尚有可用子項時保留父入口，排除未選用的擴充後，全部確認不支援才隱藏。從目前頁面移除入口後檢查鍵盤焦點、返回與前進。
+- [ ] **CAP-05　動態工作區**　讓 Overview 與 Operations 的 Approvals、Queue、Schedules 分別回傳空清單、受限或確認不支援。只有成功讀取且確認筆數為零時才顯示零筆。隱藏卡片後檢查桌面及 375 px 的重新排列與操作可達性。
+- [ ] **CAP-06　請求控制**　在 A 組逐頁瀏覽、搜尋、重整及開啟儲存檢視。預設 `/factory/*` 請求數為 0。確認某功能不支援後，重複進出頁面不送該功能的資料請求。擷取每次手動提交與失敗後的 POST 次數，確認沒有自動重送執行。
+- [ ] **CAP-07　替代操作**　開啟無法使用的舊深連結，核對原因和可返回的入口。缺少擴充時實際操作原生元件詳情、流程圖、手動執行、Tools、Models 及原生觀測。失去儲存或比較能力時仍可使用其餘可用功能。
+- [ ] **CAP-08　能力檢視**　在 System → Capabilities 核對目前連線、版本、各狀態筆數、證據來源、原因及最後確認時間。變更伺服器設定後執行 Re-check，比對更新前後的畫面與請求。診斷內容不得顯示憑證或原始回應。
+- [ ] **CAP-09　多連線隔離**　在 A → B → C → A 切換時刻意延遲舊請求，另測改址、換 Token、換使用者及同址升級後重新檢查。遲到的成功或 401 都不能改寫新連線的狀態、資料或認證。比對搜尋結果、選單及診斷頁。
+- [ ] **CAP-10　相容性回歸**　按矩陣記錄各環境、版本及案例結果。原生直連涵蓋開發與正式建置、公開及 Bearer 連線、桌面與 375 px、鍵盤操作。核對 Agent、Team、Workflow 的串流根結束事件與歷史紀錄，另跑 Direct／Mock 隔離測試。
+
+### P1 驗收清單
+
+- [ ] **CAP-11　Feature Visibility**　在同一組能力資料下切換 Automatic、Show all、Developer mode。核對自動隱藏、顯示停用原因、提供去識別化診斷三種差異。切換顯示偏好不能授予權限、啟用未選擴充或解除請求限制。
+
+### CAP 證據回填
+
+每個案例記錄任務編號、環境代號、日期、前端 commit／建置、AgentOS 實際版本、認證類型、資料前提、操作、預期與實際結果。附狀態轉換、去識別化的 HTTP 方法／路徑範本／狀態碼／次數、畫面或測試報告連結。若有攔截，列明攔截路徑與注入結果。只保留必要欄位，排除 Token、認證標頭、提示詞及私人資料。
+
+結果逐項標為通過、失敗、受阻或未測。缺資料、服務、權限或版本時寫明原因，保留未勾選。只有該項必要案例具備對應證據時才勾選。
+
+## Native AgentOS Verification
+
+2026-12-12（台灣）｜**Agent UI 獨立開源相容性，原生 3.2.1 基線已實作，擴充與比較驗收範圍見下文。** [能力計畫](agent-ui-capability-plan.md#native-agentos-scope) · [實作紀錄](agent-ui-implementation-log.md#native-agentos-implementation) · [API 契約](agentos-api-contract.md#native-agentos-api)
+
+**實測報告**　獨立前端 `d89af71`，Node 22.17.0、pnpm 9.15.5、Next 15.5.18、Chrome 159、Python 3.12.16、Agno 3.2.1。日期為 2026-12-12（台灣）。[重跑方式](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-agentos.md#repeat-the-browser-checks) · [原生路徑](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-paths.txt) · [桌面流程圖](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/screenshots/native-workflow.png) · [375 px 目錄](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/screenshots/native-mobile.png)
+
+- **.01 通過**　乾淨 clone 安裝 518 個鎖定套件，套入本次前端來源後啟動、建置。以現有 Docker 映像的 Python 套件執行獨立範例，沒有載入 Lab app 或套補丁。原生 A 有 106 條 OpenAPI 路徑，沒有 factory。3214 → 7814 使用 Bearer，3215 → 7815 使用公開存取。重整後重新選擇認證並開啟 Writer 書籤成功。未另從空白 Python 環境下載套件。
+- **.02 通過主要案例**　舊版 `3b09175` 首次進 Agents 只有 health、info、config，畫面為 0，Workflow 返回後錯送 /agents/draft。修正後 GET /agents、/teams、/workflows 各一筆，分別為 writer、editors、draft。測過成員、返回、瀏覽器歷史、重整及切換。攔截 /teams 回 503 後可重試，回 [] 顯示空集合。
+- **.03 原生通過**　正式版原生階段記錄 114 個請求，十個工作區全程無 /factory/，沒有 Authorization。另以瀏覽器攔截建立 B（只開 catalog）及 C（七類全開），再切回 A。延遲擴充 2.5 秒時，2 秒內見到原生步驟，之後顯示擴充步驟。改址、換憑證的全部排列未逐一重跑。
+- **.04 部分通過**　模擬 /factory/agents/alpha 依序回 403、404、503、錯誤結構、超過 15 秒及成功，重試可恢復。401 撤銷相符連線。實際 7787 服務有 26 Agent、3 Team、2 Workflow。該服務未允許 3215 的 CORS，另以測試攔截轉送唯讀 GET，七類真實回應均成功，不能視為 C 直連驗收。首次測試關閉時工具錯誤輸出曾顯示本機 Token，已改用不輸出認證標頭的測試方式重跑，未將該值寫進交付檔。各端點逐一缺失矩陣尚未全測。
+- **.05 執行通過，比較受阻**　SQLite 搭配 OpenAI 相容模型。正式版各一次 POST，Workflow `8f4420cc-de5f-4703-adf7-3cf6aeefced8`、Agent `b47607af-9b64-48c2-b626-c144d993a3cb`、Team `0551b820-47d5-4ac7-bace-9cd59c0cc92c` 均收到對應完成事件。Agent 與 Team 重開 Session 並回讀相同 Run ID。實測搜尋 Writer、Operations、儲存 Runs 檢視、同一連線擷取 A/B 設定快照。Agent 和 Workflow 詳情缺 session_id，Compare runs 維持停用。未驗證跨實例差異及所有觀測資料集。375 px 搜尋和 Tab 通過，沒有水平溢出。
+- **.06 文件與封裝通過**　兩張截圖使用範例資料。確認上游授權、相關文件相對路徑、ZIP CRC 和 265 個檔案，排除 .env、node_modules、.next、.git。
+
+`pnpm install --frozen-lockfile`、`pnpm build` 通過，Direct 來源 144 檔、產物 87 檔，build `GwXoVirFtBWX8Y36ppUeP`。`node --experimental-strip-types --test tests/*.test.mjs` 66/66。分別以 `node tests/native-browser.mjs` 搭配 `--faults`、`--production --runs --faults`、`--production --workspaces` 通過。另在較早的本次建置執行 `node tests/control-browser-check.mjs --manual --port 3215`，1440 和 375 px Direct／Mock 隔離、503 單次提交與 CSP 通過。臨時服務已停止。
+
+**證據狀態**　以下保留完整目標，部分通過的項目保持未勾選。每次測試記錄日期、前端 commit／建置、AgentOS 版本、認證與權限類型、資料前提、操作、預期與實際結果、去識別化的請求摘要和畫面。結果分為通過、失敗、受阻、未測。不得保存 Token、原始提示詞或私人資料。
+
+**環境**　A 為真實未修改的 AgentOS，沒有 `/factory/*`；B 僅開部分擴充，例如只有 catalog；C 有完整擴充。模擬故障另列，標明哪些端點由測試攔截。模型、資料或權限不足的案例列為受阻，不勾選通過。
+
+- [x] **UI-NATIVE.01**　在沒有 Lab 檔案及服務的環境從 README 安裝，分別以開發和正式模式連 A。確認 Direct 連線、設定讀取、重整與重新認證。記錄伺服器路由清單和瀏覽器請求，證明不需要補丁、代理或模擬回應。
+- [x] **UI-NATIVE.02**　在 A 首次連線後直接進 Agents，再測 Workflows → Agents → Teams → 成員 → 返回、重整深連結及切換連線。核對清單 ID／筆數與同權限 API 一致，沒有把 Workflow ID 送到 Agent 路由。另測成功空陣列、讀取失敗和遲到回應。
+- [ ] **UI-NATIVE.03**　在 A 遍歷十個工作區，核對預設請求中沒有 `/factory/*`。切到 B、C 再回 A，換 Token 或改址後重測。確認不沿用舊能力、資料或權限；擴充慢回應或失敗不阻塞原生內容。
+- [ ] **UI-NATIVE.04**　分別測三個詳情端點缺失、其餘擴充逐項缺失及全部缺失。核對原生 Agent／Team 詳情、流程圖、手動訊息與原生觀測仍可用。分別注入 401、403、單筆 404、5xx、逾時和無效格式，檢查提示與重試範圍。C 仍能呈現擴充資料。
+- [ ] **UI-NATIVE.05**　在 A 實測 Agent／Team Chat 串流、Workflow 手動執行、Session 重開及 Runs 詳情，核對 Run ID 和結束狀態。按已配置能力檢查 Overview、Tools、Data、Observe、System、Operations、搜尋、儲存檢視及兩種比較。補測桌面與 375 px、鍵盤操作及模擬資料隔離。保留測試報告與代表性截圖。
+- [ ] **UI-NATIVE.06**　以新使用者身分只照獨立前端文件走完範例。逐列對照版本、功能、端點、限制及證據，檢查公開圖片來源、連結與授權。只有經真實原生環境通過的項目可標示為已驗證。
+
 ## CP Mock Verification
 
 2026-12-12（台灣）｜**CP-MOCK.01～.04 已在同一份前端工作目錄完成示範、停機、正式建置及反向驗收。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [實作紀錄與版本](agent-ui-implementation-log.md#cp-mock-implementation) · [API 契約](agentos-api-contract.md#cp-mock-api)

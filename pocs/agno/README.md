@@ -1,5 +1,13 @@
 # Agno AI Factory local POC
 
+## Standalone Agent UI · 2026-12-12
+
+The [standalone frontend](https://github.com/CletusLee/agent-ui#quick-start) was tested at `d89af71` with an unmodified Agno 3.2.1 runtime. Follow the [native example](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-agentos.md) to run Writer, Editors and Draft with SQLite. Choose **Connect without a token** for a public server or supply its AgentOS token. Leave **Optional /factory endpoints** unchecked for native use. For a Factory deployment, enable only the routes it provides.
+
+The standalone checkout and the [Compose UI build](Dockerfile.ui) use different sources. The Compose build still applies the Lab patch to a pinned frontend revision. Use the standalone checkout to reproduce the [native verification](docs/agent-ui-verification-evidence.md#native-agentos-verification), including streaming and session history. Run comparison requires a verifiable session ID.
+
+**Planned work** covers capability discovery, adaptive navigation, request controls and diagnostics (CAP-01 through CAP-10, P0). Display preferences follow as CAP-11 (P1). [Plan](docs/agent-ui-capability-plan.md#capability-aware-ui-scope) · [Implementation notes](docs/agent-ui-implementation-log.md#capability-aware-ui-implementation) · [Acceptance matrix](docs/agent-ui-verification-evidence.md#capability-aware-ui-verification) · [API contract](docs/agentos-api-contract.md#capability-aware-ui-api)
+
 ## Agent UI Control Plane · 2026-12-12
 
 [Run two live AgentOS instances](#two-local-agentos-instances) · [Import the tested profiles](docs/agentos-connections.json) · [View the live checks](#live-verification-on-2026-12-12)

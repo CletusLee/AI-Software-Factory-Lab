@@ -1,5 +1,79 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+## Capability-Aware UI Scope
+
+2026-12-12（台灣）｜**下一階段規劃，尚未實作或驗收。** [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [驗收證據](agent-ui-verification-evidence.md#capability-aware-ui-verification) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+
+**目標**　同一份 Agent UI 連接不同 AgentOS 時，使用者能直接操作可用功能，並查到其他功能缺少的條件。以 [原生 3.2.1 基線](#native-agentos-scope) 的獨立前端 `d89af71` 為起點。現有七類 Factory 擴充已可逐項選用，本階段要讓原生功能也共用一致的判斷與呈現。維持純前端直連，無須修改 AgentOS、安裝補丁或部署其他服務。Metadata Service、Extension SDK 與 Provider Framework 另案處理。
+
+### P0 第一階段　辨識目前連線的能力
+
+- [ ] **CAP-01　統一能力清單（Capability Registry）**　列出 Agents、Teams、Workflows、Sessions、Memory、Knowledge、Traces、Metrics、Evaluations、Approvals、Schedules、Durable Queue 和七類選用擴充。記錄各項對應的操作、資料來源、必要條件、受影響的入口及替代操作。清單讀取、執行、歷史與比較分開判斷。
+- [ ] **CAP-02　能力探索（Capability Discovery）**　沿用連線檢查的 `/health`、`/info`、`/config`，必要時參考可讀的 `/openapi.json` 與使用者實際觸發的 GET。只查需要的能力，避免連線時掃描全部路由。不可用寫入或模型執行探測。未啟用的擴充不發請求。
+- [ ] **CAP-03　能力狀態管理（Capability State Management）**　統一以下七種狀態、證據、檢查時間和失效規則。認證失效由連線層處理。擴充是否啟用是使用者的設定，不能當作伺服器不支援的證據。
+
+| 狀態 | 使用者看到的結果 |
+| --- | --- |
+| Available 可用 | 正常操作。成功的空清單顯示「尚無資料」，保留入口。 |
+| Unsupported 確認不支援 | 自動模式隱藏專屬入口。舊連結及診斷頁仍能查明原因。 |
+| Not Configured 尚未設定 | 說明缺少的配置，提供設定方向及可用替代操作。 |
+| Restricted 權限受限 | 說明存取限制，只停用受影響的操作。 |
+| Error 讀取失敗 | 保留原因與局部重試，其他內容繼續顯示。 |
+| Unknown 證據不足 | 保留入口，待使用時確認。無法讀取 OpenAPI 或單筆 404 不代表整類功能缺失。 |
+| Checking 檢查中 | 顯示載入進度，避免重複請求，不阻塞其他功能。 |
+
+### P0 第二階段　依能力呈現與控制請求
+
+- [ ] **CAP-04　動態導覽（Dynamic Navigation）**　同步調整桌面側欄、窄版導覽、分頁及全域搜尋入口。未選用的擴充不參與父入口判定，其餘子功能均確認不支援時才隱藏整個工作區。始終保留連線管理和能力診斷入口。選取失效時將鍵盤焦點移至有效位置。
+- [ ] **CAP-05　動態工作區（Dynamic Workspace）**　依下表逐區調整卡片、篩選器、操作與提示。隱藏後重新排列版面，避免留白、誤報零值或讓單一來源的錯誤蓋住整頁。
+- [ ] **CAP-06　請求控制（API Request Guard）**　導覽、預載、重新整理、搜尋、還原檢視及背景輪詢共用判斷。確認不支援或未啟用的功能不送出一般請求。重新檢查只更新必要的唯讀證據，不重送執行。
+
+| 工作區 | 預期行為舉例 |
+| --- | --- |
+| Overview、Control Plane | Approvals、Schedules 和 Queue 分別控制。其一故障時保留健康狀態、可用卡片與 Connections。 |
+| Chat、Agents、Tools | 個別控制 Agent 和 Team 模式、歷史、模型、工具與 Skills。未註冊元件時保留空清單。 |
+| Workflows、Runs | 原生圖、手動執行、歷史、詳情與比較各自判斷。缺少核對欄位時只停用比較。 |
+| Data、Observe | 分開判斷 Memory、Knowledge、Traces、Metrics、Evaluations 與 Langfuse A/B。保留可用分頁。 |
+| System | 保留部署資訊和能力檢視，依設定顯示版本與管理功能。 |
+
+### P0 第三階段　替代操作與連線隔離
+
+- [ ] **CAP-07　功能降級（Graceful Degradation）**　缺少擴充定義時顯示原生詳情與流程圖，缺工單時保留手動輸入，缺儲存時保留後端可用的即時對話。書籤、瀏覽器歷史及儲存檢視指向不可用功能時說明原因與可行路徑，不代選其他資源或自動啟動執行。
+- [ ] **CAP-09　多連線隔離（Multi-Connection Isolation）**　依連線、目標網址及認證版本隔離結果。切換連線、改址、換 Token 或使用者、偵測版本改變及手動重查時，更新受影響的判斷。取消過期請求並忽略遲到回應。Direct 與 Mock 維持隔離。
+
+### P0 第四及第五階段　能力診斷與交付
+
+- [ ] **CAP-08　能力檢視（Capability Inspector）**　在 System → Capabilities 顯示目前連線、Agno 版本、各狀態數量、功能名稱、判定來源、最近檢查時間、原因與建議操作。提供 Re-check，讓使用者能查出入口消失的原因。診斷內容不得顯示憑證或私人資料。
+- [ ] **CAP-10　相容性回歸（Compatibility Testing）**　依[驗收矩陣](agent-ui-verification-evidence.md#capability-aware-ui-verification)涵蓋最小實例、原生完整元件、SQLite、PostgreSQL、Knowledge、可觀測性、部分及完整擴充、受限帳號、離線及跨版本。先驗證真實 3.2.1，再逐版記錄。模擬故障結果與實機結果分列。
+
+### P1 第六階段　顯示偏好
+
+- [ ] **CAP-11　功能顯示偏好（Feature Visibility）**　在 Settings → Feature Visibility 提供預設 Automatic、Show all、Developer mode。後兩者可顯示停用項目及原因，開發者模式另列去識別化的 API 路徑與判定依據。任何模式都不得放寬權限、開啟未授權擴充或繞過請求控制。
+
+**P0 完成條件**　CAP-01～CAP-10 各有前端版本、測試環境、重現步驟、實際畫面及去識別化請求證據。桌面與 375 px 均可操作，包含鍵盤導覽、切換連線與重新檢查。未測、受阻和失敗分開列出。先前 UI-NATIVE 的通過紀錄只供比較，CAP-11 獨立驗收。
+
+## Native AgentOS Scope
+
+2026-12-12（台灣）｜**Agent UI 獨立開源相容性，原生 3.2.1 基線已實作，擴充與比較驗收範圍見下文。** [實作紀錄](agent-ui-implementation-log.md#native-agentos-implementation) · [驗收證據](agent-ui-verification-evidence.md#native-agentos-verification) · [API 契約](agentos-api-contract.md#native-agentos-api)
+
+實作版本為獨立前端 `d89af71`。在 Agno 3.2.1 測過公開及 Bearer 直連，其他版本未測。交付 [README](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/README.md)、[原生相容性矩陣](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/docs/native-agentos.md) 與 [Python 範例](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/examples/native.py)。以下勾選代表實作交付，完整驗收範圍以驗收證據逐項為準。
+
+**目標**　使用者只需取得 Agent UI 原始碼並連接自己的 AgentOS，就能使用該伺服器提供的原生功能。無須下載 Lab、安裝補丁或提供 `/factory/*`。先以未擴充的 Agno 3.2.1 建立可重現基線，其他版本按實測結果列出，不能以單一版本代表全部版本。
+
+### P0 原生使用流程
+
+- [x] **UI-NATIVE.01　建立獨立基線**　從乾淨的前端 checkout 安裝、啟動及正式建置。準備只有原生 API 的真實 AgentOS，包含可識別的 Agent、Team、Workflow 與可驗證的測試資料。記錄最低設定、認證方式、CORS、模型及儲存需求，區分必要條件與個別功能選項。
+- [x] **UI-NATIVE.02　修正目錄與跨頁選取**　先重現直連後目錄顯示 0 筆、Workflow ID 被當成 Agent ID 的問題。確認清單載入、錯誤及成功空集合能分辨。切換頁面、元件類型、連線或瀏覽器歷史時，只保留目標範圍有效的選取，保護有效深連結。
+- [x] **UI-NATIVE.03　原生資料優先與能力判斷**　逐項判斷目前連線可用的能力。原生清單、詳情、工作流程圖及手動執行不等待擴充服務。純原生環境預設不主動掃描 `/factory/*`。保留可明確啟用擴充的途徑，支援僅有部分端點的伺服器。
+
+### P1 功能呈現與開源交付
+
+- [ ] **UI-NATIVE.04　調整選用功能**　依[契約對照表](agentos-api-contract.md#native-agentos-api)處理舊補丁三個詳情端點及其餘擴充。確認未支援時隱藏專用入口，直接開啟舊連結時說明限制。權限不足或暫時失敗要保留原因，不能冒充未支援或無資料。
+- [ ] **UI-NATIVE.05　建立回歸測試**　自動化原生、部分擴充、完整擴充及跨連線切換案例。依[驗收清單](agent-ui-verification-evidence.md#native-agentos-verification)驗證各工作區，涵蓋實際對話、執行、歷史紀錄、失敗處理與窄版操作。
+- [x] **UI-NATIVE.06　公開相容性說明**　在獨立前端 README 和相關文件提供最小啟動流程、版本與功能矩陣、所需權限、替代操作及常見錯誤。使用通用資料及截圖，保留 Agno 上游來源和 MIT 授權，避免要求安裝特定實驗專案。
+
+**完成條件**　每項都要有對應版本、驗收結果與證據。原生基線必須獨立通過，擴充環境成功或 Mock 測試均不能取代。未驗證功能明列限制。
+
 ## CP Mock Scope
 
 2026-12-12（台灣）｜**離線示範與直連隔離已交付至 `agent-ui-delivery`，本機前端驗收通過。** [HTML 對照](agent-ui-control-plane-prototype.html#control) · [實作紀錄](agent-ui-implementation-log.md#cp-mock-implementation) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification) · [API 契約](agentos-api-contract.md#cp-mock-api)

@@ -2,6 +2,73 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## Capability-Aware UI Implementation
+
+2026-12-12（台灣）｜**能力感知介面接手計畫，CAP-01～CAP-11 均未實作、未驗收。** [能力計畫](agent-ui-capability-plan.md#capability-aware-ui-scope) · [驗收證據](agent-ui-verification-evidence.md#capability-aware-ui-verification) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+
+**接手基線**　獨立前端 `d89af71` 已支援原生 Agno 3.2.1 直連與七項手動擴充。現有 `src/hooks/useExtension.ts` 只判斷目前連線是否已啟用該項，無法據此得知端點是否存在、使用者能否讀取或伺服器是否已配置。各工作區仍各自處理原生功能缺值與錯誤。下列變更限定於獨立前端，沿用 [Native 基線](#native-agentos-implementation)，不要求修改 AgentOS 或先部署 Metadata Service、SDK。路徑相對於 `agent-ui-delivery/`。
+
+### P0 實作順序與分工
+
+**第一階段　統一判斷依據**
+
+- [ ] **CAP-01　能力清單**　從 `src/api/routes.ts`、`src/api/os.ts` 和各工作區呼叫點盤點原生與選用能力。為每項登記資料來源、讀取與執行的差別、所屬入口及替代操作。將使用者是否啟用擴充與後端實際狀態分開。
+- [ ] **CAP-02　能力探索**　沿用 `src/control/checks.ts` 的 health、info、config 結果。需要時才讀取可用的 OpenAPI 宣告，並重用使用者開啟功能時的 GET 結果。合併同一範圍的重複讀取，禁止寫入探測、全站掃描及預設探測 `/factory/*`。
+- [ ] **CAP-03　狀態管理**　在 `src/store.ts` 與獨立判斷函式集中管理 Unknown、Checking、Available、Unsupported、Not Configured、Restricted、Error，記下來源、時間與安全原因。先寫狀態轉換測試，涵蓋成功空集合、401 重新認證、403 受限、單筆 404、宣告缺漏、逾時與恢復。資訊不足保留 Unknown。
+
+**第二階段　用同一份能力狀態控制畫面與請求**
+
+- [ ] **CAP-04　動態導覽**　同步 `src/components/chat/Sidebar/Sidebar.tsx`、`src/app/page.tsx`、`src/control/workspaceRoutes.ts` 與全域搜尋。桌面及窄版共用規則，排除未選用的擴充後，所有子能力均確認不支援時才隱藏父入口，保留連線管理與診斷入口。
+- [ ] **CAP-05　動態工作區**　從 Overview 卡片、Agents／Teams、Data、Observe、System、Operations 各區塊開始，逐項套用顯示、停用、設定說明與重試規則。隱藏後重新排列版面，空清單保留空狀態，單項失敗不阻塞其他來源。
+- [ ] **CAP-06　請求控制**　在 `src/api/os.ts` 的對應呼叫與資料載入 hook 共用請求條件，覆蓋初始載入、背景更新及搜尋。已確認不支援或未選用的擴充不發請求，未知能力允許按需讀取。保留 `src/control/transport.ts` 的目標與身分檢查，不自動重送執行。
+
+**第三階段　替代操作與連線隔離**
+
+- [ ] **CAP-07　功能降級**　沿用原生詳情、原生流程圖、手動訊息、Tools／Models、原生觀測及單筆 Run 檢視。檢查深連結、書籤、儲存檢視與瀏覽器返回，說明缺少的能力並提供有效去處。無歷史儲存時保留可用的即時 Chat。
+- [ ] **CAP-09　多連線隔離**　沿用 `commitConnections`、連線版本與取消訊號，依連線、目標及認證版本隔離。切換連線、改址、換 Token／使用者、偵測版本變更或手動重查時，取消或捨棄過期結果，重新確認當前能力。不得將 Token 當成索引或寫入診斷資料。
+
+**第四階段　能力診斷**
+
+- [ ] **CAP-08　能力檢視**　在 `src/components/system/SystemExplorer.tsx` 加入 System → Capabilities，列出當前連線、版本、狀態統計、判斷來源、原因、確認時間與 Re-check。重查只更新目標範圍的唯讀結果，不展開原始回應、憑證或提示詞。
+
+**第五階段　相容性回歸**
+
+- [ ] **CAP-10　相容性測試**　擴充 `tests/native-browser.mjs`、路由與狀態單元測試，搭配 `examples/native.py` 建立最小配置、不同儲存與觀測、部分／完整擴充、權限、離線及跨版本案例。分別記錄真實服務與攔截測試，保留 Direct／Mock 隔離檢查。
+
+### P1 使用者偏好
+
+- [ ] **CAP-11　Feature Visibility**　P0 規則穩定後再加入 Settings → Feature Visibility。Automatic 預設依狀態顯示，Show all 保留入口並說明限制，Developer mode 補充去識別化的路徑與診斷。切換偏好只影響呈現，不開啟擴充、不擴大權限或觸發額外掃描。
+
+**交接方式**　CAP-01 定稿後，探索與狀態測試可平行準備。狀態介面穩定後，導覽、工作區與請求控制可分工。每項完成時補上前端 commit、變更檔案、執行指令、環境與驗收連結，受阻項目保留未勾選。下一步先從 CAP-01 盤點能力與既有呼叫位置。
+
+## Native AgentOS Implementation
+
+2026-12-12（台灣）｜**Agent UI 獨立開源相容性，原生 3.2.1 基線已實作，擴充與比較驗收範圍見下文。** [能力計畫](agent-ui-capability-plan.md#native-agentos-scope) · [驗收證據](agent-ui-verification-evidence.md#native-agentos-verification) · [API 契約](agentos-api-contract.md#native-agentos-api)
+
+獨立前端 `3b09175` → `d89af71`，正式 build `GwXoVirFtBWX8Y36ppUeP`。本機驗收時在工作區根目錄產生 `agent-ui-d89af71.zip`，以 git archive 匯出，不依賴父專案。
+
+| 工作 | 變更與結果 |
+| --- | --- |
+| .01 | 本機獨立 clone，以 pnpm 9.15.5 安裝鎖檔。以 [native.py](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/examples/native.py) 建立原生服務。Editor、checks、transport 與 store 支援明確選擇公開存取，仍須通過 config。 |
+| .02 | 在舊版重現目錄為零和 /agents/draft。AgentExplorer 依類型獨立讀取，在頁面離開及連線失效時中止，失敗可重試。workspaceRoutes 隔離側欄導覽和明確深連結，並修正跨頁 run_id。 |
+| .03 | Connection 加入七項可選設定，useExtension 只讀當前已通過檢查的連線。切換版本重建工作區，網址變更清除選項，重整不保存。WorkflowExplorer 分離清單、版本、執行時及擴充定義的請求。 |
+| .04 | ComponentDetails、ToolsExplorer、WorkflowRunLauncher、Overview、SystemExplorer、ObservabilityExplorer 分別控制入口與替代內容。讀取失敗保留狀態。375 px 下調整標題與動作按鈕換行。 |
+| .05 | 新增 [Chrome 測試](https://github.com/CletusLee/agent-ui/blob/d89af7198e7c7dde01a28084534cd640595814fd/tests/native-browser.mjs) 和 workspace-routes 單元測試。原生執行與歷史通過，Run 比較因識別欄位不足受阻。 |
+| .06 | 更新 README、測試與 Workflow 說明，新增權限與版本矩陣、路徑清單、兩張本機範例截圖。保留上游 Agno MIT，核對本機連結與封裝。 |
+
+原始問題紀錄與工作分解如下。
+
+**接手位置**　獨立前端目前為 `3b09175`。先前以合成資料驗證過缺少擴充定義時可顯示原生工作流程圖。另一次既有部署曾出現 API 有 26 個 Agent 而 UI 顯示 0 筆，以及從 Workflows 轉到 Agents 後請求 `/agents/continuous-improvement` 的現象。該部署未確認與此版一致，兩項均已在舊版重現，與缺少補丁無關。
+
+以下路徑相對於獨立前端。下列為原訂順序，成果見上表。
+
+- [x] **UI-NATIVE.01**　先記錄乾淨 checkout、Node／pnpm、AgentOS 版本、測試資料與啟動方式。列出原生環境實際公開的路由和設定，保存首次連線的基準結果。
+- [x] **UI-NATIVE.02**　從 `src/hooks/useChatActions.ts`、`src/store.ts`、`src/control/workspaceRoutes.ts`、`src/components/factory/AgentExplorer.tsx` 追查初始清單與跨頁 ID。先記錄失敗案例，再驗證修正後的請求與畫面。
+- [x] **UI-NATIVE.03**　盤點 `src/api/routes.ts`、`src/api/os.ts` 與呼叫端，記錄能力資訊來源、未知狀態、重新探測條件及失效時機。區分原生與選用資料的載入生命週期。
+- [x] **UI-NATIVE.04**　逐頁檢查 ComponentDetails、WorkflowExplorer、WorkflowRunLauncher、ToolsExplorer、Overview、SystemExplorer 和 ExperimentComparePanel。逐項記下原生替代內容、條件式顯示及錯誤處理。
+- [x] **UI-NATIVE.05**　將可重現案例加入前端測試，分開記錄真實原生、擴充與模擬故障結果。整合檢查包含開發與正式模式，保留既有 Direct／Mock 隔離。
+- [x] **UI-NATIVE.06**　依實測更新前端文件並核對範例、圖片、連結和授權。回填本節每項的 commit、變更範圍、驗證指令、結果與剩餘限制，再同步能力計畫的勾選狀態。
+
 ## CP Mock Implementation
 
 2026-12-12（台灣）｜**CP-MOCK.01～.04 已在獨立前端完成並通過本機驗收。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification) · [API 契約](agentos-api-contract.md#cp-mock-api)
