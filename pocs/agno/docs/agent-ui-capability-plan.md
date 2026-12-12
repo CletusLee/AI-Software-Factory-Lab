@@ -1,5 +1,99 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+## CP Mock Scope
+
+2026-12-12（台灣）｜**離線示範與直連隔離已交付至 `agent-ui-delivery`，本機前端驗收通過。** [HTML 對照](agent-ui-control-plane-prototype.html#control) · [實作紀錄](agent-ui-implementation-log.md#cp-mock-implementation) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification) · [API 契約](agentos-api-contract.md#cp-mock-api)
+
+使用者只需看頁首就知道訊息會送到哪裡。日常開發與正式版都直連，只有開發者主動啟動離線示範才使用合成資料。HTML 的兩側皆為示意，「並排對照／正式版／Mock 版」與同步預覽只存在於設計稿。
+
+- [x] **CP-MOCK.01　分開啟動**　保留 `pnpm dev` 與 `pnpm build` → `pnpm start` 的直連方式（預設 3000）。新增開發專用的 `pnpm dev:mock`，限本機獨立副本（3198）。正式版沒有模擬開關，連線失敗就顯示失敗。無須另設測試環境、AgentOS、代理或資料庫。
+- [x] **CP-MOCK.02　辨認來源**　依[來源詳情](screenshots/agent-ui-source-comparison.jpg)，一般頁首顯示 Direct 與實際狀態，可查看目標和上次檢查。模擬頁常駐橘色 `MOCK DEVELOPMENT MODE` 與 `Simulated`，明示不會送到 AgentOS 或模型。切頁、換連線、窄螢幕仍能辨認。
+- [x] **CP-MOCK.03　離線試用**　對照[首次啟動](agent-ui-control-plane-prototype.html#first)與 [Chat](agent-ui-control-plane-prototype.html#chat)。直連空清單引導新增或匯入。Mock 預載五筆範例，可用 `Reset examples` 還原，用 `Test scenarios` 切換正常、缺憑證、401、403 或離線。只用合成身分，不收真 Token。示範回覆標示 `SIMULATED` 並結束等待。
+- [x] **CP-MOCK.04　防止誤入**　交付前先跑 Mock，再從同一份前端建置並啟動正式版，確認沒有攔截器、範例或失敗後的模擬回覆。把兩種啟動方式與辨識提示各寫入 POC、Agent UI README。任一隔離檢查失敗即不交付。
+
+[桌機示範](screenshots/cp-mock-1440.jpg) · [375 px 示範](screenshots/cp-mock-375.jpg) · [模擬 Chat](screenshots/cp-mock-chat-375.jpg) · [正式建置與失敗測試](agent-ui-verification-evidence.md#cp-mock-verification)。本次使用本機建置與隔離瀏覽器，未呼叫實機 AgentOS 或模型，未更新 Docker 映像。
+
+## CP Frontend Scope
+
+2026-12-12（台灣）｜**三項唯讀功能已在 `agent-ui-delivery` 完成，九項均通過隔離前端驗收。** 見[離線原型](agent-ui-control-plane-prototype.html#control)的「功能規劃 · 3 項」及同號的[實作紀錄](agent-ui-implementation-log.md#cp-frontend-implementation) · [驗收案例](agent-ui-verification-evidence.md#cp-frontend-verification) · [API 契約](agentos-api-contract.md#cp-frontend-api)。
+
+值班人員先找出 Software Delivery 失敗的 Run 052，再與成功的 048 比較，最後核對 UAT 與 PROD 的設定。編號依這條查證路徑排列，兩筆 Run 都是示例。沿用已交付的 [CP-00](#cp-00-scope)，不變更[原有分期](agent-ui-control-plane-plan.md#分階段交付與驗收)。僅使用既有 AgentOS 唯讀介面與瀏覽器，無新增 API、服務、資料庫或管理寫入。
+
+### Operations Center
+
+- [x] **CP-OPS.01　營運來源與範圍**　在 Control Plane → Operations 既有待審、佇列及排程上方加入「需要處理」。整合選定 DB 的近期失敗／暫停執行與部署可見的管理資料。各來源顯示範圍、更新時間、缺值與獨立重試。
+- [x] **CP-OPS.02　分流與排序**　依事件類型篩選，按嚴重度或等待時間排序。展開可見判斷依據。分開呈現執行失敗、待審、排隊、排程失敗與來源讀取失敗。暫停不代表待審，各類筆數不相加為事故數。
+- [x] **CP-OPS.03　追查與返回**　待審或失敗事件可回查精確 Run 與相關 Trace。多 DB 有歧義先選擇，證據不足則顯示原因。同一範圍返回清單保留篩選、排序、頁次、位置與焦點。
+
+### Run Compare
+
+- [x] **CP-RUN.01　選擇基準**　從 Runs → Run details → Compare runs 把目前執行設為 B，手選同一連線、DB、元件類型與 ID 的另一筆 A。首條路徑用同一 Workflow 的兩筆執行，可跨 Session。標明兩側身分，允許更換基準及退出回到原 Run。
+- [x] **CP-RUN.02　結果與差額**　並列狀態、耗時、Token 用量和 B − A。逐項標明缺值或單位不明。提供工具呼叫、錯誤與可公開輸入輸出的對照，不重新執行模型或工具。
+- [x] **CP-RUN.03　步驟與 Trace**　比較巢狀步驟的結果與耗時，分列僅一側存在及無法配對的項目。兩側各自連回原 Run 和相符的 Trace，無資料時保留另一側可讀內容。
+
+### Configuration Diff
+
+- [x] **CP-DIFF.01　手動擷取快照**　在 Control Plane 增設 Configuration Diff 分頁。先明確保留 A，再依既有流程切換連線擷取 B。標明來源、環境、擷取時間及涵蓋範圍。只保留兩份當頁記憶體內的允許欄位，可逐份清除。
+- [x] **CP-DIFF.02　設定比較**　以元件類型與 ID 對齊 Agent、Team、Workflow。比較模型、工具、成員與步驟關聯，區分相同、不同、單側可見和無法確認。顯示資料缺口，不把權限差異當作刪除。
+- [x] **CP-DIFF.03　影響範圍**　從差異工具反查各側有證據的 Agent、Team 與 Workflow，顯示引用路徑與未涵蓋範圍。缺乏歷史版本證據時，只呈現當前設定差異，不推定歷史 Run 的失敗原因。
+
+**驗收範圍**　ChatGPT 內建瀏覽器已跑完桌機和 375 px 的 052 → 048 → UAT／PROD 路徑。三項功能使用現有 GET。未連接實機或更動部署，實際 125% 縮放未驗。
+
+## Global Search and Saved Views Scope
+
+2026-12-12（台灣）｜**六項前端功能已完成並通過隔離驗收。** 在[原型](agent-ui-control-plane-prototype.html#control)展開「Global Search & Saved Views」。同號對照見[實作紀錄](agent-ui-implementation-log.md#global-search-and-saved-views-implementation) · [驗收案例](agent-ui-verification-evidence.md#global-search-and-saved-views-verification) · [API 契約](agentos-api-contract.md#global-search-and-saved-views-api)。
+
+值班人員可把常用的失敗篩選存成「驗證失敗」，下次由任一工作區找回。搜尋只涵蓋目前連線可見且已載入的資料，檢視保存在這個瀏覽器。沿用既有 AgentOS 讀取能力，不新增搜尋服務、後端 API 或跨裝置同步。
+
+### Global Search
+
+- [x] **CP-SEARCH.01　全站搜尋入口**　共用頁首提供 Search 與窄版圖示，支援 Ctrl + K／⌘ K。空白時提供工作區、已釘選檢視和本次連線最近造訪的入口。鍵盤可移動、開啟、取消並還原焦點，不干擾表單、中文輸入或對話框。
+- [x] **CP-SEARCH.02　可見範圍內搜尋**　依名稱或 ID 分組搜尋 Agent、Team、Workflow、Tool、Skill、Model、已載入的 Session／Run／Trace 識別及本機檢視。顯示來源、適用的 DB 與識別資訊以區分同名結果。區分未載入、受限和目前範圍無相符結果。
+- [x] **CP-SEARCH.03　精確定位**　選擇結果後進入原工作區。貼上 Run ID 或 Trace ID 可選擇精確查詢，識別不完整時先補選範圍。找不到時保留原因，不改開最新紀錄。沿用原有草稿與串流離開提示，不從搜尋執行管理動作。
+
+### Saved Views
+
+- [x] **CP-VIEW.01　命名儲存**　從 Runs、Observe → Traces／Metrics 選取 Save view，預覽名稱、連線、DB、會保存和會排除的條件。區分固定日期與相對時間。Runs 的狀態與日期篩選只適用於選定的 Session。
+- [x] **CP-VIEW.02　本機管理**　My views 支援釘選、取消釘選、改名、更新條件與確認刪除。重名不覆蓋。重新整理後保留非機密偏好，裝置儲存不可用時提示僅本頁有效。搜尋和清單使用同一份檢視。
+- [x] **CP-VIEW.03　重新套用與分享**　核對目前連線、DB 及元件後，從第一頁重新查詢最新資料。失效條件提示修正，不自動改用其他環境。只為可安全重建的條件提供查詢連結，開啟連結不匯入本機檢視。
+
+**驗收範圍**　已在桌機與 375 px 走完儲存 → 釘選 → 跨工作區搜尋 → 重新套用 → 返回。合成與實機範圍分列於驗收證據。另見[問題及複驗紀錄](agent-ui-regression-log.md)。
+
+## CP-00 Scope
+
+2026-12-12（台灣）｜**多組 AgentOS 連線管理**。本節是 CP-00 的交付清單。[產品規劃](agent-ui-control-plane-plan.md#cp-00-多組連線管理)說明分期，[第一版 HTML](agent-ui-control-plane-prototype.html)與[桌面截圖](screenshots/agent-ui-control-plane-prototype.png)示範互動。正式外觀沿用目前 Agent UI。下方 F01～F17、UX-00～09 與較早的 Token 紀錄保留原驗收範圍。
+
+**本期只交付前端。** 使用現有前端技術，在一個瀏覽器分頁管理多組 AgentOS，無需 UI 後端、代理、資料庫或常駐程序。原型與前端測試使用合成資料，離線時仍可管理連線。正式 UI 只向使用者指定、瀏覽器可達的既有 AgentOS 直連。未配置、不可達或不允許跨來源時，仍能管理本機清單，畫面顯示限制。實機抽查獨立記錄，不阻擋本期結案。
+
+**2026-12-12 交付結果**　CP-00.01～.11 已通過[前端合成驗收](agent-ui-verification-evidence.md#cp-00-verification)，[實作版本與範圍](agent-ui-implementation-log.md#cp-00-implementation)及[契約](agentos-api-contract.md#cp-00-api)已同步。查看[實際連線清單](screenshots/control-connections.jpg)及[唯讀營運頁](screenshots/control-operations.jpg)。新增[匯入預覽](screenshots/control-import.jpg)與[手機加密匯出](screenshots/control-export-mobile.jpg)。本次僅交付前端 checkout，既有 Docker 映像仍是先前版本。
+
+### AI 接手順序
+
+1. 從下方第一個未完成的編號開始，先查[實作紀錄](agent-ui-implementation-log.md#cp-00-implementation)同號項。如果程式已完成，只補缺少的契約或驗收證據。遇到阻塞記下原因，繼續不受影響的項目。
+2. 涉及保存、請求或切換時，先核對[API 契約](agentos-api-contract.md#cp-00-api)列出的適用編號。畫面採原型的操作語意，網路、授權與錯誤以契約和實測為準。發現矛盾時記錄差異與影響，未確認的能力維持未勾。
+3. 實作後在[驗收證據](agent-ui-verification-evidence.md#cp-00-verification)執行同號案例，登記版本、環境與結果。**只有同號實作、適用契約與驗收都有證據，才勾本頁該項。** 修改影響既有證據時重開受影響項，保留舊紀錄。只有 .09 通過才能宣告 CP-00 已交付。
+
+### 功能與完成條件
+
+- [x] **原型基準**　已交付離線 HTML 與示意圖。五筆範例、`Use demo token`、`Reset demo`、預設登入、模擬回應與簡化工作區均限原型。正式版開啟真實工作區，無設定時顯示新增入口。
+- [x] **CP-00.01 連線資料與憑證**　可管理多組具名連線，任一時刻最多一組作用中。每組有獨立 ID、環境、目標及當頁 Token。同址不同身分仍分開。重整或另開分頁只恢復非機密設定，補輸入要用的那一組即可。
+- [x] **CP-00.02 瀏覽器直連**　輸入每台 AgentOS 的基底網址，送出前顯示實際目標。直連保留主機、埠號與路徑，更改目標先解除舊憑證。不自動轉送本機代理，不要求使用者另設伺服器。
+- [x] **CP-00.03 Connection checks**　只測指定草稿或清單項目。分列 Health、Runtime、Configuration 的檢查結果、時間及重試。`Connected` 限作用中且已驗證可讀，`Available` 指其他連線上次可讀。可達、尚未測試、需 Token、權限不足與無法連線各自可辨，不背景輪詢全部環境。
+- [x] **CP-00.04 Connections**　清單有名稱／網址、環境、上次狀態、Token 狀態、檢查時間、操作。可按名稱或 URL 搜尋、篩選環境、清除篩選。空清單引導新增。點名稱只改下方檢查對象。更多選單可編輯、重測、更換或清除 Token、移除。清除全部 Token 保留設定。移除作用中項目後不自動選下一台。
+  - [x] **新增與編輯面板**　`Add AgentOS` 提供名稱（可由主機預填）、LOCAL／DEV／UAT／PROD、基底 URL、遮罩 Token。支援 `Test connection`、`Cancel`、`Save`、`Save & switch` 與使用中項目的 `Save changes`。空 Token 可存待補設定。編輯原目標時留白保留原值，明確清除才移除。取消草稿不改已存項目。
+- [x] **CP-00.05 切換與隔離**　任何工作區均可 A → B → A，原分頁內無須重貼有效 Token。切換保留工作區，重設舊 DB、Session、Run、Trace、附件、游標與詳情。正式環境、未送草稿及執行中串流要顯示目標與影響，取消則保留原狀。確認離開只中斷本機收聽。測試失敗不改作用中連線。
+- [x] **CP-00.06 導覽與快速切換**　保留九個工作區、Overview 預設與舊書籤。在 Observe & Operate 的 System 後新增 Control Plane，含 Connections 與 Operations。頁首選擇器顯示當前名稱與環境，展開顯示網址、狀態、Add AgentOS、Manage connections。側欄 AgentOS／Auth Token 與頁首操作同一組連線。
+- [x] **CP-00.07 Operations 唯讀摘要**　只呈現作用中部署與現有來源可證實的待審、排隊、排程履歷。沿用 Overview、System 與 Runs 詳情，有完整身分才開啟指定 Run 及其 Trace。未連線時提供選擇或補 Token 入口。各來源可獨立失敗。
+- [x] **CP-00.08 版面、鍵盤與回歸**　沿用英文標籤、深色側欄、淺色工作區、窄版圖示列。清單窄版改單欄，編輯面板全寬。鍵盤可完成主要操作。原九個工作區在換環境後仍能安全使用。
+- [x] **CP-00.09 純前端交付**　以隔離的瀏覽器測試完成 .01～.08，核對前端版本、變更清單、檢查命令、畫面與證據連結。在沒有 AgentOS、代理或 Docker 的環境仍能執行清單管理與模擬驗收。明列哪些只經模擬，不能宣稱已實機連線或部署。
+
+- [x] **CP-00.10　匯入與匯出連線**　在 Connections 提供 Import 和 Export，空清單也可匯入。預設匯出所有已存連線的非機密 JSON。使用者可明確選擇用密碼加密整份備份，帶走當頁已輸入的 Token。還原時先在本機預覽名稱、環境、實際目標及各筆處理方式，確認後才合併。支援重整後一次補回多筆憑證。保留現有設定、有效憑證、同址不同身分及作用中環境。無自動連線、切換或覆寫。格式與合併規則依[契約](agentos-api-contract.md#cp-00-api)。[離線原型](agent-ui-control-plane-prototype.html)提供不含 Token 的 JSON 往返。
+- [x] **CP-00.11　啟動相容性**　重現並處理瀏覽器擴充功能在 hydration 前加入的 `body[data-feedly-mini="yes"]`。不得停用其他 hydration 或 Next.js 錯誤提示。
+
+**留待後續**　完整靜態匯出、部署方式調整、伺服器代管憑證、組織權限、跨環境彙整與管理寫入均不列入本期。詳見[後續分期](agent-ui-control-plane-plan.md#分階段交付與驗收)。本頁 CP-00 範圍優先於該提案較早的部署規劃。產品參考見[比較研究](agent-ui-control-plane-research.md)。
+
+## F01～F17 與 UX 既有基準
+
 規劃與契約基準更新日期為 2026-12-09（台灣時間）。本文件以 `pocs/agno` 的 Agno **3.2.1** Docker 部署為基準。目標是讓使用者在 Agent UI 找到已部署元件、理解設定，並從元件追到實際執行與證據。
 
 `[x]` 表示該條設計已定案、工作已完成或驗收已有證據，依條目所寫的範圍判定。`[ ]` 表示該條仍有實作或驗收待辦。F01～F17 與各階段的主項在整項交付後打勾，已完成的部分列在下方子項。升級前的驗收保留版本標記，3.2.1 的覆驗範圍以[新版驗收證據](agent-ui-verification-evidence.md#agno-321-ui-verification)為準。

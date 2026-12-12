@@ -1,5 +1,100 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+## CP Mock API
+
+2026-12-12（台灣）｜**前端隔離規則已通過本機合成測試與正式建置反向檢查。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [實作紀錄](agent-ui-implementation-log.md#cp-mock-implementation) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification)
+
+沿用 [CP-00 直連與匯入契約](#cp-00-api)。不新增 AgentOS 端點、請求標頭、模式欄位或檔案版本。[原型兩側](agent-ui-control-plane-prototype.html#control)的 ID、HTTP 狀態和對話均為示意。
+
+- [x] **CP-MOCK.01　來源固定**　一般開發與正式建置只用直連。只有開發者明確啟動的獨立副本可載入攔截器。不得用 `NODE_ENV=development`、公開環境變數、網址參數、埠號、LOCAL／DEV／UAT／PROD、儲存值或匯入檔切換。連線 JSON v1 欄位維持原規格，拒絕額外的 `mock`、`mode` 等欄位。
+- [x] **CP-MOCK.02　狀態有依據**　Direct 描述送出方式。只有作用中目標目前憑證的 `GET /config` 可讀且結構有效才標示 Connected。詳情重用 `GET /health`、`GET /info`、`GET /config` 最近結果，不額外輪詢。服務 ID 只取 `GET /info` 已取得的可公開 `os_id`，缺值、無效字串或疑似回顯憑證時顯示 Unknown。一般受保護資源回 401 會撤銷憑證，不為 `/config` 補造 401 或檢查時間。Mock 顯示 Simulated／Sample ID，網址只是標籤。兩者均不宣稱已驗證模型可回覆。
+- [x] **CP-MOCK.03　示範留在本機**　示範身分、回覆和失敗情境只在副本內生效，與直連連線、Token、備份及檢視隔離。只讓 Next 的同源靜態檔和頁面導覽交由原生 `fetch` 讀取。未定義的業務請求回報不支援，不放行到外部。手動 Agent Chat 在本機依序產生 `RunStarted`、`RunContent`、`RunCompleted` 並關閉串流。失敗須停止等待，對真實 AgentOS 與模型的請求數均為 0。
+- [x] **CP-MOCK.04　錯誤不切換來源**　直連 Chat 的 `POST /agents/{agent_id}/runs` 只送到該連線的目標。401、403、404、5xx、逾時、離線、無效回應或串流中斷都沿用原錯誤處理。不得改送測試服務、合成成功事件或填入範例資料。正式頁面與打包資源不得引用或提供攔截腳本。`pnpm check:direct --url http://127.0.0.1:3000` 會比對建置 ID、檢查首頁與舊書籤，並要求測試資源全部回 404。
+
+## CP Frontend API
+
+2026-12-12（台灣）｜**九項已由隔離前端核對，未連接實機。** 對照[能力計畫](agent-ui-capability-plan.md#cp-frontend-scope) · [實作紀錄](agent-ui-implementation-log.md#cp-frontend-implementation) · [驗收案例](agent-ui-verification-evidence.md#cp-frontend-verification)。路由見 [3.2.1 OpenAPI](agentos-api-openapi-3.2.1.md)，情境見[原型](agent-ui-control-plane-prototype.html#control)。合成回應只驗證前端處理方式，範例數值不構成實機欄位保證。
+
+**共同邊界**　只對作用中連線使用既有 GET。沿用 [CP-00 API](#cp-00-api) 的目標、憑證版本、15 秒逾時、局部重試與切換隔離。401 只使相符版本失效，403 限制該來源，404 不推定已刪除，503 或逾時不填零。換環境、DB 或選取時取消失效讀取並拒收遲到結果。不得以寫入探測能力，不新增比較端點或背景掃描。
+
+### Operations Center
+
+- [x] **CP-OPS.01**　沿用 Overview 的 `GET /sessions`（選定 `db_id`、`page=1`、`limit=5`、`sort_by=updated_at`、`sort_order=desc`）及 `GET /sessions/{session_id}/run-previews`（`type`、`db_id`）。每個 Session 只取可核對的最新父 Run，標示樣本與讀取失敗。部署範圍另讀 `GET /approvals?status=pending` 的 `meta.total_count`、`GET /queue/stats` 的 `counts.queued` 和 `oldest_queued_age_seconds`、`GET /schedules`。按需讀 `GET /queue/jobs` 和 `GET /schedules/{schedule_id}/runs`。管理來源均不帶 DB 篩選，分頁只代表已載入範圍。
+- [x] **CP-OPS.02**　只把已確認的 Run 或排程執行失敗列為失敗，待審、暫停、排隊另列，來源不可讀單獨提示。嚴重度是前端排序規則，失敗優先於待處理。待審等待時間取本次讀取時間減 `created_at`（epoch 秒），佇列最久等待只用統計值，不套到個別工作。缺值、未來時間及單位不明均為未知，排在有效值後。排程啟用不代表成功，Queue 僅取白名單欄位，排除原始 payload 與錯誤內容。
+- [x] **CP-OPS.03**　依 CP-00.07，以連線、DB、元件類型與 ID、Session、Run 核對 `GET /sessions/{session_id}/runs/{run_id}`。多 DB 缺來源時先選擇，回應識別衝突則停止導覽。排程履歷須符合 `schedule_id`。返回狀態只在相同資料範圍恢復。
+
+### Run Compare
+
+- [x] **CP-RUN.01**　`GET /sessions/{session_id}/runs` 可讀陣列或 `data` 分頁。比較選單使用 `limit=10` 與 `before_run_index`，依 `meta.has_more` 或 `has_more` 及父 Run 的最小 `run_index` 取得較舊頁，向前返回使用已記錄的游標，詳情沿用 `GET /sessions/{session_id}/runs/{run_id}`。A、B 各自核對 `session_id`、`run_id`、對應的 `agent_id`／`team_id`／`workflow_id` 及回傳的 DB（如有）。同一連線版本、DB、元件類型與 ID 才可比較，兩筆完整識別須不同。Workflow 父 Run 使用 `type=workflow`，Session 保留實際儲存類型。缺證據不自選最新紀錄。
+- [x] **CP-RUN.02**　狀態取父 Run 的 `status`。用量取 `metrics.total_tokens`，耗時僅在欄位單位可核對時換算，如 `duration_ms`、`duration_seconds`。兩側同義且數值有效才算 B − A，保留 0，不加總父子耗時。`run_input`、`content`、`tools`、錯誤只顯示允許欄位，不把內容寫入 URL、儲存或日誌。
+- [x] **CP-RUN.03**　沿 `step_results[].steps` 遞迴保留路徑，以可驗證的步驟識別及必要的嘗試次序配對。重名、重試或版本差異導致歧義時標示未配對，不靠陣列位置猜配。從指定側進入 `GET /traces`，帶該側 `db_id`、`session_id`、`run_id`。零筆停止，多筆由使用者選取。
+
+### Configuration Diff
+
+- [x] **CP-DIFF.01**　使用 `view=control&control_tab=configuration-diff`，預設與未知值仍回 Connections。每次手動擷取只讀作用中環境。明確保留的 A 快照可跨正常切換，切換會清空 B，須另行擷取。僅在當頁記憶體保留兩份投影、來源連線 ID／名稱／環境、憑證版本、時間及完整性。排除 Token、原始設定、提示詞、工具參數與 Run 內容。清除快照、來源移除、改址或憑證更換／失效時撤下相應資料，重整後全清。非作用中來源與編輯器沿用原憑證的設定檢查也適用 401 撤銷。不得寫入 Web Storage、IndexedDB、URL、歷史、日誌或 CP-00.10 備份。
+- [x] **CP-DIFF.02**　`GET /config` 取得可見元件摘要。按選定範圍讀 `GET /agents/{agent_id}`、`GET /teams/{team_id}`、`GET /workflows/{workflow_id}`。只比對元件類型與 ID、公開名稱、模型 ID／provider、工具識別、成員 ID、步驟路徑及所引用元件。版本僅採來源明確提供且可核對的值。無序清單忽略排列，Workflow 保留步驟順序。缺欄、讀取失敗或截斷均保留未知，不能以空陣列掩蓋。
+- [x] **CP-DIFF.03**　從各側工具清單、`members`、`steps` 與 `else_steps` 的 Agent／Team 引用建立可驗證的關係。有明確工具 ID 時追查同 ID 的已知使用者。僅有名稱時只在同一元件內對照。名稱衝突或缺識別不合併，僅列所選範圍內可確認的路徑。比較與反查在本機完成，不回讀非作用中環境。未核對歷史定義時不得把快照版本套到歷史 Run。
+
+## Global Search and Saved Views API
+
+2026-12-12（台灣）｜**前端資料與導覽契約已逐項透過合成請求核對。** 同號對照見[能力計畫](agent-ui-capability-plan.md#global-search-and-saved-views-scope) · [實作紀錄](agent-ui-implementation-log.md#global-search-and-saved-views-implementation) · [驗收案例](agent-ui-verification-evidence.md#global-search-and-saved-views-verification)。情境見[原型](agent-ui-control-plane-prototype.html#control)，路由依 [3.2.1 OpenAPI](agentos-api-openapi-3.2.1.md)。沿用 [CP-00 API](#cp-00-api) 的作用中連線、憑證版本、逾時與回應隔離。以下不增加任何服務端路由。
+
+### Global Search
+
+- [x] **CP-SEARCH.01**　開關面板、輸入、移動選取及清空不觸發 AgentOS 請求。搜尋字串與最近入口只留當頁記憶體，不寫入 URL、歷史、儲存或日誌。未連線時僅供本機導覽。選取工作區後由目的頁沿用既有讀取。
+- [x] **CP-SEARCH.02**　索引重用已取得的 `GET /config`、元件與工具目錄摘要、已載入的 Session／Run／Trace 識別與目前可用的本機檢視。以連線版本、適用的 DB、類型和完整識別分隔結果。僅含顯示名稱、必要識別及導覽資訊，不含訊息、原始輸入輸出、提示詞、工具參數或 Token。無逐鍵查詢、背景掃描或跨部署查詢。換 DB 撤下舊 DB 項目，切換連線、換憑證或相關 401 清除舊索引與最近入口。
+- [x] **CP-SEARCH.03**　精確 Run 查詢需有 DB、元件類型與 ID、Session 及 Run，沿用 `GET /sessions/{session_id}/runs/{run_id}` 的 `db_id`、`type` 和回應身分核對。Workflow 父層用 `type=workflow`。精確 Trace 查詢沿用 `GET /traces/{trace_id}`，帶 `db_id` 及已確定的 `run_id`（如有）。精確導覽帶 `exact_record=1`。目的頁重讀時再次核對識別，子 Run、缺必要欄位、衝突 DB 或無法驗證的 Trace 不顯示為命中結果。403、404、逾時分別提示，不擴大查詢或猜配。
+
+### Saved Views
+
+- [x] **CP-VIEW.01**　只保存已驗證的結構化條件。共用 `view`、`db_id`。Runs 可含 `session_type`、`component_id`、`runs_status`、`runs_created_after`、`runs_created_before`。Observe 以 `observability_view` 區分 Traces 的 `trace_status`、Metrics 的 `metrics_start`／`metrics_end` 或相對時間選項。固定日期與相對時間互斥。排除自由文字搜尋、Session／Run／Trace 詳情 ID、頁次、游標、原始 URL 和回應內容。
+- [x] **CP-VIEW.02**　檢視使用獨立的版本化本機結構，包含穩定檢視 ID、非機密名稱、所屬連線 ID、釘選狀態與允許條件。名稱只作純文字。管理操作零遠端請求。不得保存端點、憑證或載入結果，亦不併入 CP-00.10 連線備份。相同網址不同 ID 不共用。改址時產生新連線 ID，改名仍保留 ID。改址或移除來源時撤下舊綁定，換憑證後須重驗可見範圍。未知版本或無效條件不自動套用。
+- [x] **CP-VIEW.03**　依目標工作區白名單重建查詢，清除舊項目選取並從第一頁開始。Runs 選定 Session 後才對 `GET /sessions/{session_id}/runs` 套用狀態及 epoch 秒時間界線。Traces 用 `GET /traces` 的 `status`，Metrics 用 `GET /metrics` 的 `starting_date`、`ending_date`（UTC，含首尾日，近 7 天含當日）。分享只帶可公開的工作區、分頁、狀態與日期條件，不帶本機名稱、檢視 ID、DB、元件 ID、端點或憑證。接收者須先確認目標與必要範圍，無法安全重建時不產生連結。`shared_view=1` 在確認前阻止目的頁掛載。確認後先核對作用中的 `GET /config`，再依白名單重建查詢。`runs_pick`、`catalog_item` 與 `exact_record` 等暫態定位資訊不進入分享及檢視儲存。
+
+## CP-00 API
+
+2026-12-12（台灣）｜**純前端連線契約已通過隔離測試。** 對應[能力計畫](agent-ui-capability-plan.md#cp-00-scope)、[實作步驟](agent-ui-implementation-log.md#cp-00-implementation)與[驗收案例](agent-ui-verification-evidence.md#cp-00-verification)。以下勾選代表前端依契約完成並有同號測試證據。無新增後端路由、資料表、登入服務或部署工作。舊版契約與部署紀錄僅供相容性查閱。
+
+前端 `4a94f0f` 加 2026-12-12 工作目錄修改。以下勾選對應[同號合成結果](agent-ui-verification-evidence.md#cp-00-verification)。.01～.04 由 `migration`、`broken`、`disabled`、`reload`、`main`、`errors` 核對，.05～.08 由 `guards`、`stream`、`ops`、`matrix` 與內建瀏覽器實際操作核對。.09 的版本、命令與邊界見[交接](agent-ui-implementation-log.md#cp-00-implementation)。增補 .10 由 `files` 與原生檔案操作核對，.11 由 `feedly` 與 `hydration-control` 核對。本輪無實機 HTTP 結論。
+
+- [x] **來源核對**　[3.2.1 OpenAPI](agentos-api-openapi-3.2.1.md)列有下方讀取操作。[離線 HTML](agent-ui-control-plane-prototype.html)禁止對外連線，`probe()` 模擬結果。原型的 `200`、`401`、`403` 均非實機回應。
+- [x] **CP-00.01　本機狀態**　連線清單的新增、修改、刪除、選取、搜尋、篩選和清除憑證均由瀏覽器處理。持久化僅允許結構版本、`connections[]` 每筆的 `id / name / environment / baseUrl` 和可空的 `activeId`。ID 穩定、唯一，不能因重新排序、改名或相同 URL 互相覆蓋。舊 `endpoint-storage` 的合法 `selectedEndpoint` 只遷移為未驗證的候選。損壞或禁用儲存時可在本頁繼續，提示重整後不保留。
+  - [x] **分頁記憶體**　Token 逐 ID 綁定已正規化的目標，另存憑證版本、檢查序號及結果。`selectedId` 僅決定檢查詳情。重整後狀態回到待輸入或未測試。`localStorage`、`sessionStorage`、IndexedDB、URL、導覽歷史、一般匯出、錯誤與日誌均不得含 Token。僅 .10 明確選擇的加密備份可攜帶密文。現有事件游標不可含憑證。早期以 `sessionStorage` 保存 Token 的紀錄不適用本期。
+- [x] **CP-00.02　請求目標**　用 URL 解析器驗證完整基底。只接受 HTTPS，開發用 loopback 可為 HTTP，PROD 限 HTTPS。拒絕內嵌帳密、查詢字串、片段與不合法目標。保留協定、主機、非預設埠及基底路徑，移除尾端斜線。例 `https://dev.example.org/os/a/` 的健康路徑是 `https://dev.example.org/os/a/health`。目標不得由分享網址、HTTP 重新導向或舊的 7777 規則替換。
+  - [x] **直連**　瀏覽器只向已確認目標送出請求。受保護讀取按該筆加入 `Authorization: Bearer <token>`，不帶其他環境的 Cookie，不轉往 `/api/agentos` 或 `/api/integrations/status`。CORS、TLS、混合內容或網路問題導致沒有可讀 HTTP 狀態時回報「無法連線」，不捏造狀態碼或改送其他主機。仍可編輯本機設定。
+- [x] **CP-00.03　唯讀測試**　每次僅對指定目標執行下表檢查。每項獨立計時、可取消、15 秒逾時。以實際回應產生狀態及檢查時間。清單不主動輪詢所有環境。重試個別來源只更新該來源。連同下方結果判讀驗證後才勾選。
+
+| 檢查 | 請求與身分 | 最小投影及判定 |
+| --- | --- | --- |
+| Health | `GET /health`，不帶 Token | `status` 為 `ok` 表示健康。HTTP 可達、服務健康與已授權各自判定。 |
+| Runtime | `GET /info`，不帶 Token | 可顯示 `agno_version`、`os_id`、`name`、`auth_mode`。缺欄位顯示未知，不猜版本或使用者身分。 |
+| Configuration | `GET /config`，只帶該筆 Token。未輸入時略過受保護讀取 | 200 且通過結構檢查才標示設定可讀。沿用 `AgentOSConfigSummary` 的元件摘要、`session.dbs[].db_id` 與顯示名稱。檢查卡只顯示狀態，原始設定不落地。 |
+
+**CP-00.03 結果判讀**　作用中且當前版本設定可讀才顯示 Connected，非作用中顯示 Available 與最近檢查時間。其他檢查失敗仍獨立呈現。未測試、無 Token、格式錯誤、取消與逾時均須可辨。200 空清單屬可見資料為空。401 只讓發出請求的相符憑證版本失效，403 保留憑證並標示該來源受限。404 不推論整台缺功能，503 未確認原因前顯示暫時不可用。不得從 health 或測試結果推定寫入權限。
+
+- [x] **CP-00.04　草稿隔離**　測試只讀草稿快照。修改目標或憑證後撤下舊測試結果。改目標不能沿用已存 Token，取消草稿則保留原記錄。Save 不啟用其他連線。刪除、清除此筆或清除全部後，相關進行中請求不得回填憑證與舊結果。
+- [x] **CP-00.05　切換隔離**　請求關聯 `connectionId + baseUrl + credentialVersion + requestId`。工作區另核對作用中連線版本、DB 與資源。即使 A → B → A 或同址換身分，過期成功、失敗、401 和串流事件都不得改寫新狀態。切換、離開、清除只終止本機讀取，不會送出取消、續跑或重送 Run 的請求。
+- [x] **CP-00.06　路由**　`view=control` 預設 Connections，`control_tab=operations` 指向 Operations。未知分頁回 Connections。兩者只影響顯示，不攜帶端點或權杖。返回舊資源連結時，無法確認同一連線就先選擇目標，不得以新的憑證自動查舊資源。
+- [x] **CP-00.07　唯讀營運**　沿用既有讀取。未選定連線或未授權時只提供本機管理與補 Token。可用欄位如下，缺值顯示未知。實際部署缺少某個來源時，其餘來源仍可用。
+
+| 畫面 | 既有操作 | 使用限制 |
+| --- | --- | --- |
+| 待審 | `GET /approvals?status=pending` | 用 `meta.total_count` 與可見記錄，不能把 PAUSED 的 Run 當作待審件。 |
+| 佇列 | `GET /queue/stats`，展開才讀 `GET /queue/jobs` | 用 `counts.queued` 及允許的工作摘要。缺值與 0 分開，不呈現 payload 或原始錯誤。 |
+| 排程 | `GET /schedules`、`GET /schedules/{schedule_id}/runs` | 按需查履歷。排程已啟用不代表執行成功。以上三組來源無 `db_id` 篩選，不能標成所選 DB 合計。 |
+| Run 與 Trace | `GET /sessions/{session_id}/runs/{run_id}`、`GET /traces` | 僅在來源可核對部署、DB、元件、Session、Run 時導覽。多 DB 不明時先選 DB。Workflow 父層使用 `type=workflow`。帶精確 `run_id` 的 Trace 無結果時停止，不改抓其他 Run。 |
+
+- [x] **CP-00.08　瀏覽器測試**　於測試中攔截請求，核對方法、目標、帶不帶授權、使用的測試身分及次數，只輸出比對結論。合成回應不能成為正式斷線時的替代資料。
+- [x] **CP-00.09　結案核對**　將上列項目連到[同號驗收結果](agent-ui-verification-evidence.md#cp-00-verification)，標清模擬或實測。本期不以實機、代理、容器或新增服務為必要條件。
+
+- [x] **CP-00.10　連線檔契約**　全程使用瀏覽器檔案與記憶體，無上傳、後端 API 或 AgentOS 讀寫。檔案只代表使用者保存的連線，不包含遠端 `GET /config`、檢查結果、作用中 ID 或工作區資料。
+  - UTF-8 JSON，最大 1 MiB、1～500 筆。一般格式為 `{"format":"agent-ui.connections","version":1,"connections":[{"id":"example-1","name":"Local","environment":"LOCAL","baseUrl":"http://localhost:7777"}]}`。欄位白名單，ID 為 1～128 個英數、底線或連字號且不得重複。非空名稱、已知環境、.02 目標限制，任一列錯誤整檔拒收。
+  - 可另外勾選含 Token 的加密備份，密碼至少 12 字元並再次確認。外層僅允許 `format` 為 `agent-ui.connections.encrypted`、`version` 為 1、Base64 的 `salt`、`iv`、`ciphertext`。Web Crypto 以隨機 16 bytes salt、PBKDF2-HMAC-SHA256 600000 次自 UTF-8 密碼導出 AES-256-GCM 金鑰，隨機 12 bytes IV，密文含 128-bit 驗證標籤。解密後格式同一般檔，每筆加上 `token`（可為空）。不保存密碼、金鑰或明文 Token。加密不可用時不得降級輸出含 Token 的明文。密碼錯誤、檔案損壞或取消時不改清單。
+  - 以 ID 合併。不同 ID 即使同址也獨立新增。已存在的 ID 只在名稱、環境與正規化 URL 全同且本機尚無 Token 時可補回該筆密文內的 Token，其餘跳過。確認前預覽每筆處理方式，匯入不啟用或切換部署。新增或補回憑證者須重新驗證，沿用 .01 的儲存白名單。匯入檔案須來自可信來源。
+- [x] **CP-00.11　啟動**　伺服器標記保持不變，客戶端只接受已存在的特定 Feedly 屬性。此處不涉及任何授權或 API 變更。
+
+## 既有部署契約與歷史紀錄
+
 最後更新：2026-12-09（台灣時間）。本文件保留 2026-11-21 Agno 2.9.0 的歷史 OpenAPI inventory，並以 Docker 中執行的 Agno 3.2.1 AgentOS 為目前契約。Live API check 在 Docker 容器與本機 Agent UI 執行；只記路由中繼資料、狀態與欄位名稱，不存憑證、prompt 或原始設定。
 
 2026-12-09 用戶端補充：Workflow／Runs 共用唯讀 GET 設有 15 秒期限，逾時顯示可重試錯誤，呼叫端取消仍維持取消語意。Session list 的 `type` 表示儲存類型；Workflow 父層 Run 清單和詳情始終用 `type=workflow`，Session compaction 仍用實際的儲存類型。恢復 Langfuse 並重啟本機 AgentOS 後，`/health`、授權 `/workflows` 和現有 Session／Run GET 回復成功，見[驗收證據](agent-ui-verification-evidence.md#2026-12-09-workflowrunsobserve-desktop)。

@@ -1,6 +1,207 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## CP Mock Verification
+
+2026-12-12（台灣）｜**CP-MOCK.01～.04 已在同一份前端工作目錄完成示範、停機、正式建置及反向驗收。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [實作紀錄與版本](agent-ui-implementation-log.md#cp-mock-implementation) · [API 契約](agentos-api-contract.md#cp-mock-api)
+
+**設計參考**　[連線管理](screenshots/agent-ui-mode-comparison.jpg) · [來源詳情](screenshots/agent-ui-source-comparison.jpg) · [Chat](screenshots/agent-ui-chat-comparison.jpg)。三張都是[離線 HTML](agent-ui-control-plane-prototype.html#control)，不能用來證明正式環境已連線或新指令已交付。
+
+### 2026-12-12 新增入口後的實測
+
+Windows、Node 22.17.0、pnpm 9.15.5（Corepack）、Next.js 15.5.18、Chrome 無頭瀏覽器及 Playwright Core 1.56.1。使用新的瀏覽器設定檔，桌機 1440 × 960、窄版 375 × 844。兩輪正式版均從 `agent-ui-delivery` 根目錄建置，最後一輪保留三個隔離副本。前端版本和原始碼雜湊見[實作紀錄](agent-ui-implementation-log.md#cp-mock-implementation)。
+
+| 案例 | 實測結果 |
+| --- | --- |
+| CP-MOCK.01 | PASS。3000 直連起始 0 筆，3198 手動示範 5 筆。重整及重設未改動另一分頁的直連設定。重複啟動回 `EADDRINUSE`，未改埠。阻擋 `/control-fixture.js` 後顯示 [Simulation stopped](screenshots/cp-blocked-1440.jpg)，沒有工作區或輸入框。回應包含只允許同源及本機開發 WebSocket 的 `connect-src`。以正式環境變數啟動及對示範目錄執行 `next build` 均遭拒絕。 |
+| CP-MOCK.02 | PASS。[直連空清單](screenshots/cp-direct-empty-375.jpg)與[未授權 Chat](screenshots/cp-direct-chat-locked-375.jpg)均顯示 Direct 和狀態。對測試用的兩組同名對照連線切換，來源詳情逐筆顯示正確 URL、`os_id` 與上次檢查，開啟詳情新增 0 次請求。示範版[桌機](screenshots/cp-mock-1440.jpg)、[窄版](screenshots/cp-mock-375.jpg)、[來源詳情](screenshots/cp-mock-source-375.jpg)、[情境編輯](screenshots/cp-mock-scenario-375.jpg)均能識別模擬來源。手動版無真憑證、備份入口或自動操作腳本。 |
+| CP-MOCK.03 | PASS。逐筆選取五組範例。缺憑證略過設定，401、403、離線各自顯示，恢復 Healthy 後設定可讀。新增第六筆後重設回五筆。切換至 Factory Development，從 [Operations](screenshots/cp-mock-operations-1440.jpg) 看見 Software Delivery 失敗的 052。即使用 `?suite=stream` 開手動版，送「你能做什麼？」仍收到 [SIMULATED 回覆](screenshots/cp-mock-chat-375.jpg)並恢復 Send。切回 Factory Local 看不到舊身分的回覆，模擬離線送出也停止等待。未發出跨來源請求，無外部 AgentOS 或模型呼叫。 |
+| CP-MOCK.04 | PASS。停止示範後執行 `pnpm build`、`pnpm start --hostname 127.0.0.1`。最後正式版本 `VtlsVdUgGqI3xZRlqhHRo`，143 個來源及設定檔、87 個正式產物的禁止特徵命中 0。首頁和舊書籤皆 200 並符合建置 ID。`/control-data.js`、`/control-fixture.js`、`/control-tests.js`、`/control-frontend.js`、`/search-views.js`、`/mobile.html` 全部 404。 |
+
+**直連的反向案例**　開啟 `/?view=control&mock=1&suite=preview#mock/chat`，沒有示範全域物件或測試腳本。以 Factory Local 測試 UI 自己的 URL，Health 和 Runtime [實際回 404](screenshots/cp-direct-404-1440.jpg)，Configuration 略過。取消並重整仍為 0 筆。注入殘留的 `mode`、`mock`、Token、成功結果後仍未連線。另由 Playwright 只對本機 `/qa/a`、`/qa/b` 提供受控回應，驗證切換、ID 和 Chat 503。訊息只送到 B 一次，沒有合成內容或完成事件。受控回應限測試工具，沒有加到服務或應用程式。沒有使用真實憑證、實機 AgentOS、模型或部署映像。
+
+**重跑方式**　依前端 README 的 Verify separation before release 操作。以 `node tests/control-browser-check.mjs --manual` 同時查兩個分頁，正式版啟動後用 `pnpm check:direct --url http://127.0.0.1:3000` 和 `node tests/control-browser-check.mjs`。兩種寬度均無頁面錯誤。另跑 `node --experimental-strip-types --test tests/*.test.mjs` 通過 61/61，涵蓋錯誤匯入、網路中斷、逾時、401、403、404、500、503、無效回應、串流中斷及故意污染測試產物。直連和三種副本 TypeScript 檢查、Next lint、測試和檢查腳本 ESLint 均通過。Next 提示 `next lint` 日後需要遷移。
+
+**舊自動案例**　3199 的 `stream`、`main`、`journey`、`search`、`files`、`errors` 分別通過 47、20、57、54、12、14 次合成請求，各 0 次違規。首次 `stream` 在換頁期間過早查找下一個按鈕，修正測試等待條件後六組重跑通過。未重跑全部歷史案例。
+
+### 2026-12-12 正式建置反向檢查（新增入口前的基準）
+
+Windows、Node 22.17.0、Next.js 15.5.18。使用來源相同的暫時副本，先用 `node tests/control-browser.mjs --sync` 及加上 `--frontend` 的版本產生兩份測試檔案，再於副本根目錄跑 `next build` → `next start`。建置限制為一個工作程序。3298 是本次避開現有服務的臨時 UI 埠。
+
+| 實際檢查 | 本次結果 |
+| --- | --- |
+| 正式產物 `5fAnyEyGhDEwTmvTyEO-f` | PASS。比對原工作目錄的 150 個來源與測試檔一致。掃描 `.next/server`、`.next/static`、頂層 JSON 及公開檔共 87 檔，測試腳本名稱與攔截器特徵命中 0。即使 `coverage/control-browser` 還有副本也未載入。 |
+| 正式服務 | PASS。首頁 200，沒有測試腳本引用。`/control-fixture.js`、`/control-tests.js`、`/control-frontend.js`、`/search-views.js`、`/mobile.html` 均回 404。 |
+| ChatGPT 內建瀏覽器 | PASS。開啟 `/?view=control&mock=1&suite=preview#mock/chat` 仍為 Control Plane、未連線、0 筆。用 Factory Reviewer／DEV 測試 UI 自己的網址，Health、Runtime 都是 404，未填 Token 故略過 Configuration。取消並重整仍為 0 筆。見[正式版 404 截圖](screenshots/agent-ui-direct-production-404.jpg)。 |
+| 連線與匯入程式 | PASS。以 Node 載入現有 TypeScript，使用暫存儲存及替代的 `fetch`。v1 正常檔可讀，頂層添 `mock` 或單筆添 `mode` 均拒絕。儲存中夾帶的 Token 和已驗證結果沒有復原。以上 0 次請求。 |
+| 檢查與 Chat 錯誤路徑 | PASS。同一測試中，斷線、401、403、503 或無效設定都不顯示 Connected，有效設定才顯示。對斷線、401、403、503，`useAIResponseStream` 各嘗試 1 次 POST、回報 1 次錯誤、0 筆內容、0 次完成回呼。此列只驗證程式邏輯，未對實機發送訊息。 |
+
+本次未啟動 AgentOS、呼叫模型、使用真實 Token 或變更 Docker 部署。建置首次因無法取得字型失敗，允許下載既有字型後通過。臨時副本與原專案各有鎖檔，Next.js 提示根目錄推斷警告。
+
+### 新增入口後的交付檢查（結果見上表）
+
+- [x] **CP-MOCK.01**　分別從空白狀態開 `pnpm dev`、`pnpm dev:mock`。只有後者預載範例。讓攔截腳本載入失敗，確認示範停止且不送真請求。重整、重設、互換分頁不影響直連資料。
+- [x] **CP-MOCK.02**　桌機和 375 px 同名連線各開 Control Plane、Chat，再切換連線。直連顯示實際目標與檢查結果。模擬持續可見橘色警示、Simulated 和範例來源，沒有真實 Token 輸入。
+- [x] **CP-MOCK.03**　逐一試五組範例、缺憑證、401、403、離線與重設。手動示範送「你能做什麼？」後出現標記並恢復 Send，失敗也會停止等待。確認外部 AgentOS／模型請求為 0。舊自動串流案例仍可單獨執行。
+- [x] **CP-MOCK.04**　實際啟動並停止 Mock 後，從同一工作目錄執行 `pnpm build` → `pnpm start`，重跑上表。再以舊書籤、殘留儲存值、同名設定與連線失敗測試。若載入測試程式、回傳合成結果或誤報 Connected，停止交付。
+
+## CP Frontend Verification
+
+2026-12-12（台灣）｜**九項均通過隔離驗收。前端為 `agent-ui-delivery` 的 `4a94f0f` 加工作目錄修改。** 對照[能力計畫](agent-ui-capability-plan.md#cp-frontend-scope) · [實作紀錄](agent-ui-implementation-log.md#cp-frontend-implementation) · [API 契約](agentos-api-contract.md#cp-frontend-api)。[離線原型](agent-ui-control-plane-prototype.html#control)的示意表格只供對照，以下各項記錄合成案例，測試輸出列於表中。[CP-00 原有證據](#cp-00-verification)不計入本輪。
+
+**測試準備**　在隔離瀏覽器攔截前端請求，配置 UAT、PROD、同網址不同身分及 `main`／`archive` 兩個 DB。故意重用部分 Session 與 Run ID。PROD 的 `main` 有 Software Delivery 兩筆父 Run，A 為成功的 048，B 為驗證逾時的 052。僅用合成憑證與內容，禁止請求抵達實機。
+
+### Operations Center
+
+- [x] **CP-OPS.01**　準備六個 Session、父子 Run 與兩個 DB，驗只呈現最近五個 Session 各自最新的父 Run。切 DB 只改變該範圍的樣本，部署待審與佇列不受 DB 篩選。分別驗成功空清單、0、缺值及排程履歷 503。單獨重試不得重查其他來源。
+- [x] **CP-OPS.02**　固定讀取時間 10:20，待審從 10:08 起、佇列最久 480 秒，預期各顯示 12 與 8 分鐘。加入無時間、未來時間、僅 PAUSED 的 Run、啟用但履歷失敗的排程。驗類型篩選、失敗優先、等待排序、未知置後，單純暫停不增加待審筆數。
+- [x] **CP-OPS.03**　從待審及失敗列追查指定 Run。多 DB 先選擇，防止同 Run ID 不同 Session 或元件的誤連。待審至指定 Run 最多兩次點選（選 DB 除外）。從 Trace 返回驗篩選、排序、頁次、捲動與焦點，切環境後不得還原舊列。
+
+### Run Compare
+
+- [x] **CP-RUN.01**　從 052 手選另一 Session 的 048。確認可比較同一 Workflow 的父 Run，含 Session 儲存類型不同的情形。拒絕重選同筆、跨 DB、跨連線及元件不符的組合。快速換基準讓舊結果延後回來，不能覆蓋新選取。退出仍見原 052。
+- [x] **CP-RUN.02**　A 為 16 秒、8,240 Tokens，B 為 38,000 毫秒、Tokens 缺值。預期總耗時 +22 秒、用量無法比較。另驗 0、負差額及耗時單位未知。檢查工具、錯誤和允許的輸入輸出。單側 403 或逾時須保留另一側可見資料，不能沿用舊差額。
+- [x] **CP-RUN.03**　驗證步驟從 9 秒增至 30 秒，預期 +21 秒，父子耗時不重複加總。加入分支重名、重試、單側缺步驟與無法對齊的版本。歧義項分列，無差額。A 查無 Trace 時保留空狀態，B 有兩筆時供選取，核對兩次請求各自的 DB、Session、Run。
+
+### Configuration Diff
+
+- [x] **CP-DIFF.01**　UAT 手動保留 A，取消切換後確認 A 不變，再切 PROD 擷取 B。檢查來源、時間、範圍與切換後舊請求隔離。未明確保留的資料不得跨環境。分別驗逐份清除、改址、移除、換憑證、401、重整與新分頁。用合成標記核對快照僅含允許欄位，儲存、網址、歷史、日誌與連線備份均不含快照內容。
+- [x] **CP-DIFF.02**　同一 Agent 在兩側的模型為 Model A／Model B，工具均為 verify，版本只在 A 有值。預期依序為不同、相同、無法確認。加測同名不同 ID、同 ID 不同類型、成員順序改變、步驟順序改變、單側可見及部分讀取失敗。資料不足時不能推論刪除。
+- [x] **CP-DIFF.03**　準備工具 → Agent → Team → Workflow 及直接引用 Agent 的分支。驗逐側顯示引用路徑、重複與循環引用能停止、同名工具不誤連。移除歷史 revision 後仍可比現況，不能宣稱已找到 052 失敗原因。完成擷取後，切換差異與展開影響範圍新增請求為 0。
+
+**共同驗收與留證**　每組驗桌機、375 px、鍵盤與返回導覽，實際 125% 縮放另記結果或未驗。確認三項流程只有預期的 GET，沒有遠端寫入、重跑、非作用中來源讀取或新服務依賴。另走一次 052 → 比較 048 → 比對 UAT／PROD 的完整路徑。只記錄遮罩後證據，合成、實機與未驗項分開。
+
+### 2026-12-12 合成驗收輸出
+
+在 `agent-ui-delivery` 執行 `node tests/control-browser.mjs --frontend`。ChatGPT 內建瀏覽器使用桌機 1390 × 1261 和 [375 × 844 iframe](http://127.0.0.1:3199/mobile.html?suite=journey)。下表列出測試頁回報的整組攔截請求數，含初始化及返回重讀。所有組別均為 `PASS`、`0 violations`，三項功能只送 GET。開發模式的取消與頁面重掛會影響總數。
+
+| 案例 | 桌機 | 375 px | 結果 |
+| --- | ---: | ---: | --- |
+| CP-OPS.01～03 · [events](http://127.0.0.1:3199/?view=control&suite=events) | 109 | 109 | 只取五筆預覽。12 分鐘、8 分鐘與未知值排序正確。履歷 503 重試只新增 1 GET。另驗缺少 Run ID、無效 JSON、頁碼衝突及 DB 清單改變後舊回應不可回填。第二頁待審經選 DB 與核對後進入 052，從 Trace 返回保留篩選、頁次、捲動與焦點。 |
+| CP-RUN.01～03 · [compare](http://127.0.0.1:3199/?view=control&suite=compare) | 101 | 101 | 跨頁不自選，游標可往返。048 為 Agent 儲存、052 為 Workflow 儲存。總耗時 +22 秒、Verify +21 秒，B 缺 Tokens，無用量差額。另驗 −7 秒、0、單位不明、403、版本衝突、遲到回應、父層與步驟工具。A 查無 Trace，B 有兩筆且未自選。 |
+| CP-RUN.02 · [timeout](http://127.0.0.1:3199/?view=control&suite=timeout) | 33 | 33 | 阻塞 A 直到 15 秒逾時，B 的 38 秒仍可讀，舊差額消失。單獨重試 A 只新增 1 GET，恢復 +22 秒。 |
+| CP-DIFF.01～03 · [snapshots](http://127.0.0.1:3199/?view=control&suite=snapshots) | 91 | 91 | 切換取消、晚回、同網址不同憑證、清除、改址、換憑證、移除與 401 均符合預期。模型不同、工具相同、版本未知。成員換序相同，步驟換序不同。直接、成員與 else 分支可追查。篩選及展開新增 0 GET。 |
+| CP-DIFF.01 · [snapshot-auth](http://127.0.0.1:3199/?view=control&suite=snapshot-auth) | 37 | 37 | 非作用中 UAT 的設定檢查收到 401，A 清除且 PROD 的 B 保留。編輯使用中連線時沿用原憑證測試，401 立即撤銷，取消編輯不恢復快照。 |
+| 全程 · [journey](http://127.0.0.1:3199/?view=control&suite=journey) | 57 | 57 | 從失敗事件進入 052，比較 048，退出回到 052，再保留 UAT、切至 PROD 完成比對。三頁主內容均無水平溢位。 |
+
+**獨立覆驗**　桌機與窄版以鍵盤展開事件、選擇基準及操作差異頁。桌機連續三次從 Trace 使用瀏覽器返回，均保留 048／052 與差額。另開同網址分頁及重整均無快照。測試監看合成標記，Web Storage、IndexedDB 寫入、網址、歷史、主控台與匯出的 JSON 均未發現快照內容。既有 `ops`、`main`、`matrix`、`guards`、`files` 回歸分別通過 70、20、305、24、12 次攔截請求。完整前端測試 48/48 通過，含[追加的問題重現和修正](agent-ui-regression-log.md)。
+
+**實機及未驗項**　未向實際 AgentOS 送請求，未使用實機 token，未執行模型、管理寫入或 Docker 部署。內建瀏覽器未能確認實際 125% 縮放，375 px 驗收採固定寬度 iframe 與獨立窄版分頁。
+
+## Global Search and Saved Views Verification
+
+2026-12-12（台灣）｜**六項均通過隔離驗收。獨立前端 `4a94f0f` 加工作目錄修改。** 同號對照見[能力計畫](agent-ui-capability-plan.md#global-search-and-saved-views-scope) · [實作紀錄](agent-ui-implementation-log.md#global-search-and-saved-views-implementation) · [API 契約](agentos-api-contract.md#global-search-and-saved-views-api)。[原型](agent-ui-control-plane-prototype.html#control)的表格為合成示意。本輪以 ChatGPT 內建瀏覽器驗證實作。
+
+準備 PROD、UAT、同網址不同連線 ID 及 `main`／`archive`。讓不同環境出現同名元件及重複 Run ID。只用合成資料，攔截所有遠端請求。待工作區初始讀取完成後再量測各步驟新增的請求。
+
+### Global Search
+
+- [x] **CP-SEARCH.01**　從不同工作區用頁首、Ctrl + K／⌘ K、手機圖示開啟。驗上下鍵、Enter、Esc、焦點復原與清空。輸入欄、中文組字、編輯對話框不誤觸。取消時保留原草稿與串流。開關面板和連續輸入額外請求為 0。
+- [x] **CP-SEARCH.02**　以「驗證」測同名異 ID、跨類型、前綴、局部名稱與已釘選檢視。驗精確 ID 排序優先，未載入、受限、零筆分別呈現。把僅出現在 Prompt 或工具參數中的字串當關鍵字，應無命中。切 DB、換同址身分或讓舊回應遲到，舊結果和最近入口不可回填。
+- [x] **CP-SEARCH.03**　只有 Run ID 時先補選範圍，補齊前不送 Run 詳情請求。核對正確 Session、Workflow 父層類型及 Trace ID。測同 ID 不同 Session、識別衝突、403、404、逾時及取消。不得改開最新項、切環境或觸發執行。
+
+### Saved Views
+
+- [x] **CP-VIEW.01**　在 Runs 儲存「驗證失敗」，核對預覽包含 Workflow、DB 和 ERROR，排除目前 Session、Run、頁碼及游標。另存 Traces 的 ERROR 和 Metrics 固定日期／近 7 天。跨 UTC 日界重開，相對區間向前移一天，固定日期維持原值。
+- [x] **CP-VIEW.02**　測重名、取消、改名、明確更新、釘選、取消釘選、刪除與重新整理。檢查搜尋和 My views 一致，管理操作新增請求為 0。驗儲存受限、容量不足、損壞與未知版本。用合成標記確認檢視不含 Token、原始網址、搜尋紀錄或結果，連線匯出檔不含檢視。
+- [x] **CP-VIEW.03**　從另一工作區搜尋並開啟已釘選檢視。選定 Session 後核對第一頁與最新結果。測 DB 消失、元件不可見、改址、移除連線、同址換身分與過期憑證，均不得套錯目標。檢查分享內容白名單，在另一分頁開啟時確認範圍前不得查詢目標資源或新增本機檢視。
+
+### 2026-12-12 搜尋與檢視測試輸出
+
+執行 `node tests/control-browser.mjs --frontend`，於同一測試來源依序開啟 [1390 × 1261](http://127.0.0.1:3199/?view=control&suite=views) 與 [375 × 844](http://127.0.0.1:3199/mobile.html?suite=views)，替換 `suite` 以重播。每列為整組攔截請求數，含初始讀取、確認目標及切頁，均看到同名 `PASS`、`0 violations`。取消及重掛可使次數略有不同。除串流案例建立模擬對話的單次 POST 外，其餘均為 GET。
+
+| 對照及 suite | 桌機 | 375 px | 實際結果 |
+| --- | ---: | ---: | --- |
+| SEARCH.01～03 · `search` | 54 | 54 | Ctrl+K、⌘K 事件、上下鍵、Enter、Esc、焦點復原、清空、組字事件、輸入欄與編輯框均符合預期。輸入與開關多次共新增 0 請求。精確 ID 優先，其次名稱前綴、名稱內含。未命中私有欄。未補齊識別前無詳情請求，逐一拒絕異 Session、元件、DB、403、404 和錯誤 Trace。 |
+| SEARCH.01 · `search-stream` | 7 | 7 | 含模擬 Chat SSE 的 1 次 POST。草稿及串流離開提示選取消，原內容不變，搜尋未送出額外請求或取消指令。 |
+| SEARCH.02 · `search-scope` | 46 | 46 | Skill、Trace、最近入口和 403 狀態可辨認。DB 切換、同址換身分及 401 後舊資料不再可搜，已取消的回應不回填。 |
+| SEARCH.02 · `search-target` | 50 | 50 | 回預設 DB 後舊 Trace 及最近入口均消失。同名工具依 ID 定位，回應改序仍開啟指定項目。 |
+| SEARCH.03 · `search-timeout`、`search-back` | 4、16 | 4、16 | 精確查詢逾時 15 秒，只增加 1 GET。驗證中返回同 DB 的其他工作區會中止讀取，不晚跳轉。 |
+| SEARCH.03 · `search-conflict` | 85 | 83 | 第一次查核成功後，目的頁若收到其他 DB、缺識別、子 Run 或無 Trace ID 的回應，將顯示錯誤，舊資料未入索引。 |
+| VIEW.01～03 · `views` → `view-restore` | 38、0 | 38、0 | 儲存「驗證失敗」→ 釘選 → Control Plane 搜尋「驗證」→ 套用。清單從第一頁開始，未選 Session 時 Run 請求為 0。選取後以 Workflow、ERROR、兩個 epoch 秒界線取回更新的 053。兩次返回分別回選擇器和 Control Plane。重載保留釘選和條件，無 Token。 |
+| VIEW.01 · `view-dates` | 90 | 90 | Traces 只帶 ERROR，排除 Run ID。UTC 時鐘跨日後近七天首尾各前進一天，固定 2026-10-05 至 10-09 保持原值。 |
+| VIEW.02～03 · `view-guards`、`view-binding` | 63、30 | 63、30 | 釘選、改名、取消、更新、刪除與管理期間新增 0 請求。重名拒絕、備份不含檢視。DB／元件消失、換身分、移除、401 均阻止錯套。檢視儲存不可寫時改址亦使用新 ID。 |
+| VIEW.02 · `view-storage`、`view-disabled`、`view-version`、`view-broken` | 各 21 | 各 21 | 容量不足、禁用、未知版本、格式損壞皆顯示僅本頁有效；不覆蓋原有損壞資料。 |
+| VIEW.03 · `view-share` | 11 | 11 | 注入 DB、元件的分享網址遭拒。確認前資源請求 0，確認後先 GET /config，無本機匯入。另開無憑證分頁僅見 Shared view 和 Token required。 |
+
+**遮罩畫面與限制**　[搜尋示範](http://127.0.0.1:3199/?view=control&suite=search-demo)只使用合成資料。直接以 Ctrl+K 輸入「驗證」，畫面顯示五筆，兩筆「驗證助手」分別標示 `validator`、`other`。下鍵與 Enter 實際進入 `factory_id=other`。另在獨立的 375 × 844 頁面連續兩輪 `view-restore` → `views` 通過。舊測試分頁的返回異常見[問題紀錄](agent-ui-regression-log.md)。⌘K 與 IME 組字防護使用合成事件，未驗實體 Mac 或系統中文輸入法，亦未能確認 125% 瀏覽器縮放。未連實機、未部署。
+
+## CP-00 Verification
+
+2026-12-12（台灣）｜**純前端驗收**。交付狀態見[能力計畫](agent-ui-capability-plan.md#cp-00-scope)。依[實作紀錄](agent-ui-implementation-log.md#cp-00-implementation)同號項執行，請求與回應依[前端契約](agentos-api-contract.md#cp-00-api)比對。離線原型、正式 UI 的合成測試、實機抽查分開記錄。
+
+### 2026-12-12 增補驗收
+
+- [x] **CP-00.10**　用兩個同網址不同 ID 的連線和另一台部署驗 JSON 及加密備份往返。檢查檔案欄位、密碼錯誤、竄改、無效 URL、未知欄位／版本、大小上限、重複 ID、既有 ID 衝突、重複匯入、預覽取消。驗清空憑證後一次還原，保留已連線及既有 Token，匯入與匯出期間 AgentOS 請求應為 0。復原後主動切換才驗證身分。確認沒有明文憑證落地。檢查手機與鍵盤。
+- [x] **CP-00.11**　對照純淨頁面、開頁前注入 Feedly 屬性及其他未知屬性的啟動結果。記錄修正前後的 hydration 差異，避免把開發環境的紅色 Issue 一律隱藏。
+
+2026-12-12（台灣），Windows，ChatGPT 內建瀏覽器。對應[增補版前端](agent-ui-implementation-log.md#cp-00-implementation)。在 `agent-ui-delivery` 執行 `node tests/control-browser.mjs`。以下均使用合成憑證，無 AgentOS、模型或外部擴充功能。手動驗收使用 [Connections](http://127.0.0.1:3198/?view=control)。自動測試會重設測試來源的連線清單，請在隔離瀏覽器執行。
+
+| 案例 | 實際結果 |
+| --- | --- |
+| .10 [files](http://127.0.0.1:3198/?view=control&suite=files) | PASS。12 次合成 GET，涵蓋建立初始作用中連線與還原後手動切換。**檔案操作本身 0 次請求**。上方錯誤及合併案例全部通過。連續備份產生不同 salt、IV 與密文。一般檔只有四個連線欄位。檔案、Web Storage、URL、歷史、可見文字、日誌皆未見合成憑證明文。 |
+| .10 原生檔案操作 | 在 375 px 下載含四筆合成 Token 的五筆連線備份，重新整理後五筆皆待補 Token。經原生選檔、解鎖、預覽與確認，四筆補回，一筆跳過，作用中工作區仍未連線。1440 × 1030、375 × 844、320 × 844 檢查，320 px 文件與主區無溢位。Space 切換加密，Tab 進入密碼欄，Enter 解鎖，Escape 後焦點回到按鈕。見[匯入預覽](screenshots/control-import.jpg)、[加密匯出](screenshots/control-export-mobile.jpg)、[手機清單](screenshots/control-mobile.jpg)。 |
+| .10 [HTML 原型](agent-ui-control-plane-prototype.html) | 暫時在回環測試來源提供相同檔案，下載五筆一般 JSON。原型讀回跳過五筆，Agent UI 讀回預覽五筆新增、零筆略過、皆無 Token，取消未改清單。測試副本已移除。 |
+| .11 [feedly](http://127.0.0.1:3198/?view=control&suite=feedly) | 初始解析後注入 `data-feedly-mini="yes"`。修正前兩次皆重現相同 hydration 差異與左下角 Issue。無注入的 Overview、Control Plane 無警告。修正後相同測試連續通過，在已保存連線的 Overview 也通過。未操作使用者的外部瀏覽器。 |
+| .11 `hydration-control` | 刻意注入 `data-unexpected="yes"`，仍能看見該屬性的警告及 Issue，符合預期。正常使用不需執行此負向案例。 |
+| .01～.11 回歸 | 原十組 483 次加上三組 12 次，共 13 組 PASS，495 次合成請求，違規 0 次。停用儲存的 `disabled` 測試如預期出現 nuqs 儲存不可用訊息。未增加實機、TLS、CORS 或實際 125% 縮放驗證。 |
+
+### 已驗證的離線原型
+
+使用 Playwright 在 Chrome 159.0.8154.58 無頭模式，以 `file://` 開啟[第一版 HTML](agent-ui-control-plane-prototype.html)（Git blob `8e79123c9cad3acbd2c3ee58cb9ace51f2dfe672`）。[桌面畫面](screenshots/agent-ui-control-plane-prototype.png)為合成資料。可按 Reset demo 還原五組範例。使用示範值即可，切勿輸入真實憑證。
+
+- [x] **P01 連線**　Add AgentOS → 填入示範名稱及 HTTPS 基底路徑 → 輸入測試值 → Test connection → Save & switch。從 Overview 用頁首切往另一筆再切回，顯示原名稱。檢查其他列不改變使用中的名稱。另驗只存 Token、篩選 UAT、無結果後清除篩選。
+- [x] **P02 保護與重整**　改用另一網址後頁首顯示 disconnected。切入 PROD 要確認。移除正在使用的項目後顯示 Select AgentOS。清除全部後清單不再顯示 In memory。重整保留設定、清除 Token 狀態，補入示範值後可重連。主流程沒有觀察到非本機檔案請求，Web Storage 未含輸入的測試 Token。
+- [x] **P03 失敗與上下文**　含查詢字串的網址被拒。原型專用值 `invalid`、`forbidden` 分別顯示模擬 401、403。`https://offline.example.org/agentos` 顯示兩項 Unreachable，Configuration 為 Skipped。取消切換保留 Chat 草稿，確認後移除。Operations → 待審 → View run → View traces 在缺證據時顯示 No matching trace。
+- [x] **P04 版面**　測試 320、375、414、680、681、760、841、910、1024、1180、1280、1440 px。Control Plane 在這些尺寸的文件寬度皆與 viewport 相同，主區無水平溢位。375 × 844 逐一開啟原九個工作區預覽和 Control Plane，主區寬度差均為 0。
+
+原型只保留有無 Token 的狀態。以上紀錄無法證明真實請求標頭、跨來源通訊、競態處理、實際 SSE 或正式版可用性。
+
+### 正式 UI 的合成驗收結果
+
+2026-12-12（台灣）｜ChatGPT 內建瀏覽器，Windows，Agent UI `4a94f0f` 加本機 CP-00 修改。對應[實作檔案及版本](agent-ui-implementation-log.md#cp-00-implementation)。桌機 1440 × 1030，另驗 1024 × 844、375 × 844 和 320 × 844。以下均使用前端合成回應。沒有連線實機、啟動模型或重建 Docker 映像。
+
+**重跑方式**　在 `agent-ui-delivery` 用鎖檔安裝後執行 `node tests/control-browser.mjs`。另開隔離瀏覽器，逐一瀏覽 `http://127.0.0.1:3198/?view=control&suite=main`，把 `main` 換成下表名稱。`reload` 接在 `preview` 後執行。測試副本在 `.next/control-browser`，略過遠端字型，載入 `tests/control-fixture.js` 攔截請求、`tests/control-tests.js` 操作實際 UI。頁尾與標題顯示 PASS 或 FAIL。各套件使用測試來源的儲存，請只填合成值。
+
+| 編號 | 套件或操作 | 本次觀察 |
+| --- | --- | --- |
+| .01 | `migration`、`broken`、`disabled`、`reload` 各 0 次請求 | 四組通過。舊網址只成為候選，損壞或禁用儲存仍可新增。另開分頁進入 Operations，五個名稱仍在，顯示 Token required。重整後沒有 In memory。白名單、頁面文字、Web Storage、目前 URL 與 history.state 未發現測試憑證，瀏覽器日誌搜尋 0 筆。前端無 IndexedDB 寫入路徑。 |
+| .02、.04 | `main` 20 次 | 空清單開始，LOCAL 7777 與含子路徑的 DEV 來回切換，再換同址身分。配置讀取的身分序列符合預期。取消尚未結束的切換保留原目標。搜尋、環境篩選、草稿取消、改名、改址、清除單筆、移除作用中項目及清除全部均通過。 |
+| .02、.03 | `errors` 14 次 | 拒絕非法 URL 及 PROD HTTP，無 Token 時只有兩個公開 GET。測試缺版本、錯誤結構、空元件清單、401／403／404／503、302、網路失敗、手動取消及已收到標頭但正文停滯 15 秒。個別重試只增加 1 次。401 草稿無法把被拒的憑證存入清單。核對 redirect=error、credentials=omit，沒有代理或轉送請求。 |
+| .04、.05 | `guards` 24 次 | 取消 PROD 未送出請求。B 的 403 保留憑證，401 只清除 B。更換憑證、清除及刪除後才釋放舊 401，均未覆寫新狀態。作用中待審來源 401 清除相符憑證並回到補輸入畫面。 |
+| .05 | `stream` 47 次 | Chat 草稿與文字附件在取消切換後保留。合成 Chat 與 Workflow 各主動建立 1 次，取消切換仍在接收，確認後兩條本機訊號皆已中止。注入舊事件後無舊內容、附件、啟動面板或游標。額外建立、cancel、continue、resume 各 0 次。 |
+| .06、.07 | `ops` 73 次 | A 的慢回應未覆蓋 B。待審僅查 pending，工作與履歷按需讀取，無 DB 篩選。驗空排程、空履歷、空待審、0 與缺值、佇列 503 單獨重試、安全欄位。多 DB 先選，拒絕同 Run 不同 Session，確認正確 Workflow 後以 type=workflow 開啟。精確 Run 及 Session 篩選從 0 筆到 2 筆 Trace。切換後 Back 遇到舊資源先停在選擇提示，選擇前新增讀取 0 次，Forward 返回 Observe。 |
+| .06、.08 | `matrix` 305 次及人工操作 | 原九工作區各 A → B → A，保持 view。驗預設 Overview、展開與收合導覽、手機第十入口、未知分頁、兩頁 Back／Forward。用 Tab、Shift+Tab、Enter、方向鍵、End 及 Escape 驗證選單、編輯、切換、移除與焦點復原。320、375、1024 px 及桌機主區、頁首和導覽均無水平溢位，長網址在編輯及 PROD 確認可換行。 |
+| .09 | 10 組 PASS | 本次 483 次合成請求，攔截器違規 0 次。Next 開發模式可能重跑讀取，總次數為本次紀錄。型別、lint 和差異檢查見[交接紀錄](agent-ui-implementation-log.md#cp-00-implementation)。 |
+
+**實作畫面**　[桌機 Connections](screenshots/control-connections.jpg) · [桌機 Operations](screenshots/control-operations.jpg) · [375 px 連線清單](screenshots/control-mobile.jpg) · [375 px 編輯面板](screenshots/control-editor-mobile.jpg)。四張皆為內建瀏覽器操作實作版的合成資料截圖。
+
+**界線與排查**　未測實際 125% 縮放、跨網域實機 CORS、TLS 或兩套實機 AgentOS。重新導向及網路失敗在攔截器驗證。下列為 .11 修正前的紀錄，重現與修正結果見上方增補驗收。使用者瀏覽器回報 `body` 多出 `data-feedly-mini="yes"`。內建瀏覽器在 `?view=system` 未見該屬性或 hydration 警告，正式與測試版 layout 也未寫入該屬性。可能來自擴充套件，未在使用者的外部瀏覽器驗證。未關閉 React 的 hydration 檢查。
+
+### 正式 UI 的前端驗收清單
+
+不用啟動 AgentOS 或 mock server。在隔離的瀏覽器測試中以攔截或替換請求模擬 A、B，設定不同基底路徑、相同 DB／Session／Run ID、不同顯示資料。再建一筆與 A 同網址但不同 ID 的 C。三者用互異的合成憑證。禁止測試請求落到真實主機。以下各項需附結果才可勾選。
+
+- [x] **CP-00.01　初始與保存**　驗空清單、舊設定遷移、損壞及儲存不可用。重整與新分頁只見非機密資料，無登入成功假象。A、C 憑證分離。檢查儲存、網址、歷史、錯誤與日誌均無測試憑證。
+- [x] **CP-00.02　目的地**　驗含基底路徑、尾斜線與開發用 localhost:7777。拒絕 URL 帳密、query、fragment、非本機 HTTP 與 PROD HTTP。重新導向、跨來源不可達均不另送代理或其他主機。以攔截器斷言目標與請求身分相符。
+- [x] **CP-00.03　三項檢查**　檢查公開讀取不帶授權，未填 Token 跳過受保護讀取，已填時只有該筆授權。分別模擬成功、缺欄位、非預期格式、401、403、404、503、網路中斷、15 秒逾時及取消。核對各列狀態與單項重試次數，沒有輪詢或管理寫入。
+- [x] **CP-00.04　清單及草稿**　完成新增、儲存待補、改名、換網址、更換及清除 Token、搜尋、篩選、刪除。驗證 Test connection 和 Cancel 不覆寫已存值，Save 不切換，Save & switch 成功才更新。清除單筆不影響他筆，清除全部保留清單，移除使用中項目不自動改選。
+- [x] **CP-00.05　隔離**　A 慢、B 快，再回 A。測試 B、切換失敗及取消 PROD 確認時 A 的內容不變。更換憑證後讓舊 401 抵達，新憑證仍有效。另驗同址切換、清除及刪除後的遲到回應。來源改變時舊 DB、訊息、附件、預覽與游標不殘留。
+  - [x] **草稿與串流**　以合成 Chat／Workflow 串流測試取消切換和確認離開。前者保留草稿與串流，後者只結束本機接收。舊事件不能更新新畫面。檢查遠端 cancel、continue、resume 及額外建立 Run 的請求皆為 0。
+- [x] **CP-00.06　導覽**　桌機、收合側欄及手機均能開啟第十個入口。頁首和側欄顯示同一目標。驗舊書籤、預設 Overview、兩個分頁、Back／Forward、重新整理及未知分頁。無法確認歸屬時不可自動讀取舊環境的 Run。
+- [x] **CP-00.07　唯讀營運**　驗待審、佇列、排程成功、0 筆、缺值及單一來源失敗。切換部署後資料確實改變。從待審定位原 Run，驗多 DB、同 ID 不同 Session、無 Trace 及多筆 Trace。不得猜配、代填範例或觸發遠端操作。
+- [x] **CP-00.08　可用性**　在桌機、1024 px、375 px、320 px 檢查清單、編輯面板、長網址、頁首和確認視窗。用 Tab／Shift+Tab、Enter、方向鍵及 Escape 完成主要流程並還原焦點。確認九個原工作區均可切換且無跨環境殘留。實際 125% 縮放若未測，單獨標示未驗。
+- [x] **CP-00.09　交付核對**　對照 .01～.08 證據和前端版本，記錄型別與 lint 結果。確認未引入 UI 後端、代理依賴、常駐程序或必填服務金鑰。測試資料僅在隔離測試與原型可見。實機抽查有做再另記。
+
+### 新增證據格式
+
+> CP-00.xx ｜ 日期、前端版本、瀏覽器與尺寸 ｜ 合成測試或實機抽查 ｜ 操作與預期 ｜ 實際結果、方法／遮罩路徑／狀態或請求次數 ｜ 安全截圖或測試輸出連結 ｜ 未驗項與下一步
+
+只記憑證比對是否通過。不可附上完整請求標頭、Token、原始設定、私人網址或未遮罩的畫面。下方歷史驗收屬各自當時的版本。
+
+## 歷史驗收紀錄
+
 日期：2026-12-11（台灣時間）
+
 
 ## 2026-12-11｜Observe 工作台與窄版驗收
 

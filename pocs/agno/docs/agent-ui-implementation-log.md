@@ -2,6 +2,118 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## CP Mock Implementation
+
+2026-12-12（台灣）｜**CP-MOCK.01～.04 已在獨立前端完成並通過本機驗收。** [能力計畫](agent-ui-capability-plan.md#cp-mock-scope) · [驗收證據](agent-ui-verification-evidence.md#cp-mock-verification) · [API 契約](agentos-api-contract.md#cp-mock-api)
+
+**交付位置**　主專案 `89ebba7`、獨立前端 `agent-ui-delivery` 的 `4a94f0f` 加工作目錄修改。路徑相對於前端 checkout。按 CP-00 的路徑、NUL 與 LF 正規化方式，`src/` 和 `tests/` 164 檔的 SHA-256 為 `72735321bceafa4da83e21a4338a5fb915fff5092638c52792c057b4f514834f`。另改 `package.json`、`tsconfig.json`、`scripts/check-direct-build.mjs` 和兩份 README。未改相依鎖檔、AgentOS、Compose、Docker 補丁或部署。
+
+- [x] **CP-MOCK.01**　`pnpm dev:mock` 呼叫 `tests/control-browser.mjs --manual`。啟動前確認埠可用，固定綁定 `127.0.0.1:3198`。`coverage/isolated-ui/{manual,suite,frontend}` 各有自己的 `src`、`public` 和 `.next`。副本略過 `src/app/api` 和根目錄環境檔，只允許 Next 開發階段。手動版沒有自動操作腳本，忽略 `suite`。原自動測試仍可用 `--frontend`、`--sync`。手動版改檔後重新啟動。
+- [x] **CP-MOCK.02**　直連 `src/app/page.tsx` 使用 `ConnectionSource.tsx` 與 `Controls.tsx` 的 `SourceChecks`。比對作用中 ID、網址、憑證和設定檢查，取 `/info` 既有的公開 `os_id`，開啟詳情不輪詢。一般資源回 401 時撤銷相應憑證，避免冒記一次 `/config` 的 HTTP 狀態或時間。兩種測試副本都換用 `tests/mock/` 的頁首和版面，含視窗標題、常駐橘色警示與 Simulated 來源詳情。
+- [x] **CP-MOCK.03**　從 ControlPlane 拆出連線清單及頁首操作至 `Connections.tsx`。僅在手動副本換入範例清單、情境編輯器和側欄。沿用切換、檢查、取消及 Chat 流程，無真 Token 或備份入口。範例設定、檢視和對話限本頁記憶體，重設會重新載入。共用 `tests/control-data.js` 的營運資料。`tests/control-fixture.js` 鎖定手動攔截器，未知請求不轉送。僅明確選擇自動案例 `stream`、`search-stream` 可以保持串流開啟。
+- [x] **CP-MOCK.04**　`tests/mock/Gate.tsx` 先確認攔截器完成安裝及來源相符，再掛載工作區。副本 HTTP 回應的 CSP 另限制網路。直連開發、正式建置前後和啟動前由 `scripts/check-direct-build.mjs` 檢查，失敗即停止。以 `tests/{fixture,direct-isolation}.test.mjs` 及 `tests/control-browser-check.mjs` 重跑本機檢查。舊 `control-tests.js` 改為等待換頁後的新增按鈕，避免在工作區短暫卸載時提早操作。
+
+**原始基準**　新增入口前的 150 檔 SHA-256 為 `577fa7c89809ee9c687e9a478b289e66502078090da3cdc131acccaa13d21abc`。早期瀏覽器測試向副本注入測試腳本，名稱或網址無法證明已連線。原有反向檢查保留在[驗收證據](agent-ui-verification-evidence.md#cp-mock-verification)。
+
+## CP Frontend Implementation
+
+2026-12-12（台灣）｜**三項功能已實作，九項通過合成驗收。** 對照[能力計畫](agent-ui-capability-plan.md#cp-frontend-scope) · [驗收案例](agent-ui-verification-evidence.md#cp-frontend-verification) · [API 契約](agentos-api-contract.md#cp-frontend-api)。[原型](agent-ui-control-plane-prototype.html#control)的 `control-plan` 是靜態示意，既有 [CP-00 交接](#cp-00-implementation)與歷史測試結果維持原範圍。
+
+前端基底為 `agent-ui-delivery` 的 `4a94f0f` 加本輪及既有工作目錄修改，以下路徑相對於該 checkout。沿用現有直連、憑證版本、取消與過期回應處理。不改 AgentOS、代理、Compose 或部署補丁。
+
+### Operations Center
+
+- [x] **CP-OPS.01**　在 `src/components/control/Operations.tsx` 沿用 `src/components/system/systemReads.ts`、`src/components/system/SystemOperations.tsx` 的管理資料與分頁。將 Overview 的近期 Session／父 Run 取樣抽到 `src/components/overview/recentActivity.ts` 共用，補 DB 選擇與各來源最後成功時間、讀取失敗及單獨重試。沿用按需展開工作與排程履歷。
+- [x] **CP-OPS.02**　`src/control/events.ts` 和 `src/components/control/Attention.tsx` 將已載入資料整理為含來源、穩定識別、狀態、時間、依據的事件列。清單與原區塊共用讀取結果。把篩選、排序、時間單位轉換與缺值處理獨立測試，避免重讀及把未知值排成零。
+- [x] **CP-OPS.03**　重用 `src/components/system/RelatedRun.tsx` 的 DB 選擇與身分核對，串接 Runs → Observe。`BackToOperations.tsx` 沿用 `src/store.ts` 記住的同連線、DB、頁次、捲動及焦點，原列消失時回到清單標題。換環境時捨棄舊選取。
+
+### Run Compare
+
+- [x] **CP-RUN.01**　`src/components/runs/RunExplorer.tsx` 從目前詳情開啟 `RunCompare.tsx`。Workflow 共用已載入的 Session，兩邊獨立分頁。沿用原分頁選取 A，以 `src/api/os.ts` 的 `getSessionRunAPI` 分別核對 A、B。更換基準取消舊請求，退出保留原 Run。不得呼叫 Workflow launcher。
+- [x] **CP-RUN.02**　`src/components/runs/compare.ts` 沿用 Run 詳情與 `src/components/workflows/WorkflowExecution.tsx` 已核對的用量和耗時欄位，先統一單位、算出差額，再格式化。分開處理載入中、單側錯誤、缺值和真正的零。工具、輸入輸出及錯誤沿用既有可見範圍。
+- [x] **CP-RUN.03**　`compare.ts` 延伸 `flattenWorkflowStepResults` 保留祖先路徑與可用的嘗試識別。先建立配對和歧義清單，再顯示差額。將 `openRunTraces` 的識別資料改由被點選的一側提供，沿用 Observe 的精確篩選。改為一次推入完整 Trace 網址，避免整理查詢參數時覆蓋返回頁。`BackToComparison.tsx` 提供同範圍的返回連結。
+
+### Configuration Diff
+
+- [x] **CP-DIFF.01**　在 `src/components/control/ControlPlane.tsx` 加入分頁並核對 Sidebar 路由。於 `src/store.ts` 的連線切換流程區分一般工作區資料及明確保留的快照。僅完成投影且來源仍有效的快照可保留，測試取消、清除、換憑證、移除連線及遲到回應。
+- [x] **CP-DIFF.02**　沿用 `projectConfig` 及 Agent、Team、Workflow runtime 詳情讀取。在缺欄被轉為空清單前記錄來源完整性。`src/control/capture.ts` 每次最多並行四筆詳情，`src/control/configDiff.ts` 處理欄位白名單與比對規則。對照不同順序的清單、同名異 ID、未回傳版本與單側讀取失敗。不得將原始回應放進快照。
+- [x] **CP-DIFF.03**　`src/components/control/ConfigurationDiff.tsx` 配合 `configDiff.ts`，從兩份快照各自建立反向索引。沿已確認的成員與步驟引用追查，去重並避免循環。標示未知關聯，每側每項工具至多顯示 100 條路徑。展開只讀記憶體。
+
+**驗證**　`tsc --noEmit`、`next lint`、`eslint tests` 和兩個 checkout 的 `git diff --check` 通過。Next.js 提示 `next lint` 日後需遷移。Node 22 的 `tests/{operations,run-compare,config-diff}.test.mjs` 17/17 通過。加入搜尋、檢視、路由、API 資料完整性及比較回歸後共 48/48 通過。實際問題與重現方式見[問題及複驗紀錄](agent-ui-regression-log.md)。擴充 `tests/control-browser.mjs`、`tests/control-fixture.js`、`tests/control-tests.js` 和 `tests/control-frontend.js`。既有 3198 已在執行舊版，新增 `--frontend` 使用 3199 和獨立目錄，讓 `--sync` 可觸發重新編譯。詳見[測試輸出與未驗項](agent-ui-verification-evidence.md#cp-frontend-verification)。
+
+## Global Search and Saved Views Implementation
+
+2026-12-12（台灣）｜**六項已完成。前端為 `4a94f0f` 加工作目錄修改。** 同號對照見[能力計畫](agent-ui-capability-plan.md#global-search-and-saved-views-scope) · [驗收案例](agent-ui-verification-evidence.md#global-search-and-saved-views-verification) · [API 契約](agentos-api-contract.md#global-search-and-saved-views-api)。[原型](agent-ui-control-plane-prototype.html#control)的 `search-views-plan` 只展示靜態情境。下列路徑相對於 `agent-ui-delivery`，與比較及營運功能共用作用中連線與工作區。
+
+### Global Search
+
+- [x] **CP-SEARCH.01**　在 `src/app/page.tsx` 的共用頁首掛載 `src/search/GlobalSearch.tsx`，在窄版使用圖示。搜尋面板提供有名稱的輸入欄、分組結果、選取提示與結果筆數。處理上下鍵、Enter、Esc、焦點還原及關閉後清空輸入。避開可編輯欄位、輸入法組字和已開啟的對話框。
+- [x] **CP-SEARCH.02**　從 `src/api/os.ts` 已有的 `projectConfig` 摘要、`src/components/catalog/ToolsExplorer.tsx` 及 Runs／Observe 已載入清單擷取必要欄位。`src/search/directory.ts`、`useSearchIndex.ts` 與 `useActivityIndex.ts` 在作用中連線的記憶體內建立索引與最近入口。精確 ID、名稱前綴、名稱包含依序排列，保留同名異 ID。依 `src/store.ts` 的作用中範圍更新，來源失效即撤下。
+- [x] **CP-SEARCH.03**　抽出 `src/control/workspaceRoutes.ts` 共用 Sidebar 目的頁白名單。`useNavigate.tsx` 在離開前確認草稿與串流。`exact_record=1` 要求目的頁重讀仍符合完整父 Run 或 Trace 身分。選定精確查詢才讀詳情，處理補選、取消、遲到回應與查無資料。導覽沿用既有切頁保護，禁止以搜尋文字直接拼接網址。
+
+### Saved Views
+
+- [x] **CP-VIEW.01**　從 `src/components/runs/RunExplorer.tsx` 與 `src/components/observability/ObservabilityExplorer.tsx` 擷取已套用的篩選。`src/views/conditions.ts` 與 `SavedViews.tsx` 按工作區建立可儲存欄位清單及預覽，排除暫態選取、頁碼、游標與敏感內容。為 Metrics 固定 UTC 日期與近 7 天分開建模。
+- [x] **CP-VIEW.02**　`src/views/useLocalViews.ts` 讀寫版本 1 的 `agent-ui:saved-views`，按連線 ID 隔離。搜尋面板與 My views 共用新增、更新、釘選、改名及刪除流程。處理重名、格式損壞、儲存禁用和容量不足。保留 CP-00 原連線儲存白名單與 `src/control/connectionFile.ts` 的備份格式。
+- [x] **CP-VIEW.03**　套用前重新驗證連線與可見範圍，按 Sidebar 的路由規則重建查詢並清除舊詳情。以 `runs_pick=1` 等待選取 Session，重新套用相同網址亦重讀。`shared_view=1` 只掛載收件確認畫面。分享只取允許分享的條件，缺目標核對能力時停用並說明原因。
+
+**版本與測試**　主專案 `89ebba7`，獨立前端 `4a94f0f` 加本機修改。按下節既有算法，`src/`、`tests/` 共 150 檔，SHA-256 為 `fce3faa43b0d9feb51f0336ceedd12067702f9451dbb2e5c3d3848752021ac45`。新增 `tests/search-views.js`、`tests/search.test.mjs`、`tests/saved-views.test.mjs`、`tests/workspace-routes.test.mjs`。瀏覽器結果與未驗項見[驗收證據](agent-ui-verification-evidence.md#global-search-and-saved-views-verification)，另見[問題及複驗紀錄](agent-ui-regression-log.md)。
+
+## CP-00 Implementation
+
+2026-12-12（台灣）｜**CP-00 純前端已完成，已通過隔離瀏覽器驗收。** [能力計畫](agent-ui-capability-plan.md#cp-00-scope)管理交付狀態。本節只追蹤純前端程式與驗證。每個編號先讀[契約](agentos-api-contract.md#cp-00-api)對應行，再依[驗收證據](agent-ui-verification-evidence.md#cp-00-verification)準備案例。本期不改 AgentOS、伺服器端路由、Compose 或部署補丁。離線驗收只需要瀏覽器與前端測試資料。
+
+### 2026-12-12 增補工作
+
+- [x] **CP-00.10**　先更新[能力清單](agent-ui-capability-plan.md#cp-00-scope)、[前端契約](agentos-api-contract.md#cp-00-api)、[測試案例](agent-ui-verification-evidence.md#cp-00-verification)與離線原型，再於獨立前端實作檔案編解碼、合併預覽、憑證還原與鍵盤／窄版操作。沿用舊儲存白名單與作用中連線規則。
+- [x] **CP-00.11**　以瀏覽器測試在 React 啟動前注入已知屬性，對照無注入與無關屬性，確認只處理特定差異。
+
+**增補交接**　獨立前端 `4a94f0f` 加工作目錄修改。按下節相同算法，`src/`、`tests/` 共 120 檔，SHA-256 為 `d1928e4bd26f5bb05765bd4a87c358378b0b359060a65e44c8bf6ff497fe5c6c`。增補原型 Git blob 為 `979139e97f554869f6947e74a65658d4fe8d5ecd`。
+
+- `src/control/connectionFile.ts` 處理 v1 JSON、加密、解密、整檔驗證與 ID 合併。匯入前檢查每筆目標，不移植測試結果。補回 Token 時增加該筆版本、丟棄舊檢查。沿用 `commitConnections`，不主動連線。
+- `src/components/control/ConnectionFiles.tsx`、`ControlPlane.tsx`、`src/app/control.css` 提供匯出、檔案預覽、解鎖與確認。兩份 README 收錄操作方式。離線原型不保存 Token 值，只支援一般設定檔。
+- `src/app/AppBody.tsx`、`src/app/layout.tsx` 僅在用戶端初次渲染讀取既有的 `data-feedly-mini="yes"`。未加入 `suppressHydrationWarning`，未變動 Next.js 錯誤提示設定。測試副本使用相同的 AppBody。
+- 更新 `tests/control-browser.mjs`、`tests/control-fixture.js`、`tests/control-tests.js`。執行 `corepack pnpm@9.15.5 run typecheck`、`corepack pnpm@9.15.5 run lint`、兩個 checkout 的 `git diff --check` 皆通過。Next 提示 `next lint` 日後需遷移。內建瀏覽器 13 組結果見[驗收紀錄](agent-ui-verification-evidence.md#cp-00-verification)。
+
+### 2026-12-12 原 .01～.09 交接
+
+主專案 `89ebba7`、獨立前端 `4a94f0f` 加工作目錄修改。前端 `src/`、`tests/` 共 117 檔，按相對路徑排序，每檔依次串接 UTF-8 路徑、NUL、LF 正規化內容的 SHA-256 為 `e9d796c729b95cdfeea1d87ea5926daf009b0d9ab947a91c1ad227ef816b8e19`。原有未提交的 POC 規劃與歷史紀錄保留。[同號驗收與實作截圖](agent-ui-verification-evidence.md#cp-00-verification)列出合成測試的結果。
+
+| 項目 | 修改內容與主要檔案（相對於前端 checkout） |
+| --- | --- |
+| .01～.03 | `src/control/{connections,transport,checks}.ts`、`src/store.ts`、`src/api/{routes,os}.ts` 及 `src/lib/constructEndpointUrl.ts`。獨立 ID 與憑證版本、白名單保存、直連檢查、目標及請求範圍防護。 |
+| .04～.06 | `src/components/control/{ConnectionManager,Controls,ControlPlane,Editor}.tsx`、`src/app/page.tsx`、Sidebar、AuthToken、SessionItem、ChatInput、WorkflowRunLauncher、useChatActions、useAIResponseStream、useAIStreamHandler、useSessionLoader。切換只中止本機接收，使用者明確 Stop 仍沿用原流程。觀察到瀏覽器可在 popstate 前還原舊 URL，已在渲染、送出請求與歷史更新前比對範圍，未確認歸屬時清掉舊資源選項。 |
+| .07 | `src/components/control/Operations.tsx`、`src/components/system/{systemReads.ts,SystemOperations.tsx,SystemExplorer.tsx,RelatedRun.tsx}`、RunExplorer、ObservabilityExplorer、MetricsDashboard。共用安全投影、分頁、個別重試，按需讀取，核對 DB、元件、Session 及 Run。直連略過本機整合檢查。 |
+| .08～.09 | `src/app/{globals,control}.css`、`tests/control-browser.mjs`、`tests/control-fixture.js`、`tests/control-tests.js`，兩份 README 和四張截圖。修正窄版第十個圖示裁切及 1024 px 欄名換行。 |
+
+Node 22.17.0、pnpm 9.15.5、Next 15.5.18。`corepack pnpm@9.15.5 install --frozen-lockfile`、`corepack pnpm@9.15.5 run typecheck` 及 `corepack pnpm@9.15.5 run lint` 通過。Next 提示日後需遷移 `next lint`，ESLint 無警告或錯誤。`node tests/control-browser.mjs` 只啟動隔離的 Next 前端，使用 ChatGPT 內建瀏覽器。兩個 checkout 的 `git diff --check` 通過。未更動部署補丁、Compose、後端或相依鎖檔，未發佈映像。實機與 125% 縮放另列未驗。
+
+### 開工前基準
+
+- [x] **審閱基準**　[新 HTML](agent-ui-control-plane-prototype.html)保留原九個工作區的導覽位置，加入第十個入口。以 `control`、`editor`、`switcher`、`checksPanel`、`operations` 函式定位互動。舊 [UX 原型](agent-ui-ux-prototype.html)保留。模擬器的 `token` 是布林值，`probe` 在本機產生結果，不能當作正式登入或連線實作。
+- [x] **版本定位**　主專案 `89ebba7`，獨立的 `agent-ui-delivery` checkout 為 `4a94f0f`。以下 `src/` 均相對於後者。原型只供比對。本次未修改正式程式或部署。
+- [x] **現況差異**　目前 `src/store.ts` 只持久化 `selectedEndpoint`，單一 `authToken` 留在記憶體。切換端點會清除此值。歷史 Token 可跨重整的紀錄不適用 CP-00。`sessionStorage` 中的 Chat／Workflow 事件游標另行處理。
+
+### 正式版實作順序
+
+- [x] **CP-00.01　資料與生命週期**　先核對前端 checkout 與既有未提交變更。於 `src/store.ts` 與連線管理模組實作契約的持久化白名單、舊 `endpoint-storage` 遷移、記憶體 Token 及版本。分開 `activeId`、目前檢視的 `selectedId` 和編輯草稿。現有頁面讀取的 `selectedEndpoint`、`authToken` 由同一筆作用中資料供應，不能再由兩個欄位各自改寫。先測同 URL 雙身分及空清單。
+- [x] **CP-00.02　直連與離線測試**　從 `src/api/routes.ts` 的 `resolveAgentOSRequestUrl` 查起。其 localhost／127.0.0.1 的 7777 自動改寫規則不能套到使用者新增的直連項目。盤點 `APIRoutes`、直接 `fetch`、`src/components/system/systemReads.ts`、Chat／Workflow 串流與附件。所有帶憑證的請求取用同一筆連線快照。測試時在瀏覽器端替換請求函式或攔截請求回傳合成資料，不啟動 mock server，不讓測試邏輯進入正式版。
+- [x] **CP-00.03　獨立探測**　對照 `src/api/os.ts` 的 `getAgentOSHealthAPI`、`getAgentOSInfoAPI`、`getAgentOSConfigSummaryAPI` 與 `src/types/os.ts`。三個檢查各有取消、15 秒期限、HTTP 狀態與安全投影。目前部分函式直接呼叫 `fetch`，需驗證期限涵蓋讀取回應。修改 `src/hooks/useChatActions.ts`、頁首與側欄的連線判定，避免健康檢查成功或已輸入 Token 就宣告已授權。
+- [x] **CP-00.04　連線清單及表單**　依原型 `fillList`、`editor`、`menu`、`dispose` 做清單、篩選、檢查詳情和右側編輯面板。區分新增、編輯、補 Token，確認刪除及清除範圍。編輯中的值只供該草稿測試，取消時丟棄。接回 `src/components/chat/Sidebar/AuthToken.tsx` 的遮罩入口，避免把舊 Token 回填到 DOM。
+- [x] **CP-00.05　切換環境**　頁首、側欄、清單及 Save & switch 共用一次切換。先確認 PROD／草稿／執行中狀態，再驗證目標，成功才一起更新作用中 ID、憑證與連線版本。失敗保持原工作區。`src/hooks/usePrepareChatTransition.ts` 的 `prepareForTransition` 目前會呼叫 `stopRun()`。為環境切換分開處理本機退訂，保留使用者明確 Stop 的既有行為。
+  - [x] **清理與競態**　檢查 `src/app/page.tsx` 的 Fragment key、`Sidebar.tsx` 的初始化 effect、`useAIStreamHandler.tsx`、`useSessionLoader.tsx` 及 `WorkflowRunLauncher.tsx`。即使 URL 或 Token 字串相同，換 ID 也要重設。取消舊讀取，忽略過時 callback，清除選取、草稿、訊息、附件及資料預覽。游標納入連線與資料範圍，清除憑證後不可用舊游標自動續跑。
+- [x] **CP-00.06　頁框與路由**　同步 `src/app/page.tsx` 的 `viewLabels`、分支及頁首，`src/store.ts` 的 view 型別，`src/components/chat/Sidebar/Sidebar.tsx` 的 `WorkspaceView`、`EXPANDED_NAV_GROUPS`、收合圖示列、兩處 view 清單、`ROUTE_QUERY_KEYS` 與 `VIEW_QUERY_ALLOWLIST`。用 `?view=control` 進入 Connections，`control_tab=operations` 切換分頁。用現有 nuqs 歷史機制，不複製原型的 hash router。切換環境時清除舊範圍查詢鍵，返回時不得將舊資源套到新部署。
+- [x] **CP-00.07　營運摘要**　沿用 `Overview.tsx`、`systemReads.ts`、`SystemOperations.tsx`、`QueuePanel.tsx` 和既有 Run／Trace 連結。重用分頁與安全欄位投影，核對 `runHref` 是否具有正確 DB、元件及 Session 證據。直連時略過 `SystemExplorer.tsx` 的本機整合探測，缺功能時標示不可用。待審、佇列及排程不建立第二份狀態。
+- [x] **CP-00.08　跨頁回歸**　沿用 `src/app/globals.css` 與現有側欄收合行為。補齊窄版、焦點還原與失敗重試。在瀏覽器用合成回應建立兩個環境及同址不同身分。讓請求可延後、拒絕、取消及亂序完成，確認九個工作區的讀取和串流都遵守目前範圍。
+- [x] **CP-00.09　純前端交接**　用 `agent-ui-delivery/package.json` 既有腳本執行 `pnpm run typecheck`、`pnpm run lint`，記錄命令與結果。對照原型驗證前端實作及測試，核對沒有新增伺服器依賴或帶入假登入。交接附前端版本、變更檔與驗收連結。實機、補丁與部署記錄不列為完成條件。
+
+### 每次續作的紀錄格式
+
+在本節新增一筆，沿用相同編號。程式完成才勾本節，測試結果另填驗收文件。若只有局部進度，保留未勾並明列缺口。
+
+> 日期／CP-00.xx ｜ 已改檔案與行為 ｜ 前端版本 ｜ 執行命令與結果 ｜ 驗收條目連結 ｜ 尚未驗證、阻塞與下一步
+
+
 ## 2026-12-11｜Observe 桌面覆驗與窄版續作
 
 - Docker CLI 已啟動正式 Agent UI、AgentOS、Langfuse 及隔離 fixture。以 `.env` 的既有 Token 在 ChatGPT 內建瀏覽器連線正式 UI，原生 Traces 成功回傳 0 筆。

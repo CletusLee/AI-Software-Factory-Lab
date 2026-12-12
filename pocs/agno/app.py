@@ -50,7 +50,7 @@ else:
     print("[Observability] LANGFUSE keys not set yet; running without OTel export.")
 
 # 2. 連接 PostgreSQL (儲存 Session、Run 與 Trace)
-db = PostgresDb(db_url=os.getenv("DATABASE_URL"))
+db = PostgresDb(db_url=os.getenv("DATABASE_URL"), db_schema=os.getenv("AGENTOS_DB_SCHEMA"))
 
 # 3. 範例 Tool：模擬第 1/2 課的 Ticket 依賴與證據檢查
 def check_ticket_readiness(work_item_id: str, scenario: str = "stale",

@@ -1,0 +1,1695 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src data:">
+<title>Agent UI · 正式版與 Mock 開發版對照</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.5 Arial,"Microsoft JhengHei UI","PingFang TC",sans-serif;background:#e9eef4;color:#172a40;margin:0}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;padding:0}
+:focus-visible{outline:3px solid #5a87e5;outline-offset:2px}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,p{margin:0}
+.review{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:470px}
+.tools,.title,.choices,.caption,.panel-name,.commands,.jump,.choices button,.caption button,.help{display:flex;align-items:center;gap:8px}
+.tools{gap:16px;padding:14px 20px;justify-content:space-between;background:white;border-bottom:1px solid #ced9e4;flex-wrap:wrap}
+.title{gap:12px;margin-right:auto}
+.title>svg{width:35px;height:35px;background:#172a40;color:#d2edff;padding:7px;border-radius:9px}
+h1{font-size:17px;letter-spacing:-.4px}
+.title p{font-size:12px;color:#566a82}
+.choices{background:#eef2f7;padding:4px;border-radius:9px;gap:3px}
+.choices button{gap:6px;padding:7px 13px;color:#485c75;font-weight:600;border-radius:6px;font-size:13px;justify-content:center}
+.choices button:hover{color:#173970;background:#f9fbff}
+.choices [aria-pressed=true]{color:#1e4cb3;background:white;box-shadow:0 1px 3px #23375226,0 0 0 1px #213f6812}
+.choices [data-layout=mock][aria-pressed=true]{color:#964305}
+.jump{color:#51667e;font-size:13px}
+.jump select,.help{border:1px solid #ccd6e0;border-radius:7px;padding:8px 10px;background:white;height:36px;color:#263e56;font-size:13px}
+.help{justify-content:center;width:36px}
+.help:hover,.jump select:hover,.caption button:hover{background:#eef3fa}
+.stage{padding:16px;gap:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);min-height:0;flex:1}
+.review:not([data-view=both]) .stage{grid-template-columns:minmax(0,1fr)}
+.pane{--accent:#2054c7;--tint:#eaf1ff;display:flex;flex-direction:column;background:white;min-width:0;min-height:0;border-radius:12px;border:1px solid #cbd6e2;overflow:hidden;box-shadow:0 2px 6px #1933500b}
+.pane[hidden]{display:none}
+#mock{--accent:#9e4506;--tint:#ffedd5}
+.caption{justify-content:space-between;padding:10px 14px;background:white;border-bottom:1px solid #d8e1ea;gap:12px}
+.panel-name{gap:10px;min-width:0}
+.panel-name>svg{color:var(--accent);background:var(--tint);height:32px;width:32px;padding:7px;border-radius:8px}
+h2{font-size:15px;white-space:nowrap}
+.context{font-size:12px;color:#586d84}
+.commands{margin-left:auto;gap:12px;white-space:nowrap}
+code{font:12px/1.5 Consolas,monospace;color:#415870}
+.commands code+code{border-left:1px solid #d7e0e9;padding-left:12px}
+.commands code:first-child:before{content:'$ ';color:#8292a6}
+#mock .commands code:first-child:before{content:''}
+.proposal{font:11px Arial,sans-serif;color:#8e440b}
+@media(max-width:440px){.proposal{display:none}}
+.caption button{border-radius:6px;width:30px;height:30px;justify-content:center;color:#425c75;flex:none}
+.pane iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#f5f7fa}
+[aria-pressed=true] .expand,.shrink{display:none}
+[aria-pressed=true] .shrink{display:block}
+dialog{border:1px solid #c6d3e2;border-radius:14px;max-width:min(490px,94vw);padding:24px;color:#20364c;box-shadow:0 15px 40px #17386428}
+dialog::backdrop{background:#10213675}
+dialog h2{font-size:18px;margin-bottom:10px}
+dialog h3{font-size:14px;margin:16px 0 5px}
+dialog p{color:#476079;line-height:1.7}
+dialog code{color:#1c4dac;background:#eef4ff;padding:2px 5px}
+dialog button{float:right;border-radius:6px;background:#224fc4;color:white;padding:7px 16px;margin-top:20px}
+@media(max-width:1200px){
+ .stage{gap:10px;padding:10px}
+ .tools{padding:11px 14px;gap:10px}
+ .caption{padding:9px 10px;gap:8px}
+ .commands{gap:7px}.commands code+code{padding-left:7px}
+ .jump span{display:none}
+ .choices button{padding-inline:10px}
+}
+@media(max-width:1080px){
+ .review[data-view=both] .context{display:none}
+ .title>svg{display:none}
+}
+@media(max-width:919px){
+ .review[data-view=both]{min-height:730px}
+ .review[data-view=both] .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+ .tools{gap:8px}
+ .title{flex:1 0 100%}
+ .title>svg{display:block}
+ .choices{margin-right:auto}
+}
+@media(max-width:570px){
+ .tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:9px 10px}
+ .title{grid-column:1/3}
+ .help{grid-column:3;grid-row:1;justify-self:end}
+ .choices{grid-column:1;grid-row:2}
+ .jump{grid-column:2/4;grid-row:2}
+ .stage{padding:6px;gap:7px}
+ .pane{border-radius:9px}
+ .title{flex:1;gap:8px}
+ .title>svg{display:none}
+ .title p{font-size:11px}
+ h1{font-size:15px}
+ .choices{order:2;flex:1;padding:3px;gap:0}
+ .choices button{flex:1;font-size:12px;padding:6px 4px;white-space:nowrap}
+ .choices button svg,.context,.jump span{display:none}
+ .jump{order:3;max-width:99px}
+ .jump select{width:100%;height:35px;font-size:12px;padding:6px 2px}
+ .help{width:32px;height:32px}
+ .caption{padding:5px 8px;gap:4px}
+ .panel-name{gap:5px}
+ .panel-name>svg{width:24px;height:24px;padding:4px}
+ h2{font-size:13px}.commands code{font-size:11px}
+ .commands code:first-child:before{content:''}
+}
+@media(max-width:359px){.title p{font-size:10px}.jump{max-width:83px}.choices button{padding-inline:1px}.commands{gap:4px}.commands code+code{padding-left:4px}.commands code{font-size:10px}
+ .commands code:first-child{display:none}
+ .commands code+code{border:0;padding-left:0}
+ .choices button{font-size:11px;padding-inline:4px}
+}
+
+</style>
+</head>
+<body>
+<div class="review" data-view="both">
+ <header class="tools">
+  <div class="title">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16M5 8h4m6 0h4"/></svg>
+   <div><h1>Agent UI · 連線模式對照</h1><p>離線設計稿 · 兩側皆為範例，不會連線到 AgentOS</p></div>
+  </div>
+  <div class="choices" role="group" aria-label="原型顯示方式">
+   <button data-layout="both"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 4v16"/></svg>並排對照</button>
+   <button data-layout="direct">正式版</button>
+   <button data-layout="mock">Mock 版</button>
+  </div>
+  <label class="jump"><span>同步預覽</span>
+   <select id="scene" aria-label="同步切換預覽畫面">
+    <option value="control">連線管理</option>
+    <option value="first">首次啟動</option>
+    <option value="chat">Chat</option>
+    <option value="overview">Overview</option>
+    <option value="operations">Operations</option>
+    <option value="runs">Runs</option>
+    <option value="observe">Observe</option>
+    <option value="plan">功能規劃</option>
+    <option value="custom" disabled>獨立瀏覽</option>
+   </select>
+  </label>
+  <button class="help" aria-label="啟動方式與設計說明" title="啟動方式與設計說明"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5h-1m1-4v.5"/></svg></button>
+ </header>
+ <main class="stage">
+  <section class="pane" id="direct" aria-labelledby="direct-title">
+   <div class="caption">
+    <div class="panel-name">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.2M7 17.5h.2"/></svg>
+     <div><h2 id="direct-title">正式版 · 直連</h2><p class="context">使用已設定的 AgentOS</p></div>
+    </div>
+    <div class="commands" title="一般開發與正式部署皆採直連"><code>pnpm start</code><code>:3000</code></div>
+    <button class="zoom" aria-label="放大正式版"></button>
+   </div>
+   <!-- Direct preview frame -->
+  </section>
+  <section class="pane" id="mock" aria-labelledby="mock-title">
+   <div class="caption">
+    <div class="panel-name">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>
+     <div><h2 id="mock-title">Mock 版 · 開發限定</h2><p class="context">預載範例，無須 Token</p></div>
+    </div>
+    <div class="commands" title="規劃中的獨立開發指令"><code><span class="proposal">提案</span> pnpm dev:mock</code><code>:3198</code></div>
+    <button class="zoom" aria-label="放大 Mock 版"></button>
+   </div>
+   <!-- Mock preview frame -->
+  </section>
+ </main>
+</div>
+<dialog id="guide" aria-labelledby="guide-title">
+ <form method="dialog">
+  <h2 id="guide-title">如何辨識連線模式？</h2>
+  <p>這份設計稿讓你比較同一個操作在兩種模式下的結果。上方的切換鍵只用於預覽，產品內沒有切換開關。</p>
+  <h3>平常開發與正式部署都直連</h3>
+  <p>本機使用 <code>pnpm dev</code>，正式部署先 <code>pnpm build</code> 再 <code>pnpm start</code>。使用者自行設定端點，點上方的狀態按鈕，就能查看服務與授權檢查結果。LOCAL、DEV、PROD 只表示連線分類，無法證明服務在線。</p>
+  <h3>獨立的 Mock 開發模式（提案）</h3>
+  <p>規劃以 <code>pnpm dev:mock</code> 開啟獨立的 3198 預覽。預載測試身分，可模擬離線或權限不足。即使顯示相同網址，訊息也只在畫面內模擬。</p>
+  <h3>試試看</h3>
+  <p>選「首次啟動」比較初始狀態，接著選「Chat」比較回覆。可放大單邊操作，或隨時回到對照。兩邊都是離線範例，請勿輸入真實憑證。</p>
+  <button>知道了</button>
+ </form>
+</dialog>
+<template id="workspace-template">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #19273a;
+  --ink-soft: #36495e;
+  --muted: #546579;
+  --line: #d9e1e7;
+  --line-soft: #eaf0f5;
+  --paper: #f5f7f9;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --nav: #142332;
+  --nav-hover: #213446;
+  --nav-active: #2a3d4e;
+  --mint: #c4f59c;
+  --blue: #224fc4;
+  --blue-pale: #edf2ff;
+  --teal: #0f766e;
+  --teal-pale: #e8f5f3;
+  --violet: #6d4ec2;
+  --violet-pale: #f2eefb;
+  --ochre: #b8731e;
+  --ochre-pale: #fcf4e7;
+  --green: #166547;
+  --green-pale: #e3f4ec;
+  --red: #b22e35;
+  --red-pale: #fdeceb;
+  --slate-pale: #ecf1f5;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font: Arial, "Microsoft JhengHei UI", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font: 14px/1.55 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+button, select, summary { cursor: pointer; }
+button { background: none; border: 0; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible, [tabindex="0"]:focus-visible {
+  outline: 2.5px solid #4f83f1;
+  outline-offset: 2px;
+}
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: clamp(22px, 2.2vw, 30px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+h2 { font-size: 15.5px; font-weight: 650; letter-spacing: -0.015em; }
+h3 { font-size: 13.5px; font-weight: 620; }
+small, .muted { color: var(--muted); }
+.mono, code, .eyebrow, .num, .count { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 10.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 10px; top: 10px; background: var(--surface); border: 2px solid var(--blue); border-radius: 6px; padding: 8px 12px; z-index: 50; }
+[hidden] { display: none !important; }
+
+.ico {
+  width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.ico.sm { width: 14px; height: 14px; }
+.ico.xs { width: 12px; height: 12px; }
+
+.row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.row.wrap-row { flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.stack { display: grid; gap: 14px; min-width: 0; }
+.topspace { margin-top: 14px; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Same sidebar, header and palette as the delivered workspace. */
+body {font-size:13px;line-height:1.5;--side:224px;--g:clamp(20px,2.4vw,40px)}
+body.narrow {--side:60px}
+button{padding:0} button,a,input,select{touch-action:manipulation}
+button{font-weight:500}button:disabled{opacity:.55}
+:focus-visible{outline:2px solid #4f83f1;outline-offset:2px}
+h1{font-size:36px;letter-spacing:-1.3px;line-height:1.14}
+h2{font-size:16px;letter-spacing:-.2px}h3{font-size:14px}
+p{color:var(--muted)}small,.small{font-size:12px}
+code,.mono{font-size:12px;overflow-wrap:anywhere}
+strong{font-weight:600}.grow{flex:1;min-width:0}.end{margin-left:auto}.wrap{flex-wrap:wrap}
+.weak{font-weight:400;color:var(--muted)}.blue{color:var(--blue)}
+.icobtn,.btn,.textbtn,.tag,.navbtn,.pill,.env,.mark,.quick,.state,.tab{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.icobtn,.btn,.textbtn,.navbtn,.quick,.switchitem{border-radius:6px;transition:background-color .14s,border-color .14s}
+.icobtn{height:32px;width:32px;flex:none;color:var(--muted)}
+.icobtn:hover,.textbtn:hover{background:var(--slate-pale);color:var(--ink)}
+.btn{background:white;border:1px solid #c9d3dc;padding:0 13px;min-height:36px;box-shadow:0 1px 2px #1018200b;font-size:13px;white-space:nowrap}
+.btn:hover:not(:disabled),.quick:hover{background:#f3f6fa;border-color:#99abbc}
+.btn.primary,.btn.primary:hover{background:var(--blue);border-color:var(--blue);color:white;font-weight:600}
+.btn.primary:hover{filter:brightness(.93)}
+.btn.danger{background:#a83339;color:white;border-color:#a83339}
+.btn.danger:hover:not(:disabled){background:#872830}
+.btn.slim{min-height:31px;font-size:12px;padding:0 10px}
+.textbtn{color:var(--blue);font-size:12px;font-weight:600;padding:6px 8px}
+.red{color:var(--red)!important}.green{color:var(--green)}
+.label,.field{display:block;font-weight:600;font-size:12px;min-width:0}
+input,select,textarea{background:white;border:1px solid #c4d0db;border-radius:6px;font:inherit;padding:0 11px;width:100%;height:36px;min-width:0}
+select{padding-right:24px;text-overflow:ellipsis}
+input::placeholder,textarea::placeholder{color:#708196}
+input:focus,textarea:focus,select:focus{outline:2px solid #b8ceff;outline-offset:0;border-color:#4370de}
+.shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+.sidebar{background:var(--nav);color:#dfe7f0;padding:12px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;scrollbar-color:#465767 transparent;gap:0}
+.brand{height:32px;flex:none;display:flex;align-items:center;gap:8px;margin:0 0 12px;color:white;font:500 12px var(--mono);letter-spacing:.2px}
+.brand>.icobtn{color:#dfe7f0;margin-left:auto;margin-right:-6px}
+.sidebar .icobtn:hover,.navbtn:hover{background:var(--nav-hover)}
+.navlabel{color:#a6b9cc;font:600 10px/14px var(--mono);letter-spacing:1px;text-transform:uppercase;padding:12px 12px 5px}
+.navbtn{display:flex;width:100%;height:36px;justify-content:flex-start;padding:0 12px;margin:0 0 2px;font-size:12.5px;gap:9px;white-space:nowrap}
+.navbtn[aria-current]{color:#fff;background:var(--nav-active);box-shadow:inset 3px 0 var(--mint)}
+.navbtn[aria-current] .ico{color:var(--mint)}
+.newchat{margin-top:18px;width:100%;background:#244aa0;color:white;border-radius:8px;min-height:36px;font:12px var(--mono)}
+.btn.newchat{border-color:transparent}
+.btn.newchat:hover:not(:disabled){background:#2853b6;border-color:transparent}
+.sidebar .sidebox .ok{color:#71dcb2}
+dialog .navbtn{justify-content:flex-start;padding-inline:12px}
+dialog .navlabel{color:#546579}
+dialog .navbtn:hover{color:white}
+dialog .navbtn[aria-current]{box-shadow:inset 3px 0 var(--mint)}
+.mobile-preview{font-size:10px;letter-spacing:.4px;color:#617389;font-weight:500;display:none}
+@media(max-width:680px){.mobile-preview{display:inline;margin-left:auto}}
+.sidehead{color:#dfe7f0;font:500 11px var(--mono);letter-spacing:.5px;margin:22px 0 9px}
+.sidebox{background:#203242;display:flex;gap:7px;align-items:center;width:100%;padding:10px;border-radius:8px;text-align:left;color:#e6eef6;font-size:12px}
+.sidebox:hover{background:#2a4053}
+.sidebox small{display:block;font:11px/1.65 var(--mono);color:#afc2d3;margin-top:3px}
+.sidebar .truncate{display:block}
+.sidebar .foot{margin-top:auto;padding:24px 2px 2px;font-size:11px;color:#a8bacd}
+.foot button{color:#c8d5e3;font-size:12px}
+.narrow .sidebar{padding-inline:10px}.narrow .navbtn{padding:0;justify-content:center}
+.narrow .brand{justify-content:center}.narrow .brand>.icobtn{margin:0}
+.narrow .wide,.narrow .brand>svg,.narrow .navbtn span,.narrow .navlabel{display:none}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;min-height:58px;flex:none;background:white;border-bottom:1px solid var(--line);padding:0 var(--g);gap:14px;font-size:12px}
+.crumb{gap:10px;color:var(--muted);white-space:nowrap}.crumb strong{color:var(--ink)}
+.sep{color:#a7b4c0}
+.quick{height:34px;font-size:12px;padding:0 9px;min-width:0;max-width:320px;border:1px solid var(--line);gap:8px;background:#fff}
+.quick .truncate{font-weight:600}
+.pill{border:1px solid #cdd8e1;border-radius:99px;color:#47586b;padding:4px 10px;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.ok{color:#196648}.fail{color:#a83339}.warn{color:#94550b}.idle{color:#708396}
+#workspace{overflow:auto;padding:25px var(--g) 42px;overscroll-behavior:contain;scrollbar-width:thin;flex:1;min-width:0;outline:none}
+.heading{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:21px}
+.heading p{margin-top:7px;font-size:14px;line-height:1.5}
+.heading .btn.primary{min-height:38px}
+.tabs{display:flex;gap:20px;align-items:flex-start;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap;row-gap:3px}
+.tab{padding:3px 5px 11px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-size:14px;font-weight:600}
+.tab:hover,.tab[aria-selected=true]{color:var(--blue);border-color:var(--blue)}
+.panel{border:1px solid var(--line);background:white;border-radius:10px;min-width:0}
+.section{margin-top:20px}
+.panelhead,.toolbar{padding:15px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.panelhead{border-bottom:1px solid var(--line-soft)}
+.panelhead>.row>.ico,.hicon{color:var(--blue)}
+.search{display:flex;align-items:center;position:relative;min-width:0;flex:1 1 210px;max-width:338px}
+.search .ico{position:absolute;left:11px;color:#617389;pointer-events:none}
+.search input{padding-left:35px}
+.toolbar select{width:auto;min-width:130px}
+.toolbar .minor{margin-left:auto;gap:14px}
+.minor{color:var(--muted);font-size:12px}
+.env,.tag{white-space:nowrap;border-radius:5px;padding:3px 7px;font-size:11px;line-height:1.35;font-weight:500;gap:5px;vertical-align:middle}
+.env{font:600 10.5px/1.4 var(--mono);letter-spacing:.3px}
+.LOCAL,.tag{background:#eef2f5;color:#526477}.DEV,.tag.active{color:#234db5;background:var(--blue-pale)}
+.UAT{color:#6641a9;background:var(--violet-pale)}
+.PROD,.tag.warn{color:#8c4706;background:#fff0dc}
+.tag.ok{color:#186044;background:#e5f3ed}.tag.fail{color:#9a262f;background:#fcebed}
+.listrow,.listlabels{display:grid;grid-template-columns:minmax(195px,2fr) minmax(68px,.62fr) minmax(110px,.95fr) minmax(104px,.88fr) minmax(78px,.65fr) 143px;gap:12px;align-items:center;padding:0 18px}
+.listlabels{height:38px;background:#f5f7f9;border-block:1px solid #e5eaef;color:var(--muted);font-size:12px;font-weight:500}
+.listrow{min-height:75px;padding-block:12px;border-bottom:1px solid #e7ecf0;position:relative}
+.listrow:hover{background:#f8fafc}.listrow.selected{background:#f1f5ff;box-shadow:inset 3px 0 #416bce}
+.mark{height:36px;width:36px;flex:none;background:#f0f4f7;border:1px solid #e0e7ed;border-radius:8px;color:#526880}
+.mark .ico{width:18px;height:18px}
+.selected .mark,.linkcard .mark{background:#e5edff;border-color:#dae4fc;color:#264fb8}
+.itemname{display:flex;align-items:center;text-align:left;min-width:0;gap:11px;border-radius:5px}
+.itemname strong,.itemname small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.itemname small{font-size:11.5px;color:#566a80;margin-top:3px;font-weight:400}
+.itemname strong{font-size:14px;line-height:1.45}
+.itemname:hover strong{text-decoration:underline;color:var(--blue)}
+.state{font-size:12px;gap:7px;font-weight:500;white-space:nowrap;justify-content:flex-start}
+.actions{display:flex;gap:5px;align-items:center;justify-content:flex-end}
+.actions>.btn{min-width:83px}
+.actions .textbtn{min-width:85px}
+.actions .icobtn{width:29px}
+.actions .used{font-size:12px;color:var(--blue);font-weight:600;padding:0 10px}
+.token{font-size:12px;color:#47596c;gap:6px}
+.strip{font-size:12px;color:var(--muted);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.strip .textbtn{color:var(--muted);padding:2px 4px}
+.strip .textbtn:hover{color:var(--red)}
+.checks,.metrics,.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.checks>div,.metrics>div{min-width:0;padding:17px 18px;display:grid;align-content:start;gap:7px}
+.checks>div+div,.metrics>div+div{border-left:1px solid var(--line-soft)}
+.checks .tag{justify-self:start}
+.links{gap:12px}.linkcard{display:flex;align-items:flex-start;gap:12px;padding:16px;text-align:left}
+.linkcard:hover{border-color:#9ab2db;background:#fafdff}
+.linkcard b{display:block;font-size:22px;margin-top:2px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.metrics strong{font-size:15px;overflow-wrap:anywhere}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,26%);gap:16px;align-items:start}
+.blockrow{padding:16px 18px;text-align:left;width:100%;overflow-wrap:anywhere;display:flex;align-items:center;gap:12px}
+.blockrow+.blockrow{border-top:1px solid var(--line-soft)}
+button.blockrow:hover{background:#f6f9fd}
+.blockrow strong{display:block;margin-bottom:3px}.blockrow .tag{margin-left:auto}
+.empty{padding:38px 18px;text-align:center;display:grid;justify-items:center;gap:10px;border-top:1px solid var(--line-soft)}
+.preview{color:var(--muted);font-size:12px;margin-top:17px;display:flex;align-items:flex-start;gap:7px}
+.preview .ico{margin-top:2px}
+.preview button{text-decoration:underline;white-space:nowrap}
+.preview button:hover{color:var(--blue)}
+
+/* Static planning notes, separate from the CP-00 simulation. */
+.feature-plan{margin-bottom:16px;overflow-wrap:anywhere;line-height:1.65}
+.feature-plan summary{display:flex;align-items:center;gap:10px;padding:10px 16px;list-style:none;border-radius:inherit}
+.feature-plan summary::-webkit-details-marker{display:none}
+.feature-plan summary:hover{background:var(--surface-alt)}
+.feature-plan summary .ico{color:var(--muted)}
+.feature-plan[open] summary .ico{transform:rotate(180deg)}
+.feature-plan .plan-flow{color:var(--muted);font-size:12px}
+.plan-intro,.feature-plan article{border-top:1px solid var(--line-soft);padding:16px 18px}
+.plan-intro{background:var(--surface-alt)}
+.feature-plan article{display:grid;grid-template-columns:minmax(0,1fr) minmax(350px, .9fr);gap:24px;align-items:center}
+.feature-plan h2{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin-bottom:4px}
+.feature-plan h2 .num{font-size:12px;color:var(--blue)}
+.feature-plan article p{margin-top:6px;color:var(--ink-soft)}
+.feature-plan table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+.feature-plan caption{text-align:left;color:var(--muted);padding-bottom:6px}
+.feature-plan th,.feature-plan td{padding:6px 8px;border-bottom:1px solid var(--line-soft)}
+.feature-plan thead{background:var(--surface-alt);color:var(--muted)}
+.feature-plan tbody th{font-weight:500}
+@media(max-width:1100px){
+ .feature-plan article{grid-template-columns:minmax(0,1fr);gap:12px}
+}
+@media(max-width:840px){
+ .feature-plan .plan-flow{display:none}
+ .plan-intro,.feature-plan article,.feature-plan summary{padding:12px}
+ .feature-plan th,.feature-plan td{padding:6px 4px}
+}
+
+/* Popovers, editor and narrow layout */
+dialog{margin:auto;border:1px solid #d1dae3;color:var(--ink);background:white;border-radius:12px;width:min(450px,calc(100% - 26px));max-width:none;max-height:94dvh;padding:0;box-shadow:0 16px 64px #14233233}
+dialog::backdrop{background:#10213460}
+dialog.sheet{width:min(470px,100%);height:100dvh;max-height:none;margin:0 0 0 auto;border:0;border-radius:0;overflow:hidden}
+dialog>.panelhead,.sheet form>.panelhead{padding:18px 22px}.panelhead h2{font-size:16px}
+.sheet form{display:flex;flex-direction:column;height:100%}.sheet h2{font-size:20px}
+.formbody{padding:21px 23px;display:grid;gap:18px;align-content:start;overflow:auto;flex:1}
+.field input,.field select{display:block;margin-top:7px;font-weight:400;font-size:14px;height:40px}
+.hint{font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.msg{border:1px solid #dbe4f7;background:#f3f7ff;padding:13px 14px;border-radius:8px;font-size:12px;color:#435777;display:flex;align-items:flex-start;gap:10px;overflow-wrap:anywhere}
+.msg .ico{margin-top:1px}
+.warnbox{background:#fffbf2;border-color:#ebd8b4;color:#78431b}
+.dialogfoot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:16px 22px;border-top:1px solid var(--line)}
+.dialogfoot .btn{min-height:38px}
+.formerror{color:var(--red);font-size:12px}
+.fieldnote{margin-top:6px;color:var(--muted);font-size:12px}
+.checkrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.checkrow .state{margin-left:auto}
+#pop{position:fixed;background:#fff;border-radius:9px;box-shadow:0 8px 32px #172a4324;border:1px solid var(--line);padding:5px;z-index:10;overflow:auto;overscroll-behavior:contain;max-height:min(480px,85dvh);width:min(334px,calc(100vw - 16px))}
+#pop.menu{width:192px}
+#pop .label{padding:9px 10px;color:#546579}
+.switchitem{width:100%;display:flex;align-items:center;gap:10px;padding:10px;text-align:left;min-height:35px;font-size:13px}
+.switchitem small{margin-top:1px;font-size:11px}
+.switchitem:hover,.switchitem:focus-visible{background:#edf2f9}
+.switchitem .truncate{display:block}
+.switchitem.current{background:#edf2ff}
+hr{height:1px;background:var(--line);margin:5px 0;border:none}
+#toast{z-index:50;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);padding:11px 18px;border-radius:8px;background:#142332;color:white;max-width:calc(100vw - 24px);box-shadow:0 4px 12px #14233233;pointer-events:none}
+#toast:empty{display:none}
+.chatlog{padding:18px;min-height:220px;display:flex;gap:14px;flex-direction:column;overflow-wrap:anywhere}
+.bubble{padding:10px 14px;background:#f1f5f9;border-radius:10px;max-width:86%;align-self:flex-start;white-space:pre-line}
+.bubble.mine{background:var(--blue-pale);align-self:flex-end}
+#chatForm{padding:16px;border-top:1px solid var(--line)}
+#chatForm textarea{resize:vertical;padding:10px;height:60px}
+.mobile,.mobilelabel{display:none}
+@media(min-width:681px) and (max-width:1170px){
+ .listrow,.listlabels{grid-template-columns:minmax(170px,1.8fr) 82px minmax(105px,1fr) minmax(88px,.8fr) 128px;gap:9px;padding-inline:14px}
+ .last{display:none}.itemname .mark{display:none}.actions>.btn,.actions>.textbtn{min-width:0}
+ .toolbar .minor{gap:6px}
+}
+@media(max-width:1000px){
+ .heading h1{font-size:31px}
+ .listrow,.listlabels{grid-template-columns:minmax(165px,2fr) 80px minmax(108px,1fr) 119px;gap:8px}
+ .listrow .token,.listlabels .token,.widecrumb{display:none}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics>div:nth-child(3){border:0}
+ .duo{grid-template-columns:minmax(0,1fr)}
+ .toolbar .minor{margin-left:0}
+}
+@media(max-width:840px){
+ .listlabels{display:none}
+ .listrow{grid-template-columns:minmax(0,1fr) auto;padding:14px;gap:12px;border-top:1px solid var(--line-soft);border-bottom:none}
+ .listrow .token,.listrow .last{display:flex}
+ .listrow .last{align-items:center;justify-content:flex-end}.mobilelabel{display:inline;margin-right:4px}
+ .listrow .env{float:right}.listrow .token{justify-content:flex-end}.actions{grid-column:2;grid-row:3}
+ .listrow .last{justify-content:flex-start}
+ .links,.checks{grid-template-columns:minmax(0,1fr)}.checks>div+div{border-left:0;border-top:1px solid var(--line-soft)}
+ .checks>div{padding:13px 16px}
+ .pill{display:none}
+ .panelhead,.toolbar{padding:13px}
+}
+@media(max-width:680px){
+ .shell{display:flex;flex-direction:column}
+ .sidebar,.narrow .sidebar{flex:none;height:48px;flex-direction:row;gap:0;padding:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+ .brand{margin:0 4px 0 0;position:sticky;left:0;background:var(--nav);z-index:1}
+ .brand>.icobtn,.narrow .brand>.icobtn{margin:0;width:32px}
+ .sidebar .wide,.sidebar .navlabel,.sidebar .navbtn span,.brand>svg{display:none}
+ .navbtn,.narrow .navbtn{flex:1 0 30px;justify-content:center;padding:0;margin:0}
+ .navbtn[aria-current]{box-shadow:inset 0 -2px var(--mint)}
+ .mobile{display:inline-flex}
+ .main{flex:1}.topbar{padding:0 10px;min-height:45px;gap:6px}
+ .quick{max-width:55vw;padding:0 7px;font-size:11.5px;gap:5px;height:31px}
+ .quick>.ico:first-child{display:none}
+ #workspace{padding:19px 12px 32px}
+ .heading{margin-bottom:17px;gap:12px;align-items:center}
+ .heading h1{font-size:27px;letter-spacing:-.9px}
+ .heading p{font-size:13px;margin-top:6px}
+ .heading .btn.primary{min-height:35px;font-size:12px;padding:0 10px}
+ .tabs{gap:13px;row-gap:6px;margin-bottom:12px}.tab{font-size:13px}
+ .toolbar{gap:10px}.search{flex-basis:100%;max-width:none}
+ .toolbar select{flex:1;min-width:0}
+ .toolbar .minor{margin-left:auto}
+ .toolbar .minor .num{display:none}
+ .itemname .mark{display:none}
+ .listrow{font-size:12px;column-gap:6px}
+ .actions .btn,.actions .textbtn{min-width:0}
+ .strip{font-size:11px;padding:11px 13px}
+ .panelhead{gap:8px}.panelhead h2{font-size:15px}
+ .metrics>div{padding:12px}.metrics strong{font-size:13px}
+ .formbody{padding:16px;gap:14px}
+ .sheet form>.panelhead,.dialogfoot{padding:14px}
+ .dialogfoot .btn{padding:0 11px}
+ .blockrow{padding:13px;flex-wrap:wrap}.blockrow .grow{min-width:110px}
+ #toast{width:max-content;font-size:12px;bottom:16px}
+}
+@media(max-width:380px){
+ .listrow .last{flex-direction:column;align-items:flex-start}
+ .listrow .actions{gap:0}
+ .heading .btn.primary{font-size:12px}
+ .toolbar .minor .ico{display:none}
+}
+
+.env-short{display:none}
+@media(max-width:740px){.env-long{display:none}.env-short{display:inline}}
+/* Workspace-only differences. The layout controls live outside both frames. */
+body{overflow:hidden}
+.shell{height:100%;min-height:0}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#modeNotice{display:none}
+.mock #modeNotice{display:flex;align-items:center;gap:10px;flex:none;color:#682a04;background:#ffdfac;border-bottom:1px solid #f0b467;padding:9px 16px;font-size:12px;line-height:1.4}
+.mock #modeNotice:before{content:"";width:6px;align-self:stretch;background:repeating-linear-gradient(135deg,#ae4809 0 3px,transparent 3px 6px)}
+#modeNotice strong{display:inline-flex;align-items:center;gap:7px;font:700 12px/1.5 var(--mono);white-space:nowrap;letter-spacing:.5px}
+#modeNotice span{font-weight:500}
+.mock .pill{background:#fff3df;border-color:#ffd699;color:#8e440b}
+.mock .pill .dot,.mock .state.ok,.mock .dot.ok{color:#a54b08}
+.pill:hover{border-color:currentColor}
+.pill .ico{width:13px;height:13px}
+.pill{font-size:12px;background:#fff}
+.pill .mode-only{display:none}
+.source-details .checks>div{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border:0;border-bottom:1px solid var(--line-soft)}
+.source-details .checks>div+div{border-left:0;border-top:0}
+.source-details .checks>div>span:first-child{display:flex;flex-wrap:wrap;gap:2px 10px}
+.source-details .checks{grid-template-columns:1fr}
+.source-details .checkfoot,.source-details .checks-meta{padding:0;border:0}
+.source-details .checks-meta{align-items:center}
+.source-details .checks-meta .target{flex-basis:160px}
+.source-details .checks-meta code{overflow-wrap:anywhere;white-space:normal}
+.source-details .checks .tag{flex:none}
+.source-details .formbody{gap:10px;padding:14px 18px}
+.source-details>.panelhead,.source-details .dialogfoot{padding:11px 18px}
+.source-details>.panelhead{flex-wrap:nowrap}
+.source-details .msg{padding:10px 12px}
+.source-details .btn{font-size:12px;padding-inline:10px;min-height:34px}
+.source-details h3{overflow-wrap:anywhere}
+.mock .sidebar .sidebox .dot{color:#ffc478}
+.mock .wide.demo{font-size:10px;background:#ffdfac;color:#7b3300;border-radius:4px;padding:1px 5px;font-weight:700}
+.mock .sidebar .navbtn[aria-current]{--mint:#ffc478}
+.mock .listrow.selected{background:#fff8ed;box-shadow:inset 3px 0 #e18832}
+.mock .selected .mark{background:#fff0d6;border-color:#fadca6;color:#aa520e}
+.mock .checks .tag.ok{color:#92450e;background:#fff1dc}
+.mock .strip .ico{color:#a54b08}
+.mock .token{color:#875425}
+.mock .actions .used{color:#914307}
+.mock .scenario{background:#fff8eb;color:#7e410c;border:1px solid #f8d8ab;border-radius:8px;padding:11px 13px}
+.mock .banner-label{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-weight:600;color:#854407}
+.mock .bubble:not(.mine){background:#fffbf5;border:1px solid #f1d2a9}
+.checks-meta{padding:12px 16px 0;gap:8px;display:flex;flex-wrap:wrap;align-items:center;color:#51667e}
+.checks-meta>span{display:inline-flex;gap:5px;align-items:center;font-size:12px}
+.checks-meta .target{flex:1 1 170px;min-width:0;word-break:break-word}
+.checks-meta .target code{overflow-wrap:anywhere}
+.checks-meta .target svg{color:var(--blue)}
+.checkfoot{padding:10px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;border-top:1px solid var(--line-soft);font-size:12px;color:#4e6176}
+.checkfoot strong{color:var(--ink)}
+.panel .checks>div>span:first-child{flex-wrap:wrap;gap:4px 8px}
+.panelhead .row{min-width:0;overflow-wrap:anywhere}
+.heading .row{max-width:100%}
+.heading .row label{min-width:0}
+.preview{flex-wrap:wrap}
+.preview span{flex:1;min-width:120px}
+.feature-plan{margin-top:16px;margin-bottom:0}
+#workspace{scroll-padding-block:12px}
+#workspace .heading{overflow-wrap:anywhere}
+#workspace .chatlog{min-height:240px}
+#workspace .bubble{line-height:1.7;max-width:min(92%,680px);padding:14px 16px}
+.bubble .tag{display:flex;width:max-content;margin-top:10px;gap:4px}
+#chatForm .btn{min-height:40px}
+#sample-agent{display:flex;gap:12px;align-items:center;min-width:0}
+#sample-agent .mark{color:#244ec1;background:#f2f6ff}
+#sample-agent h2{line-height:1.3}
+#sample-agent small{display:block;margin-top:3px}
+#sidebar .brand .icobtn{margin-left:auto}
+.narrow #sidebar .brand .icobtn{margin:0}
+#sidebar .brand>.demo{margin-left:0}
+.sheet input,.sheet select{width:100%}
+.mock .sheet .formbody{gap:17px}
+@media(max-width:900px){
+ .mock #modeNotice{padding:7px 12px;font-size:12px;gap:8px}
+ .mock #modeNotice strong{font-size:11px}
+ .heading h1{font-size:26px;letter-spacing:-.8px}
+ .heading p{font-size:12px}
+ .heading .btn,.heading .btn.primary{min-height:32px;font-size:12px;padding-inline:10px}
+ .heading{gap:10px;margin-bottom:14px}
+ .tabs{margin-bottom:12px}
+ .tab{font-size:13px;padding:3px 3px 9px}
+ .section{margin-top:14px}
+ .mobile-preview{display:none}
+ #workspace{padding:17px 14px 26px}
+ .topbar{padding:0 14px;min-height:48px;gap:10px}
+ .quick{max-width:36vw}
+ .toolbar{gap:8px}
+ .toolbar select{min-width:116px;padding-inline:6px}
+ .toolbar .minor{margin-left:auto}
+ .toolbar .minor .num{display:none}
+ .toolbar :is(input,select){height:32px;font-size:12px}
+ .toolbar .textbtn{padding-inline:2px}
+ .panelhead,.toolbar{padding:11px 12px;gap:8px}
+ .panelhead h2{font-size:15px}
+ .panelhead .btn.slim{padding-inline:8px}
+ .strip{padding:10px 12px}
+ .btn.slim{min-height:29px}
+ .feature-plan summary{padding:10px 12px}
+ .feature-plan .plan-flow{display:none}
+}
+@media(min-width:541px) and (max-width:1170px){
+ body{--side:54px}
+ body.narrow{--side:54px}
+ .shell{display:grid;grid-template-columns:54px minmax(0,1fr)}
+ .sidebar,.narrow .sidebar{height:auto;flex-direction:column;padding:10px 7px;overflow-y:auto;overflow-x:hidden}
+ .sidebar .wide,.sidebar .navlabel,.sidebar .navbtn span,.brand>svg{display:none}
+ .sidebar .brand{margin:0 0 12px;justify-content:center}
+ .sidebar .navbtn{flex:0 0 36px;padding:0;justify-content:center}
+ .sidebar .navbtn[aria-current]{box-shadow:inset 3px 0 var(--mint)}
+ .listrow,.listlabels{display:grid;grid-template-columns:minmax(0,1fr) 79px 112px 112px;align-items:center;padding:0 12px;gap:8px}
+ .listrow .last,.listlabels .last,.listrow .token,.listlabels .token{display:none}
+ .listrow .env{float:none}
+ .listrow{min-height:64px;border-top:none;border-bottom:1px solid var(--line-soft);padding-block:9px}
+ .listlabels{height:34px}
+ .itemname{gap:8px}
+ .itemname strong{font-size:13px}
+ .itemname small{font-size:11px}
+ .itemname .mark{display:inline-flex;width:31px;height:31px}
+ .itemname .mark .ico{width:16px;height:16px}
+ .listrow .actions{grid-column:auto;grid-row:auto;gap:3px}
+ .actions .btn,.actions .textbtn{min-width:0;padding-inline:8px}
+ .actions .used{padding-inline:6px}
+ .checks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .checks>div+div{border-top:0;border-left:1px solid var(--line-soft)}
+ .checks>div{padding:13px 12px}
+ .checks .tag{white-space:normal}
+ .checks>div>span:first-child{display:grid}
+ .pill{display:inline-flex}
+ .toolbar .search{flex:1;max-width:320px}
+ .toolbar select{flex:none}
+ .quick>.ico:first-child{display:inline-flex}
+ .links{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .linkcard{padding:12px;gap:8px}
+ .linkcard .end{display:none}
+ .panelhead{gap:8px}
+ .panelhead>.row.wrap{gap:6px}
+ .panelhead .textbtn{padding-inline:0}
+ .context{overflow-wrap:anywhere}
+}
+@media(min-width:741px) and (max-width:1170px){
+ .listrow,.listlabels{grid-template-columns:minmax(0,1fr) 84px 118px 102px 115px}
+ .listrow .token{display:flex;justify-content:start}
+ .listlabels .token{display:block}
+}
+@media(min-width:910px) and (max-width:1170px){
+ .listrow,.listlabels{grid-template-columns:minmax(0,1fr) 98px 124px 120px 75px 128px}
+ .listrow .last,.listlabels .last{display:block}
+}
+@media(min-width:541px) and (max-width:660px){
+ .itemname .mark{display:none}
+ .listrow,.listlabels{grid-template-columns:minmax(0,1fr) 59px 101px 103px;gap:5px;padding-inline:9px}
+ .listlabels{font-size:11px}
+ .state{font-size:11.5px;gap:5px}
+ .listrow .actions .btn{padding-inline:6px}
+ .linkcard .mark{display:none}
+ .mock #modeNotice{font-size:11px}
+ .pill{font-size:11px}
+ .topbar .quick>.ico:first-child{display:none}
+}
+@media(max-width:540px){
+ .mock #modeNotice{display:grid;grid-template-columns:5px 1fr;gap:1px 8px;font-size:11px;padding:6px 10px}
+ .mock #modeNotice:before{grid-row:span 2}
+ .mock #modeNotice strong{font-size:11px}
+ .quick{flex:1 1 auto}
+ .topbar>.row:last-child{min-width:0;gap:6px}
+ .pill{display:inline-flex;padding:4px 7px;gap:4px;font-size:11px;flex:none}
+ .pill .mode-only{display:inline}
+ .pill .mode-full,.pill .ico{display:none}
+ .navbtn,.narrow .navbtn{flex:1 0 25px}
+ .sidebar,.narrow .sidebar{height:42px;padding:4px}
+ .topbar .quick{max-width:min(45vw,210px)}
+ .brand{margin-right:1px}
+ .topbar{min-height:41px;padding:0 9px}
+ #workspace{padding:14px 10px 24px}
+ .toolbar .search{flex-basis:100%}
+ .toolbar select{min-width:0}
+ .listrow{padding:12px 10px;gap:8px 6px}
+ .listrow .token{font-size:11px}
+ .listrow .itemname strong{font-size:13px}
+ .listrow .actions .btn{padding-inline:6px}
+ .listrow .actions .icobtn{width:25px}
+ .listrow .last{flex-direction:row;flex-wrap:wrap}
+ .panelhead{overflow-wrap:anywhere}
+ .panelhead .btn.slim{padding-inline:6px}
+ .heading .btn,.heading .btn.primary{padding-inline:8px}
+ .heading>.row{gap:6px}
+ .source-details>.panelhead,.source-details .dialogfoot{padding:9px 12px}
+ .source-details>.panelhead h2{font-size:14px}
+ .source-details .formbody{padding:12px}
+ .heading>.row .env{align-self:center}
+ .blockrow{padding:12px}
+ .duo,.blockrow,code{min-width:0}
+ .panel .checks>div{padding:10px 12px}
+ .checks-meta,.checkfoot{padding:10px 12px}
+ .sheet .dialogfoot{padding:10px;gap:6px}
+ .sheet .dialogfoot .btn{padding:0 8px;font-size:12px}
+ #chatForm{padding:12px}
+ .chatlog{padding:12px}
+ .feature-plan summary{flex-wrap:wrap}
+}
+@media(max-width:390px){
+ .topbar .quick .env{display:none}
+ .topbar .quick{max-width:41vw}
+ .topbar .crumb{font-size:11px}
+}
+@media(max-height:450px){
+ #workspace{padding-top:12px}
+ .heading p{display:none}
+ .heading h1{font-size:20px}
+ .heading .btn,.heading .btn.primary{min-height:28px;padding:0 6px;font-size:11px}
+ .heading{gap:6px;margin-bottom:8px}
+ #workspace .chatlog{min-height:0}
+ .formbody{padding:12px}
+}
+</style>
+<a href="#workspace" class="skip">Skip to workspace</a>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<symbol id="i-PanelLeftClose" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
+<symbol id="i-PanelLeftOpen" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></symbol>
+<symbol id="i-LayoutDashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+<symbol id="i-Bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+<symbol id="i-Workflow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
+<symbol id="i-History" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-Users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-Wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></symbol>
+<symbol id="i-Database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+<symbol id="i-Activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+<symbol id="i-Settings2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+<symbol id="i-Server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+<symbol id="i-ServerCog" viewBox="0 0 24 24"><path d="m10.852 14.772-.383.923"/><path d="M13.148 14.772a3 3 0 1 0-2.296-5.544l-.383-.923"/><path d="m13.148 9.228.383-.923"/><path d="m13.53 15.696-.382-.924a3 3 0 1 1-2.296-5.544"/><path d="m14.772 10.852.923-.383"/><path d="m14.772 13.148.923.383"/><path d="M4.5 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-.5"/><path d="M4.5 14H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-.5"/><path d="M6 18h.01"/><path d="M6 6h.01"/><path d="m9.228 10.852-.923-.383"/><path d="m9.228 13.148-.923.383"/></symbol>
+<symbol id="i-Plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-ChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-ChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-ChevronsUpDown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+<symbol id="i-Ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-RefreshCw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-ArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+<symbol id="i-Check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-CircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-CircleX" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+<symbol id="i-CircleAlert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-KeyRound" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-ShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-ShieldAlert" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+<symbol id="i-LockKeyhole" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
+<symbol id="i-LockKeyholeOpen" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect width="18" height="12" x="3" y="10" rx="2"/><path d="M7 10V7a5 5 0 0 1 9.33-2.5"/></symbol>
+<symbol id="i-Search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-Cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+<symbol id="i-Network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+<symbol id="i-Layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+<symbol id="i-RotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-Trash2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-Pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-X" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-ArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-ArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-Shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+<symbol id="i-Clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-Play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-Send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+<symbol id="i-Monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+<symbol id="i-Cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+<symbol id="i-Building2" viewBox="0 0 24 24"><path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/></symbol>
+<symbol id="i-Unplug" viewBox="0 0 24 24"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></symbol>
+<symbol id="i-Globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-Radio" viewBox="0 0 24 24"><path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/><path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/></symbol>
+<symbol id="i-Filter" viewBox="0 0 24 24"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></symbol>
+<symbol id="i-FileCheck2" viewBox="0 0 24 24"><path d="M10.5 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v6"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m14 20 2 2 4-4"/></symbol>
+<symbol id="i-SquareArrowOutUpRight" viewBox="0 0 24 24"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></symbol>
+<symbol id="i-ListFilter" viewBox="0 0 24 24"><path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/></symbol>
+<symbol id="i-ArrowDownToLine" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol>
+<symbol id="i-Boxes" viewBox="0 0 24 24"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></symbol>
+<symbol id="i-CircleHelp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-BookOpen" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-Braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
+<symbol id="i-Beaker" viewBox="0 0 24 24"><path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/></symbol>
+<symbol id="i-FlaskConical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
+<symbol id="i-Timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+<symbol id="i-Link2" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></symbol>
+<symbol id="i-Info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-Settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-CloudOff" viewBox="0 0 24 24"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-Hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
+<symbol id="i-Zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+<symbol id="i-ShieldOff" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71"/><path d="M9.309 3.652A12.252 12.252 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.784 9.784 0 0 1-.08 1.264"/></symbol>
+<symbol id="i-ExternalLink" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-ChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol>
+<symbol id="i-ListChecks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-CodeXml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
+<symbol id="i-Plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/></symbol>
+<symbol id="i-EyeOff" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-Eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-Minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-CircleDot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="i-HardDrive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
+<symbol id="i-LogOut" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-LoaderCircle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-PanelTop" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-ServerOff" viewBox="0 0 24 24"><path d="M7 2h13a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-5"/><path d="M10 10 2.5 2.5C2 2 2 2.5 2 5v3a2 2 0 0 0 2 2h6z"/><path d="M22 17v-1a2 2 0 0 0-2-2h-1"/><path d="M4 14a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16.5l1-.5.5.5-8-8H4z"/><path d="M6 18h.01"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-List" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+
+<!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+</svg>
+<div id="modeNotice" role="note" hidden></div>
+<div class="shell">
+  <nav class="sidebar" id="sidebar" aria-label="Workspaces"></nav>
+  <main class="main">
+    <header class="topbar" id="header"></header>
+    <div id="workspace" tabindex="-1"></div>
+  </main>
+</div>
+<div id="pop" hidden></div>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status"></div>
+<template id="control-plan">
+  <details class="panel feature-plan" lang="zh-Hant">
+    <summary>
+      <strong>功能規劃 · 3 項</strong>
+      <span class="plan-flow" lang="en">Operations Center → Run Compare → Configuration Diff</span>
+      <span class="tag active end">尚未實作</span>
+      <svg class="ico" aria-hidden="true"><use href="#i-ChevronDown"/></svg>
+    </summary>
+    <div class="plan-intro">
+      <h2>Software Delivery 的驗證步驟為什麼逾時？</h2>
+      <p>以下用假想案例說明值班人員的查證流程。表格是靜態示意，與當前連線無關。三項功能都規劃由瀏覽器整理既有 AgentOS 的可讀資料，無需新增服務或修改遠端資料。</p>
+    </div>
+    <article>
+      <div>
+        <h2><span class="num">01</span> Operations Center</h2>
+        <strong class="blue">Control Plane → Operations</strong>
+        <p>在待審、佇列和排程上方加入「需要處理」清單。依類型篩選，按嚴重度或等待時間排序。展開失敗事件，核對 DB、元件、Session 和 Run 後查看原始執行與 Trace。返回時保留篩選與位置。</p>
+        <p>各來源分列查詢範圍、更新時間與重試入口。近期執行只代表樣本。待審與佇列涵蓋部署可見範圍，分開計數。執行暫停時，須有審核紀錄才列為待審。</p>
+      </div>
+      <table>
+        <caption>需要處理 · PROD · 各來源最近一次讀取</caption>
+        <thead><tr><th scope="col">事件</th><th scope="col">依據</th><th scope="col">更新</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="fail">執行失敗</th><td>main · Run 052 · 驗證逾時</td><td>10:20</td></tr>
+          <tr><th scope="row" class="warn">等待審核</th><td>PAY-482 · 已等候 12 分鐘</td><td>10:19</td></tr>
+          <tr><th scope="row">佇列</th><td>最久等待 8 分鐘</td><td>10:19</td></tr>
+          <tr><th scope="row">排程履歷</th><td>讀取失敗 · 狀態未知</td><td>10:18</td></tr>
+        </tbody>
+      </table>
+    </article>
+    <article>
+      <div>
+        <h2><span class="num">02</span> Run Compare</h2>
+        <strong class="blue">Runs → Run details → Compare runs</strong>
+        <p>開啟失敗的 Run 052，手動選取同一連線、DB 與 Workflow 下成功的 Run 048 作為基準。先看整體結果、耗時與 Token 用量，再逐步比對工具呼叫、錯誤及可公開的輸入輸出，分別回查兩側 Trace。</p>
+        <p>核對兩側完整執行身分。步驟以可驗證的路徑和嘗試次序配對。重名或版本差異造成歧義時分列未配對項，缺值不計差額。</p>
+      </div>
+      <table>
+        <caption>Software Delivery · PROD / main · B 相對於 A</caption>
+        <thead><tr><th scope="col">項目</th><th scope="col">A · 048</th><th scope="col">B · 052</th><th scope="col">差異</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">結果</th><td class="ok">成功</td><td class="fail">失敗</td><td>驗證逾時</td></tr>
+          <tr><th scope="row">總耗時</th><td>16 秒</td><td>38 秒</td><td>+22 秒</td></tr>
+          <tr><th scope="row">驗證步驟</th><td>9 秒</td><td>30 秒</td><td>+21 秒</td></tr>
+          <tr><th scope="row">Tokens</th><td>8,240</td><td>未提供</td><td>無法比較</td></tr>
+        </tbody>
+      </table>
+    </article>
+    <article>
+      <div>
+        <h2><span class="num">03</span> Configuration Diff</h2>
+        <strong class="blue">Control Plane → Configuration Diff（預計新增分頁）</strong>
+        <p>在 UAT 手動擷取允許保留的設定欄位，再依原流程切換至 PROD 擷取第二份快照。以元件類型與 ID 配對，標示兩側獨有、不同及無法確認的欄位，從工具反查引用它的 Agent、Team 與 Workflow。</p>
+        <p>快照只留在當頁記憶體，可手動清除。排除憑證、原始設定與執行內容。若無法核對歷史版本，兩份現況快照只能提供調查線索，不能據此認定 052 的失敗原因。</p>
+      </div>
+      <table>
+        <caption>驗證 Agent · 當前快照 · 同日擷取</caption>
+        <thead><tr><th scope="col">設定</th><th scope="col">UAT 10:24</th><th scope="col">PROD 10:27</th><th scope="col">判讀</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">模型</th><td>Model A</td><td>Model B</td><td class="warn">不同</td></tr>
+          <tr><th scope="row">工具</th><td>verify</td><td>verify</td><td>相同</td></tr>
+          <tr><th scope="row">工具版本</th><td>v3</td><td>未提供</td><td>無法確認</td></tr>
+        </tbody>
+      </table>
+    </article>
+  </details>
+  <details class="panel feature-plan" id="search-views-plan" lang="zh-Hant">
+    <summary>
+      <strong lang="en">Global Search &amp; Saved Views</strong>
+      <span class="plan-flow">全域搜尋與已儲存的檢視 · 6 項待辦</span>
+      <span class="tag active end">尚未實作</span>
+      <svg class="ico" aria-hidden="true"><use href="#i-ChevronDown"/></svg>
+    </summary>
+    <div class="plan-intro">
+      <h2>下次值班，怎麼回到同一組排查條件？</h2>
+      <p>假設你已在 PROD 的 main 資料庫選好驗證流程。將失敗篩選存成「驗證失敗」，下次從任一工作區搜尋名稱即可重新查詢。以下是靜態示意，與目前連線無關。</p>
+    </div>
+    <article>
+      <div>
+        <h2>Global Search</h2>
+        <strong class="blue">共用頁首 → Search · CP-SEARCH.01～03</strong>
+        <p>預計用 Ctrl + K、⌘ K 或手機搜尋圖示開啟。輸入「驗證」時，依類型列出目前連線可見的元件、已載入紀錄與本機檢視。方向鍵移動，Enter 開啟，Esc 回到原位置。</p>
+        <p>輸入時只比對記憶體內的索引。貼上 Run ID 或 Trace ID 後，選定查詢類型並補齊範圍才查證。遇到同名項目先選擇，不自動切換環境或啟動執行。</p>
+      </div>
+      <table>
+        <caption>搜尋「驗證」· PROD / main · 已載入範圍</caption>
+        <thead><tr><th scope="col">類型</th><th scope="col">結果</th><th scope="col">前往</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">已釘選檢視</th><td>驗證失敗</td><td>Runs</td></tr>
+          <tr><th scope="row">Workflow</th><td>驗證流程</td><td>流程定義</td></tr>
+          <tr><th scope="row">Agent</th><td>驗證助手</td><td>元件詳情</td></tr>
+        </tbody>
+      </table>
+    </article>
+    <article>
+      <div>
+        <h2>Saved Views</h2>
+        <strong class="blue">Runs／Observe → Save view → My views · CP-VIEW.01～03</strong>
+        <p>儲存前預覽名稱、環境、DB 與可保留的篩選。在 My views 釘選、改名、更新或刪除。檢視只保存本機查詢條件，重新開啟時讀取最新可見資料。</p>
+        <p>「驗證失敗」需選定 Session 才能列出執行紀錄。連線、DB 或元件不符時提示重新選擇。儲存檢視不會保存 Token、搜尋文字、原始網址或查詢結果。</p>
+      </div>
+      <table>
+        <caption>My views · 本機儲存示意</caption>
+        <thead><tr><th scope="col">名稱</th><th scope="col">保留條件</th><th scope="col">套用範圍</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">驗證失敗</th><td>驗證流程 · ERROR</td><td>所選 Session</td></tr>
+          <tr><th scope="row">錯誤追蹤</th><td>Traces · ERROR</td><td>main</td></tr>
+          <tr><th scope="row">每週用量</th><td>Metrics · 近 7 天</td><td>main · UTC</td></tr>
+        </tbody>
+      </table>
+    </article>
+  </details>
+</template>
+</template>
+<script>
+// Render the same application in two isolated documents, including on file://.
+function mountWorkspace(frame, mock, initial, onView) {
+'use strict';
+const window=frame.contentWindow, document=frame.contentDocument;
+document.documentElement.lang='en';
+document.title=frame.title;
+document.body.append(document.importNode(template,true));
+
+const $ = s => document.querySelector(s);
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = (id,size='')=>`<svg class="ico ${size}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const button = (act,text,ic='',cls='btn',id='') => `<button type="button" class="${cls}" data-act="${act}" data-id="${id}">${ic?icon(ic):''}${text}</button>`;
+const ib = (act,label,ic,id='')=>`<button type="button" class="icobtn" title="${esc(label)}" aria-label="${esc(label)}" data-act="${act}" data-id="${id}">${icon(ic)}</button>`;
+const tag = (text,cls='')=>`<span class="tag ${cls}">${esc(text)}</span>`;
+const env = c=>`<span class="env ${c.env}">${c.env}</span>`;
+const dot = cls=>`<i class="dot ${cls}"></i>`;
+const opts = (items,val)=>items.map(([id,name])=>`<option value="${esc(id)}" ${id===val?'selected':''}>${esc(name)}</option>`).join('');
+const now=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const envs=[['LOCAL','Local'],['DEV','Development'],['UAT','UAT'],['PROD','Production']];
+const examples=mock ? [
+ {id:1,name:'Factory Local',url:'http://localhost:7777',env:'LOCAL',status:'ready'},
+ {id:2,name:'Factory Development',url:'https://dev.example.org/os/b',env:'DEV',status:'ready'},
+ {id:3,name:'Factory Staging',url:'https://uat.example.org/agentos',env:'UAT',status:'denied'},
+ {id:4,name:'Factory Production',url:'https://prod.example.org',env:'PROD',status:'locked'},
+ {id:5,name:'Research Lab',url:'https://offline.example.org/lab',env:'DEV',status:'offline'}
+] : [
+ {id:1,name:'Factory Local',url:'http://127.0.0.1:7787',env:'LOCAL',status:'ready'},
+ {id:2,name:'Delivery Sandbox',url:'https://dev.factory.example.org',env:'DEV',status:'ready'},
+ {id:3,name:'Release Staging',url:'https://uat.factory.example.org',env:'UAT',status:'ready'},
+ {id:4,name:'Factory Production',url:'https://prod.factory.example.org',env:'PROD',status:'locked'}
+];
+// Use a dedicated preview key. Mock and first-run examples never touch storage.
+const storageKey='agent-ui.cp00.preview.direct.v2';
+let firstRun=false, savedPreview=null;
+let connections=[],activeId,selectedId,filter='',query='',tab='connections',drawerId=0,chat=[],runPick=0,selectedItem=0,db=0;
+const find=id=>connections.find(c=>c.id===Number(id));
+const active=()=>find(activeId);
+const verified=c=>c?.token&&c.status==='ready';
+const envIcon=c=>({LOCAL:'Monitor',DEV:'Server',UAT:'Layers',PROD:'Building2'})[c.env];
+function cleanUrl(str) {
+  try{
+    if(!/^https?:\/\//i.test(str.trim())||/[?#@\\\s]/.test(str.trim()))return '';
+    const u=new URL(str.trim());
+    const loop=['localhost','127.0.0.1','[::1]'].includes(u.hostname);
+    if(u.protocol!=='https:'&&!(loop&&u.protocol==='http:'))return '';
+    return u.origin+u.pathname.replace(/\/+$/,'');
+  }catch{return ''}
+}
+// Save only non-secret labels and base URLs. The demo never retains a token value.
+let persistent=true;
+function persist(){
+  if(mock||firstRun)return;
+  try{localStorage.setItem(storageKey,JSON.stringify({items:connections.map(({id,profileId,name,url,env})=>({id,profileId,name,url,env})),activeId}))}
+  catch{persistent=false}
+}
+function load(reset=false){
+  let record;
+  if(!reset&&!mock&&!firstRun)try{
+    record=JSON.parse(localStorage.getItem(storageKey));
+    if(!Array.isArray(record?.items)||!record.items.every(x=>typeof x.name==='string'&&Number.isSafeInteger(x.id)&&x.id>0&&x.url&&cleanUrl(x.url)===x.url&&envs.some(([k])=>k===x.env)))record=null;
+  }catch{record=null}
+  connections=(record?.items||examples).map(({id,profileId,name,url,env,status},i)=>({
+    id,profileId:profileId||'preview-'+id,name,url,env,token:!record&&status!=='locked',
+    status:record?'locked':status, time:record||status==='locked'?'—':now(),
+    scenario:mock?status:undefined
+  }));
+  activeId=record?find(record.activeId)?.id||null:1;selectedId=activeId||connections[0]?.id;
+  query=filter='';tab='connections';resetScope();
+  if(reset&&!mock&&!firstRun)try{localStorage.removeItem(storageKey)}catch{persistent=false}
+}
+let unsent='',sampleChat=true;
+function resetScope(){sampleChat=true;unsent='';chat=[];runPick=0;db=0;selectedItem=0}
+const nav=[
+ ['overview','Overview','LayoutDashboard'],
+ ['chat','Chat','Bot','Workspaces'],['workflows','Workflows','Workflow'],['runs','Runs','History'],
+ ['agents','Agents','Users','Components & Data'],['tools','Tools','Wrench'],['data','Data','Database'],
+ ['observe','Observe','Activity','Observe & Operate'],['system','System','Settings2'],['control','Control Plane','Network']
+];
+const title=id=>nav.find(x=>x[0]===id)?.[1];
+const workspace=$('#workspace'), modal=$('#dialog'), pop=$('#pop');
+let page='control',toastTimer;
+function toast(msg){$('#toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2900)}
+function navButtons(){
+ return nav.map(([id,name,ic,section])=>`${section?`<div class="navlabel">${section}</div>`:''}
+ <button type="button" class="navbtn" data-act="nav" data-id="${id}" aria-label="${name}" title="${name}" ${page===id?'aria-current="page"':''}>${icon(ic)}<span>${name}</span></button>`).join('')
+}
+if(mock){
+ document.body.classList.add('mock');
+ document.title='[SIMULATION] Agent UI';
+ const bar=$('#modeNotice');
+ bar.hidden=false;
+ bar.innerHTML='<strong>'+icon('FlaskConical')+' MOCK DEVELOPMENT MODE</strong><span>Simulated data only. No AgentOS or model calls.</span>';
+}
+function chrome(){
+ const c=active(), connected=verified(c);
+ const mode=mock?'Mock':'Direct';
+ const state=connected?(mock?'Simulated':'Direct · Connected'):c?mode+' · '+statusMap[c.status][1]:mode+' · No selection';
+ const collapsed=document.body.classList.contains('narrow');
+ $('#sidebar').innerHTML=`<div class="brand"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" > <g clip-path="url(#clip0_2815_4632)"> <path fill-rule="evenodd" clip-rule="evenodd" d="M15.7469 1.84196C16.0957 2.52647 16.0957 3.42256 16.0957 5.21473V10.9752C16.0957 12.7674 16.0957 13.6634 15.7469 14.348C15.4401 14.9501 14.9506 15.4396 14.3485 15.7464C13.6639 16.0952 12.7679 16.0952 10.9757 16.0952H5.21522C3.42305 16.0952 2.52696 16.0952 1.84245 15.7464C1.24033 15.4396 0.750789 14.9501 0.443994 14.348C0.0952148 13.6634 0.0952148 12.7674 0.0952148 10.9752V5.21473C0.0952148 3.42256 0.0952148 2.52647 0.443994 1.84196C0.750789 1.23984 1.24033 0.7503 1.84245 0.443506C2.52696 0.0947266 3.42305 0.0947266 5.21521 0.0947266H10.9757C12.7678 0.0947266 13.6639 0.0947266 14.3485 0.443506C14.9506 0.7503 15.4401 1.23984 15.7469 1.84196ZM5.27398 3.77524H9.3046L12.594 12.0905H10.9168L8.32056 5.18973H5.27398V3.77524ZM2.99402 10.676H7.12113V12.0905H2.99402V10.676Z" fill="#FF4017" /> </g> <defs> <clipPath id="clip0_2815_4632"> <rect width="16" height="16" fill="white" /> </clipPath> </defs> </svg><span class="wide">AGENT UI</span>${mock?'<span class="wide demo">DEMO</span>':''}${ib('navtoggle','Toggle workspace menu',collapsed?'PanelLeftOpen':'PanelLeftClose')}</div>
+ <div class="navitems" style="display:contents">${navButtons()}</div>
+ <div class="wide">
+ ${button('newchat','New Chat','Plus','btn newchat')}
+ <div class="sidehead">AGENTOS</div>
+ <button class="sidebox" data-act="switcher" title="Switch AgentOS">
+ ${dot(connected?'ok':'idle')}<span class="grow truncate">${esc(c?.name||'Select AgentOS')}<small class="truncate">${esc(c?.url||'No active connection')}</small></span>${icon('ChevronsUpDown','sm')}</button>
+ <div class="sidehead">${mock?'TEST SCENARIO':'AUTH TOKEN'}</div>
+ <button class="sidebox" data-act="${c?'edit':'add'}" data-id="${c?.id||''}">${icon(mock?'FlaskConical':'KeyRound','sm')}<span class="grow">${mock?(c?scenarioName(c):'Add example'):c?.token?'In memory':'No token set'}</span>${icon('Pencil','sm')}</button>
+ </div>
+ <div class="foot wide"><div class="row between"><span>${mock?'Sample data':'Offline preview'}</span>${button('reset','Reset','RotateCcw','row')}</div></div>`;
+ $('#header').innerHTML=`<div class="row crumb"><span class="widecrumb">Agno Factory</span><span class="sep widecrumb">/</span><strong>${title(page)}</strong></div>
+ <div class="row"><button class="quick" data-act="switcher" aria-label="Switch AgentOS, ${esc(c?.name||'None selected')}" title="${esc(c?.url||'Select AgentOS')}">${icon('Server','sm')}<span class="truncate">${esc(c?.name||'Select AgentOS')}</span>${c?env(c):''}${icon('ChevronDown','sm')}</button>
+ <button type="button" class="pill" data-act="source" title="View connection details" aria-label="${state} · View connection details">${dot(c?statusMap[c.status][0]:'idle')}<span class="mode-full">${state}</span><span class="mode-only">${mode}</span>${icon('Info')}</button></div>`;
+}
+function go(id){
+ if(!title(id))return;
+ if(modal.open)modal.close();
+ closePop(); page=id;
+ notifyView();
+ render();workspace.scrollTop=0;
+}
+const heading=(name,sub,actions='')=>`<div class="heading"><div><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>${actions}</div>`;
+const panelHead=(ic,name,actions='')=>`<div class="panelhead"><div class="row">${icon(ic)}<h2>${esc(name)}</h2></div>${actions}</div>`;
+const preview=()=>`<div class="preview">${icon('Info','sm')}<span>Offline preview · Sample data only. No requests leave this page.</span>${button('reset',mock?'Reset examples':'Reset preview','','end')}</div>`;
+const empty=(head,sub,action='')=>`<div class="empty">${icon('Server')}<h3>${esc(head)}</h3><p>${esc(sub)}</p>${action}</div>`;
+const itemTitle=c=>`<span class="mark">${icon(envIcon(c))}</span><span class="grow"><strong>${esc(c.name)}</strong><small class="mono" title="${esc(c.url)}">${esc(c.url)}</small></span>`;
+const statusMap={ready:['ok','Connected'],idle:['idle','Not tested'],locked:['warn','Token required'],offline:['fail','Unreachable'],denied:['fail','Forbidden'],expired:['warn','Invalid token']};
+const cases=[['ready','Healthy'],['locked','Missing token'],['denied','Forbidden (403)'],['expired','Unauthorized (401)'],['offline','Unreachable']];
+const scenarioName=c=>cases.find(([key])=>key===c.scenario)?.[1]||'Healthy';
+function status(c){
+ const [tone,label]=statusMap[c.status];
+ return `<span class="state ${tone}">${dot(tone)}${c.status!=='ready'?label:mock?(activeId===c.id?'Simulated':'Ready'):activeId!==c.id?'Available':label}</span>`
+}
+function connectionRow(c){
+ const current=c.id===activeId;
+ const action=mock&&['locked','expired','denied'].includes(c.status)?button('edit','Scenario','','btn slim',c.id):!c.token?button('supply','Add token','','btn slim',c.id):c.status==='offline'?button('test','Retry','RefreshCw','btn slim',c.id):c.status==='denied'?button('supply','Replace','','btn slim',c.id):current?`<span class="row used">${icon('Check','sm')} Active</span>`:button('use','Switch','','btn slim',c.id);
+ return `<div class="listrow ${selectedId===c.id?'selected':''}" data-row="${c.id}">
+ <button class="itemname" data-act="inspect" data-id="${c.id}" title="View last checks">${itemTitle(c)}</button>
+ <div>${env(c)}</div>${status(c)}
+ <div class="token row">${mock?esc(scenarioName(c)) : icon(c.token?'KeyRound':'Minus','sm')+(c.token?'In memory':'Not set')}</div>
+ <span class="last small muted"><span class="mobilelabel">Checked</span>${c.time}</span>
+ <div class="actions">${action}${ib('menu','Actions for '+c.name,'Ellipsis',c.id)}</div>
+ </div>`
+}
+// The offline demo supports plain profile files only. It has no real credentials.
+function exportProfiles(){
+ if(mock)return;
+ if(!connections.length)return toast('No connections to export.');
+ confirmBox('Export connections','Download all '+connections.length+' connections as JSON without tokens. The Agent UI app also offers password-encrypted backups.','Download JSON',()=>{
+   const rows=connections.map(({profileId:id,name,env:environment,url:baseUrl})=>({id,name,environment,baseUrl}));
+   const data=JSON.stringify({format:'agent-ui.connections',version:1,connections:rows},null,2);
+   const blob=new Blob([data],{type:'application/json'});
+   if(rows.length>500||blob.size>1048576)return toast('Too many connections or file larger than 1 MiB.');
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);a.download='agentos-connections.json';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ })
+}
+function importProfiles(){
+ if(mock)return;
+ openDialog(dialogHead('Import connections')+`<div class="formbody">
+ <p class="hint">Choose a trusted connections JSON file. This offline preview accepts settings only. Use Agent UI to unlock encrypted backups.</p>
+ <input type="file" accept=".json,application/json" aria-label="Connections file" id="profiles" style="max-width:100%;min-width:0">
+ <div id="fileResult" role="status" style="overflow-wrap:anywhere"></div></div>
+ <div class="dialogfoot">${button('close','Cancel')}<button class="btn primary" id="applyFile" disabled>Import</button></div>`);
+ const input=$('#profiles'),output=$('#fileResult'),apply=$('#applyFile');
+ input.onchange=async()=>{
+  const file=input.files[0];
+  output.textContent='';apply.disabled=true;apply.onclick=null;
+  if(!file)return;
+  try{
+   if(file.size>1048576)throw Error();
+   const doc=JSON.parse(await file.text());
+   if(input.files[0]!==file||!input.isConnected)return;
+   const exact=(x,list)=>Object.keys(x).length===list.split(' ').length&&list.split(' ').every(k=>Object.hasOwn(x,k));
+   if(!exact(doc,'connections format version')||doc.format!=='agent-ui.connections'||doc.version!==1||!Array.isArray(doc.connections)||!doc.connections.length||doc.connections.length>500)throw Error();
+   const ids=new Set(), additions=[], preview=[];
+   let next=Math.max(0,...connections.map(c=>c.id));
+   for(const row of doc.connections){
+    const {id:profileId,name,environment:env,baseUrl}=row;
+    if(!exact(row,'baseUrl environment id name')||typeof profileId!=='string'||!/^[-_a-zA-Z0-9]{1,128}$/.test(profileId)||ids.has(profileId)||typeof name!=='string'||!name.trim()||typeof baseUrl!=='string'||!envs.some(([k])=>env===k))throw Error();
+    ids.add(profileId);
+    const url=cleanUrl(baseUrl);
+    if(!url||env==='PROD'&&!url.startsWith('https://'))throw Error();
+    const skip=connections.some(c=>c.profileId===profileId);
+    preview.push(`<p><b>${skip?'Skip':'Add'} · ${esc(name)}</b> · ${env}<br><code>${esc(url)}</code></p>`);
+    if(!skip)additions.push({id:++next,profileId,name:name.trim(),env,url,token:false,status:'locked',time:'—'});
+   }
+   output.innerHTML=preview.join('<hr>');apply.disabled=!additions.length;
+   apply.onclick=()=>{
+    connections.push(...additions);filter=query='';closeDialog();persist();render();
+    toast('Added '+additions.length+' connections. No tokens imported.');
+   }
+  }catch{if(input.files[0]===file)output.textContent='Choose a valid settings-only file (up to 1 MiB and 500 connections).'}
+ }
+}
+function control(){
+ const sub=mock?'Test sample deployments without credentials.':'Manage connections for all workspaces.';
+ const controls=mock?button('reset','Reset examples','RotateCcw')+button('add','Add example','Plus','btn primary'):
+   (tab==='connections'?button('importProfiles','Import')+button('exportProfiles','Export'):'')+button('add','Add AgentOS','Plus','btn primary');
+ return heading('Control Plane',sub,'<div class="row wrap-row">'+controls+'</div>')+
+ `<nav class="tabs" aria-label="Control Plane views" role="tablist">
+ ${[['connections','Connections','Server'],['ops','Operations','Activity']].map(([id,label,ic])=>`<button class="tab" role="tab" data-act="tab" data-id="${id}" aria-selected="${tab===id}">${icon(ic)}${label} ${id==='connections'?tag(connections.length,'active'):''}</button>`).join('')}<span class="mobile-preview">PREVIEW</span></nav>`+
+ (tab==='connections'?`<div class="panel"><div class="toolbar">
+ <label class="search">${icon('Search')}<input id="search" type="search" placeholder="Search name or URL" aria-label="Search name or URL" value="${esc(query)}"></label>
+ <select id="filter" aria-label="Environment filter">${opts([['','All environments'],...envs],filter)}</select>
+ <div class="row minor"><span id="count" class="num"></span>${mock?button('guideCases','Test scenarios','FlaskConical','textbtn'):button('clearAll','Clear all tokens','LockKeyhole','textbtn')}</div>
+ </div>
+ <div id="list"></div></div>
+ <div id="detail"></div>`:operations())+$('#control-plan').innerHTML+preview()
+}
+function fillList(){
+ const rows=connections.filter(c=>(!filter||c.env===filter)&&(c.name+' '+c.url).toLowerCase().includes(query.trim().toLowerCase()));
+ $('#count').textContent=rows.length===connections.length?'':rows.length+' of '+connections.length;
+ if(!mock)$('[data-act="clearAll"]').disabled=!connections.some(c=>c.token);
+ $('#list').innerHTML=!rows.length?(connections.length?empty('No matching connections','Try a different name or environment.',button('clearFilter','Clear filters')):empty(mock?'No examples':'No connections yet',mock?'Restore the default sample set.':'Add an AgentOS or import saved settings to get started.',mock?button('reset','Reset examples','RotateCcw','btn primary'):button('add','Add AgentOS','Plus','btn primary'))):
+ `<div class="listlabels"><span>AgentOS</span><span><span class="env-long">Environment</span><span class="env-short">Env.</span></span><span>${mock?'Mock status':'Last status'}</span><span class="token">${mock?'Scenario':'Auth token'}</span><span class="last">Checked</span><span style="text-align:right">Actions</span></div>`+
+ rows.map(connectionRow).join('')+`<div class="strip">${icon(mock?'FlaskConical':'ShieldCheck','sm')}<span class="grow">${mock?'Sample identities only. Change a scenario to test failures.':firstRun?'First launch preview · Changes are temporary.':(persistent?'Settings are saved locally.':'Browser storage unavailable.')+' Tokens clear on reload.'}</span></div>`;
+ if(!rows.some(c=>c.id===selectedId))selectedId=rows[0]?.id;
+ $('#list').querySelectorAll('[data-row]').forEach(row=>row.classList.toggle('selected',Number(row.dataset.row)===selectedId));
+ $('#detail').innerHTML=checksPanel(find(selectedId))
+}
+function checks(c){
+ const missing=c.status==='idle'||c.status==='locked'&&c.time==='—',offline=c.status==='offline';
+ const base=missing?['idle','Not tested']:offline?['fail','Unreachable']:['ok','200 OK'];
+ const auth=missing?base:offline?['idle','Skipped']:c.status==='denied'?['fail','403 Forbidden']:c.status==='expired'?['warn','401 Unauthorized']:!c.token?['idle','Token required']:['ok','200 OK'];
+ return [['Health','/health',...base],['Runtime','/info',...base],['Configuration','/config',...auth]]
+}
+const agentCount=c=>!mock&&c.id===1?26:c.id*2+1;
+function checkData(c){
+ if(!c)return '';
+ const latency=c.status==='offline'?'Timed out':c.time==='—'?'Not tested':(16+c.id%24*8)+' ms';
+ return `
+ <div class="checks-meta"><span class="target">${icon('Server','sm')}<code>${esc(c.url)}</code></span><span>${icon('Clock','sm')}${c.time==='—'?'Not checked':c.time}</span><span>${mock?esc(scenarioName(c)):latency}</span></div>
+ <div class="checks">${checks(c).map(([name,path,tone,label])=>`<div><span class="row"><strong>${name}</strong><code class="muted">GET ${path}</code></span>${tag(label,tone)}</div>`).join('')}</div>
+ ${verified(c)?`<div class="checkfoot"><span>${mock?'Sample ID':'AgentOS ID'} <strong class="mono">${mock?'sample':'factory'}-${c.env.toLowerCase()}-${c.id}</strong></span><span>Agno <strong>3.2.1</strong></span><span>Agents <strong>${agentCount(c)}</strong></span><span>Teams <strong>${c.id+1}</strong></span><span>Workflows <strong>2</strong></span></div>`:''}
+`
+}
+function checksPanel(c){
+ if(!c)return '';
+ const top=mock?button('edit','Scenario','FlaskConical','btn slim',c.id)+button('test','Simulate check','RefreshCw','btn slim',c.id):
+   button('edit','Edit','Pencil','btn slim',c.id)+button('test','Test connection','RefreshCw','btn slim',c.id);
+ return `<section class="panel section">
+ ${panelHead(mock?'FlaskConical':'Activity',mock?'Simulated checks':'Connection checks',`<div class="row wrap">${c.id===activeId&&verified(c)?button('nav','Open overview','ArrowUpRight','textbtn','overview'):''}${top}</div>`)}
+ ${checkData(c)}
+ </section>`
+}
+function showSource(c){
+ const info=mock?'This URL is a sample label. All checks and replies are simulated in the browser. No tokens or model calls.':'The app connects directly to this URL. All checks in this offline design preview are examples.';
+ openDialog(dialogHead(mock?'Mock · Simulated connection':'Direct · Connection details')+
+ `<div class="formbody"><div class="msg ${mock?'warnbox':''}">${icon(mock?'FlaskConical':'Info')}<span>${info}</span></div>
+ <h3>${esc(c.name)} ${env(c)}</h3>${checkData(c)}</div>
+ <div class="dialogfoot">${mock?button('edit','Change scenario','FlaskConical','btn',c.id):''}${button('manage','Manage connections','Server','btn primary')}</div>`);
+ modal.classList.add('source-details')
+}
+
+// The editor is a draft. Testing it never changes the active connection.
+function closePop(focus=false){
+ if(focus)pop.trigger?.focus();
+ pop.hidden=true;pop.innerHTML='';pop.trigger=null
+}
+function popup(trigger,html,cls=''){
+ if(pop.trigger===trigger&&!pop.hidden){closePop(true);return}
+ closePop();pop.trigger=trigger;pop.className=cls;pop.innerHTML=html;pop.hidden=false;
+ const r=trigger.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+ pop.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left<220?r.left:r.right-w))+'px';
+ pop.style.top=Math.max(8,Math.min(window.innerHeight-h-8,r.bottom+h+8>window.innerHeight?r.top-h-5:r.bottom+5))+'px';
+ pop.querySelector('button')?.focus({preventScroll:true})
+}
+function switcher(btn){
+ popup(btn,`<p class="label">Switch AgentOS</p>`+connections.map(c=>`<button type="button" class="switchitem ${activeId===c.id?'current':''}" data-act="use" data-id="${c.id}">
+ <span class="grow"><strong class="truncate">${esc(c.name)}</strong><small class="truncate">${esc(c.url)}</small></span>${env(c)}${activeId===c.id?icon('Check'):!c.token?icon('LockKeyhole','sm'):dot(statusMap[c.status][0])}</button>`).join('')+
+ '<hr>'+button('add',mock?'Add example':'Add AgentOS','Plus','switchitem')+button('manage','Manage connections','Settings2','switchitem blue'))
+}
+function menu(btn,c){
+ if(mock)return popup(btn,button('edit','Change scenario','FlaskConical','switchitem',c.id)+button('test','Simulate check','RefreshCw','switchitem',c.id)+'<hr>'+button('remove','Remove example','Trash2','switchitem red',c.id),'menu');
+ popup(btn,button('edit','Edit connection','Pencil','switchitem',c.id)+button('test','Test connection','RefreshCw','switchitem',c.id)+
+ (c.token?button('supply','Replace token','KeyRound','switchitem',c.id)+button('clear','Clear token','LockKeyhole','switchitem',c.id):button('supply','Add token','KeyRound','switchitem',c.id))+
+ '<hr>'+button('remove','Remove connection','Trash2','switchitem red',c.id),'menu')
+}
+function scenarioEditor(c){
+ const id=c?.id||Math.max(0,...connections.map(x=>x.id))+1;
+ openDialog(`<form id="scenarioForm">
+ ${dialogHead(c?'Change scenario':'Add example')}
+ <div class="formbody">
+ <div class="msg warnbox">${icon('FlaskConical')}<span><strong>Mock development mode</strong><br>No network requests, credentials or model calls.</span></div>
+ <label class="field">Example name<input id="sampleName" maxlength="64" required value="${esc(c?.name||'Sample '+id)}"></label>
+ <label class="field">Environment<select id="sampleEnv">${opts(envs,c?.env||'DEV')}</select></label>
+ <label class="field">Test scenario<select id="sampleCase">${opts(cases,c?.scenario||'ready')}</select></label>
+ <p class="hint" id="caseHint" role="status"></p>
+ <div class="scenario"><strong>Simulated destination</strong><br><code>${esc(c?.url||'https://sample-'+id+'.example.org')}</code></div>
+ <p class="hint">Changes apply to this example only. Reloading restores the five defaults.</p>
+ </div>
+ <div class="dialogfoot">${button('close','Cancel')}<button class="btn primary">${c?'Apply scenario':'Add example'}</button></div></form>`,true);
+ const describe=()=>$('#caseHint').textContent={
+   ready:'All three checks pass. Chat returns a labelled sample reply.',
+   locked:'Health and runtime are available. Configuration needs a token.',
+   denied:'Configuration returns 403. Other checks succeed.',
+   expired:'Configuration returns 401. The sample identity is rejected.',
+   offline:'Health and runtime are unreachable. Configuration is skipped.'
+ }[$('#sampleCase').value];
+ $('#sampleCase').onchange=describe;describe();
+ $(c?'#sampleCase':'#sampleName').focus();
+ $('#scenarioForm').onsubmit=event=>{
+   event.preventDefault();
+   const scenario=$('#sampleCase').value;
+   const row={id,name:$('#sampleName').value.trim()||'Sample '+id,env:$('#sampleEnv').value,
+     url:c?.url||'https://sample-'+id+'.example.org',token:!['locked','expired'].includes(scenario),
+     status:scenario,scenario,time:now()};
+   if(c)connections[connections.indexOf(c)]=row;else connections.push(row);
+   if(id===activeId&&!verified(row))resetScope();
+   selectedId=id;query=filter='';closeDialog();render();
+   toast('Mock · '+row.name+' · '+scenarioName(row))
+ }
+}
+function showCases(){
+ openDialog(dialogHead('Test scenarios')+`<div class="formbody">
+ <p>Choose an example to change how it responds. These settings apply only to the mock workspace.</p>
+ ${connections.map(c=>`<button type="button" class="row between" data-act="edit" data-id="${c.id}"><strong class="truncate">${esc(c.name)}</strong>${tag(scenarioName(c),'warn')}${icon('ChevronRight')}</button>`).join('')}
+ ${button('add','Add example','Plus')}</div>`)
+}
+const dialogHead=title=>`<div class="panelhead"><h2 id="dialogTitle">${esc(title)}</h2>${ib('close','Close','X')}</div>`;
+function openDialog(content,sheet=false){
+ closePop();modal.className=sheet?'sheet':'';modal.innerHTML=content;
+ if(!modal.open)modal.showModal();
+}
+function closeDialog(){modal.close();modal.innerHTML=''}
+modal.addEventListener('cancel',()=>{modal.innerHTML=''});
+modal.addEventListener('click',e=>{
+ if(e.target!==modal)return;
+ const r=modal.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog()
+});
+let onConfirm;
+function confirmBox(title,info,label,fn,destructive=false){
+ onConfirm=fn;
+ openDialog(dialogHead(title)+`<div class="formbody"><p style="overflow-wrap:anywhere">${esc(info)}</p></div>
+ <div class="dialogfoot">${button('close','Cancel')}${button('confirm',label,'','btn '+(destructive?'danger':'primary'))}</div>`);
+}
+function editor(c,tokenOnly=false){
+ if(mock)return scenarioEditor(c);
+ drawerId=c?.id||0;
+ const label=!c?'Add AgentOS':tokenOnly?(c.token?'Replace token':'Add token'):'Edit connection';
+ openDialog(`<form id="editor" novalidate autocomplete="off">
+ ${dialogHead(label)}
+ <div class="formbody">
+ <div class="msg">${icon('FlaskConical')}<span><b>Offline preview</b><br>Use a demo token only. Nothing is sent to an AgentOS.</span></div>
+ <label class="field">Connection name<input id="name" placeholder="e.g. Factory Staging" maxlength="64" value="${esc(c?.name)}" ${tokenOnly?'readonly':''}></label>
+ <label class="field">Environment<select id="environment" ${tokenOnly?'disabled':''}>${opts(envs,c?.env||'DEV')}</select></label>
+ <div><label class="field">AgentOS URL<input id="endpoint" type="url" spellcheck="false" placeholder="https://agents.example.org" value="${esc(c?.url)}" ${tokenOnly?'readonly':''}></label>
+ <p class="fieldnote">Use the base URL. Local development also supports HTTP on localhost.</p></div>
+ <div>
+ <div class="row between"><label for="secret" class="label">Auth token</label>${button('demo','Use demo token','KeyRound','textbtn')}</div>
+ <input type="password" autocomplete="off" id="secret" placeholder="${c?.token&&!tokenOnly?'Leave blank to keep the current token':'Enter a demo token'}" autocapitalize="off" spellcheck="false">
+ <p class="fieldnote" id="tokenNote">${c?.token&&!tokenOnly?'This connection already has a token in memory.':'Optional when saving for later. Required to switch.'}</p>
+ </div>
+ <div class="msg warnbox" id="prodNote" ${c?.env==='PROD'?'':'hidden'}>${icon('ShieldAlert')}<span>Production environment. Confirm the address before switching.</span></div>
+ <div>${button('draftTest','Test connection','RefreshCw')}<div id="results" aria-live="polite"></div></div>
+ <div id="error" class="formerror" role="alert"></div>
+ </div>
+ <div class="dialogfoot">${button('close','Cancel','','btn')}
+ ${c&&c.id===activeId?button('save','Save changes','','btn primary'):button('save','Save')+button('saveUse','Save & switch','','btn primary')}</div>
+ </form>`,true);
+ $(tokenOnly?'#secret':'#name').focus();
+ const old=c?.token&&!tokenOnly;
+ $('#editor').oninput=e=>{
+   $('#results').innerHTML='';$('#error').textContent='';
+   $('#prodNote').hidden=$('#environment').value!=='PROD';
+   if(e.target.id==='endpoint'){
+     $('#secret').value='';
+     const changed=c&&cleanUrl(e.target.value)!==c.url;
+     $('#secret').placeholder=old&&!changed?'Leave blank to keep the current token':'Enter a demo token';
+     $('#tokenNote').textContent=changed?'New address. The previous token cannot be used here.':'Token applies only to this address.';
+   }
+ };
+ $('#editor').onsubmit=e=>{e.preventDefault();saveDraft('save')};
+}
+function readDraft(){
+ const old=find(drawerId),url=cleanUrl($('#endpoint').value),env=$('#environment').value;
+ const error=(text,el)=>{$('#error').textContent=text;$(el).focus();return null};
+ if(!url||env==='PROD'&&!url.startsWith('https://'))return error('Enter a valid HTTPS base URL without credentials, query or fragment. HTTP is for local development only.','#endpoint');
+ const name=$('#name').value.trim()||new URL(url).host;
+ const changed=old?.url!==url, input=$('#secret').value.trim();
+ const keep=old?.token&&!changed&&!input&&!$('#endpoint').readOnly;
+ const invalid=input==='invalid',forbidden=input==='forbidden';
+ const token=!!(keep||input)&&!invalid;
+ const status=keep?old.status:invalid?'expired':forbidden?'denied':token?'idle':'locked';
+ return {profileId:old?.profileId||'preview-'+crypto.getRandomValues(new Uint32Array(4)).join('-'),id:old?.id||Math.max(0,...connections.map(c=>c.id))+1,name,url,env,token,status,time:keep?old.time:'—'}
+}
+function probe(c){
+ if(mock){c.status=c.scenario;c.time=now();return c}
+ if(new URL(c.url).hostname.startsWith('offline.'))c.status='offline';
+ else if(!['expired','denied'].includes(c.status))c.status=c.token?'ready':'locked';
+ c.time=now();return c
+}
+function saveDraft(action){
+ const draft=readDraft();if(!draft)return;
+ const use=action==='saveUse';
+ $('#error').textContent='';
+ if(action==='draftTest'||use||$('#endpoint').readOnly||draft.id===activeId||$('#results').children.length)probe(draft);
+ if(action==='draftTest'){
+  $('#results').innerHTML=`<p class="fieldnote">Simulated response · ${esc(draft.url)}</p>`+checks(draft).map(([n,path,tone,msg])=>`<div class="checkrow">${icon(tone==='ok'?'CircleCheck':'CircleAlert','sm')}<code>${path}</code><span class="state ${tone}">${msg}</span></div>`).join('');
+  $('#results').scrollIntoView({block:'nearest'});return
+ }
+ if((use||$('#endpoint').readOnly)&&!verified(draft)){
+  $('#error').textContent=draft.status==='offline'?'Endpoint unreachable. Save without switching.':draft.status==='denied'?'Configuration access denied.':draft.status==='expired'?'Token rejected. Try a demo token.':'Add a demo token before switching.';
+  $('#secret').focus();return
+ }
+ const old=find(draft.id);
+ const commit=()=>{
+  if(old)connections[connections.indexOf(old)]=draft;else connections.push(draft);
+  if(activeId===draft.id&&(old?.url!==draft.url||$('#secret')?.value||old?.env!==draft.env))resetScope();
+  if(use){activeId=draft.id;resetScope()}
+  selectedId=draft.id;query=filter='';
+  closeDialog();persist();render();toast(use?'Switched to '+draft.name:'Saved '+draft.name)
+ };
+ if(use&&unsent.trim()&&draft.env!=='PROD'){
+  confirmBox('Leave this draft?',draft.name+' · '+draft.url+' — Your unsent draft will be discarded.','Switch',commit)
+ }else if((use||draft.id===activeId)&&draft.env==='PROD'&&(!old||old.id!==activeId||old.env!=='PROD'||old.url!==draft.url)){
+  confirmBox('Switch to production?',draft.name+' · '+draft.url+(unsent.trim()?' — Your unsent draft will be discarded.':' — This changes the target for all workspaces.'),'Confirm switch',()=>{resetScope();commit()})
+ }else commit()
+}
+function activate(c){
+ if(!c)return;
+ if(mock&&c.scenario!=='ready')return scenarioEditor(c);
+ if(!c.token||c.status==='denied')return editor(c,true);
+ if(c.status==='offline'){checkOne(c);if(!verified(c))return}
+ if(c.id===activeId){closePop();return}
+ const change=()=>{
+  probe(c);if(!verified(c)){toast('Connection unavailable');return}
+  activeId=selectedId=c.id;filter=query='';resetScope();persist();render();workspace.scrollTop=0;toast('Switched to '+c.name)
+ };
+ const hasDraft=unsent.trim();
+ if(c.env==='PROD'||hasDraft)confirmBox(c.env==='PROD'?'Switch to production?':'Leave this draft?',c.name+' · '+c.url+(hasDraft?' — Your unsent draft will be discarded.':' — This changes the target for all workspaces.'),'Switch',change);
+ else change()
+}
+function checkOne(c){
+ probe(c);selectedId=c.id;
+ if($('#list')){fillList();$('#detail').scrollIntoView({block:'nearest'})}
+ else if(c.id===activeId)render();
+ toast(c.name+' · '+(c.status==='ready'?'Checks passed':statusMap[c.status][1])+' (simulated)')
+}
+function dispose(act,c){
+ const remove=act==='remove',all=act==='clearAll';
+ confirmBox(remove?(mock?'Remove example?':'Remove connection?'):all?'Clear all tokens?':'Clear token?',remove?c.name+(mock?' will be removed until the next reset.':' and its token will be removed from this browser. Remote runs will not be cancelled.'):(all?'Every connection':c.name)+' will require a new token. Saved names and URLs will remain.',remove?'Remove':'Clear',()=>{
+  if(remove){connections=connections.filter(x=>x!==c);if(activeId===c.id){activeId=null;resetScope()}}
+  else for(const x of all?connections:[c]){
+    x.token=false;x.status='locked';x.time='—';if(x.id===activeId)resetScope()
+  }
+  persist();render();toast(remove?'Connection removed':'Tokens cleared')
+ },true);
+}
+
+// Small workspace previews share one active connection, never one set of credentials.
+function snapshot(){
+ const c=active(), n=c.id;
+ const key=c.env.toLowerCase()+'-'+n, scope=key+(db?'-archive':'');
+ const names=['Verify the release checklist','Review evidence with the team','Software Delivery · PAY-482'];
+ const runs=names.map((s,i)=>({name:s,type:['Agent','Team','Workflow'][i],id:scope+'-run-'+(248-i),status:['COMPLETED','ERROR','PAUSED'][i]}));
+ return {c,key,scope,runs,agents:agentCount(c),teams:n+1,workflows:2,queued:n+1,pending:1}
+}
+function context(){
+ const {c,key}=snapshot();
+ return `<span class="row wrap">${env(c)}<strong>${esc(c.name)}</strong><code class="muted">${esc(c.url)}</code></span>`
+}
+function requireConnection(){
+ const c=active();
+ if(mock)return '<div class="panel">'+empty('Choose a healthy example','Change the scenario or select another sample deployment.',c?button('edit','Change scenario','FlaskConical','btn primary',c.id):button('manage','Manage examples','Server','btn primary'))+'</div>';
+ return `<div class="panel">${empty(c?'Token required':'Choose an AgentOS',c?'Add a demo token for '+c.name+' to preview this workspace.':'Select a connection before opening this workspace.',c?button('supply','Add token','KeyRound','btn primary',c.id):button('manage','Manage connections','Server','btn primary'))}</div>`
+}
+function runRows(){
+ return snapshot().runs.map((r,i)=>`<button class="blockrow" data-act="run" data-id="${i}"><div class="grow"><strong class="blue">${r.name}</strong><code class="muted">${r.type} · ${r.id}</code></div>${tag((mock?'Mock · ':'')+r.status,['ok','fail','warn'][i])}${icon('ChevronRight','sm')}</button>`).join('')
+}
+const opRow=(name,n,id)=>`<button class="blockrow" data-act="op" data-id="${id}"><div class="grow"><strong class="blue">${name}</strong><h2>${n}</h2></div>${icon('ArrowUpRight')}</button>`;
+function overview(){
+ const {c,key,scope,agents,teams,workflows,pending,queued}=snapshot();
+ return heading('Overview','Deployment health, registered components, and recent runs.',`<div class="row"><label><span class="row small muted">${icon('Database','sm')} Session database</span><select id="database">${opts([['0',key+'-sessions'],['1',key+'-archive']],String(db))}</select></label>${button('refresh','Refresh all','RefreshCw','btn slim')}</div>`)+
+ `<div class="panel">${panelHead('Activity',mock?'Simulated deployment':'Deployment',context())}<div class="metrics">
+ <div><p>AgentOS health</p><span>${tag('●  OK','ok')}</span><small>Checked ${c.time}</small></div>
+ <div><p>Agno version</p><strong>3.2.1</strong><code>${mock?'agent-ui-fixture':'factory-agentos'}</code></div>
+ <div><p>Factory revision</p><strong class="mono">${key}-v12</strong></div>
+ <div><p>Activity database</p><strong>${scope}${db?'':'-sessions'}</strong></div></div></div>
+ <div class="row between section"><h2>Registered components</h2><small>Current AgentOS deployment</small></div>
+ <div class="links" style="margin-top:11px">${[['Agents','Users',agents,'agents'],['Teams','Boxes',teams,'agents'],['Workflows','Workflow',workflows,'workflows']].map(([name,ic,n,id])=>`<button class="panel linkcard" data-act="nav" data-id="${id}"><span class="mark">${icon(ic)}</span><span>${name}<b>${n}</b></span><span class="end muted">${icon('ArrowUpRight')}</span></button>`).join('')}</div>
+ <div class="duo section"><section class="panel">${panelHead('History','Recent activity',button('nav','Browse runs','ArrowUpRight','textbtn','runs'))}${runRows()}</section>
+ <section class="panel">${panelHead('ListChecks','Operations')}${opRow('Pending approvals',pending,'approval')}${opRow('Queued jobs',queued,'queue')}</section></div>`
+}
+function operations(){
+ if(!verified(active()))return requireConnection();
+ const {runs,scope,queued,c}=snapshot();
+ return `<div class="panel">${panelHead('Server',mock?'Simulated deployment':'Active deployment',context())}
+ <div class="metrics">${[['Pending approvals','1'],['Queued jobs',queued],['AgentOS','3.2.1'],['Last check',c.time]].map(([name,n])=>`<div><p>${name}</p><strong>${n}</strong></div>`).join('')}</div></div>
+ <section class="panel section" id="approval">${panelHead('FileCheck2','Pending approvals',tag('Read only'))}
+ <div class="blockrow"><div class="grow"><strong>Software Delivery · PAY-482</strong><p>Release checklist review · ${runs[2].id}</p></div>${tag('Pending','warn')}${button('run','View run','ArrowUpRight','btn slim',2)}</div></section>
+ <section class="panel section" id="queue">${panelHead('Layers','Durable Queue',tag(queued+' queued'))}
+ <div class="blockrow"><div class="grow"><strong>Candidate verification</strong><p>${scope}-job-13 · Attempt 1 of 3</p></div>${tag('Queued')}</div></section>
+ <section class="panel section">${panelHead('Clock','Schedules',tag('Read only'))}
+ <div class="blockrow"><div class="grow"><strong>Daily verification review</strong><p>Weekdays at 09:00 · Asia/Taipei</p></div>${button('run','Last run','History','btn slim',0)}</div></section>`
+}
+function runsPage(){
+ const r=snapshot().runs[runPick];
+ return heading('Sessions & Runs','Inspect a saved execution and its outcome.',context())+`<div class="duo" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))"><div class="panel">${panelHead('History','Recent runs')}${runRows()}</div>
+ <div class="panel" style="border-top:2px solid var(--blue)">${panelHead('FileCheck2','Run details',tag((mock?'Mock · ':'')+r.status,['ok','fail','warn'][runPick]))}
+ <div class="formbody"><h3>${r.name}</h3><code>${r.id}</code>
+ <div class="msg ${runPick?'warnbox':''}">${['All checks completed. The run is saved.','Candidate verification timed out.','Waiting for a review decision. This preview is read only.'][runPick]}</div>
+ <div class="row wrap">${button('nav','View workflow path','Workflow','btn slim','workflows')}${button('trace','View traces','Activity','btn slim')}</div></div></div></div>`
+}
+function catalog(){
+ const {scope,runs}=snapshot(),r=runs[runPick];
+ const items={
+  workflows:[['Software Delivery','Evidence Gate → Verification → Human review','Workflow'],['Continuous Improvement','Observability → Governance → Draft','Workflow']],
+  agents:[['Testing Agent','Checks acceptance criteria and test evidence','Bot'],['Reliability Agent','Reviews deployment risk','Bot'],['Governance Team','Coordinates compliance and cost reviews','Users']],
+  tools:[['verify_release','Check release evidence','Wrench'],['review_candidate','Read the candidate verification result','Wrench'],['list_artifacts','List available evidence','Wrench']],
+  data:[['Knowledge','Reference documents','BookOpen'],['Memory','Saved conversation context','Database'],['Learnings','Verified observations','FileCheck2'],['File System','Scoped workspace files','HardDrive']],
+  observe:runPick===2?[]:[[r.name,'Run · '+r.id,'Activity'],['Execution time',runPick?'6.0 s · Verification failed':'2.4 s · Completed','Clock'],['Model usage',mock?'Simulated · No billable tokens':'1,248 tokens · Cost unavailable','ChartNoAxesCombined']]
+ }[page];
+ const selected=items[selectedItem]||items[0];
+ return heading(page==='observe'?'Observability':title(page),'Workspace preview for the selected AgentOS.',context())+
+ (!selected?`<div class="panel">${empty('No matching trace',r.id+' has no trace. The selected run is unchanged.',button('nav','Back to run','ArrowLeft','btn','runs'))}</div>`:
+ `<div class="duo" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))"><div class="panel">${panelHead('Layers',page==='observe'?(mock?'Simulated trace':'Trace details'):'Preview records',tag(scope))}
+ ${items.map(([name,sub,ic],i)=>`<button class="blockrow" data-act="select" data-id="${i}" style="${i===selectedItem?'background:var(--blue-pale)':''}">${icon(ic)}<div class="grow"><strong>${name}</strong><p>${sub}</p></div>${icon('ChevronRight','sm')}</button>`).join('')}</div>
+ <div class="panel">${panelHead(selected[2],selected[0])}<div class="formbody"><p>${selected[1]}</p><code>${scope}-${page}-0${selectedItem+1}</code>
+ <div>${button('nav',page==='observe'?'Back to run':'Browse runs','History','btn slim','runs')}</div></div></div></div>`)
+}
+function reviewer(){
+ return mock?'Reviewer '+String.fromCharCode(65+(active().id-1)%26):'SDLC Ticket & Spec Assistant'
+}
+function sampleReply(){
+ return mock?'我是 '+reviewer()+'，這是 '+active().name+' 的模擬回覆。你可以測試對話與切換身分，這則訊息沒有送到模型。':
+ '我可以協助整理工單需求、比對測試證據，並列出軟體交付前仍待確認的項目。'
+}
+function chatPage(){
+ const c=active();
+ if(sampleChat&&!chat.length)chat=[['你能做什麼？',true],[sampleReply(),false]];
+ const messages=chat;
+ return `<div class="panel">
+ <div class="panelhead"><div id="sample-agent"><span class="mark">${icon('Bot')}</span>
+ <div><h2>${reviewer()}</h2><small>${mock?'Mock identity · No model':'Agent · MiniMax-M3.1-Flash'}</small></div></div>
+ <div class="row wrap">${env(c)}<strong>${esc(c.name)}</strong></div></div>
+ <div class="chatlog" aria-live="polite">${messages.map(([text,mine])=>`<div class="bubble ${mine?'mine':''}">${!mine&&mock?'<div class="banner-label">'+icon('FlaskConical')+' Simulated response</div>':''}${esc(text)}${mine?'':tag(mock?'SIMULATED':'COMPLETED',mock?'warn':'ok')}</div>`).join('')}</div>
+ <form class="row" id="chatForm"><textarea id="message" aria-label="Message" placeholder="${mock?'Try a simulated message…':'Write a message…'}" required>${esc(unsent)}</textarea><button class="btn primary">${icon('Send')}Send</button></form></div>`
+}
+function render(){
+ closePop();chrome();
+ const views={control,overview,runs:runsPage,system:()=>heading('System','Deployment and management status.',button('manage','Manage connections','Network'))+operations(),chat:chatPage};
+ workspace.innerHTML=page==='control'?control():(verified(active())?(views[page]||catalog)():heading(title(page),'Select an authorized connection to continue.')+requireConnection())+preview();
+ if($('#list'))fillList()
+}
+
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-act]');
+ if(!btn){if(!pop.contains(e.target))closePop();return}
+ const {act,id}=btn.dataset,c=find(id);
+ if(!['switcher','menu'].includes(act))closePop();
+ switch(act){
+   case 'nav':selectedItem=0;if(id==='control')tab='connections';go(id);break;
+   case 'manage':tab='connections';query=filter='';go('control');break;
+   case 'newchat':sampleChat=false;unsent='';chat=[];go('chat');break;
+   case 'navtoggle':
+     if(window.innerWidth<=1170)openDialog(dialogHead('Workspaces')+'<div style="padding:8px 14px">'+navButtons()+'</div>');
+     else {document.body.classList.toggle('narrow');chrome()}break;
+   case 'tab':tab=id;notifyView();render();break;
+   case 'source':active()?showSource(active()):go('control');break;
+   case 'switcher':switcher(btn);break;
+   case 'menu':menu(btn,c);break;
+   case 'use':activate(c);break;
+   case 'importProfiles':importProfiles();break;
+   case 'exportProfiles':exportProfiles();break;
+   case 'guideCases':showCases();break;
+   case 'add':editor();break;
+   case 'edit':editor(c);break;
+   case 'supply':editor(c,true);break;
+   case 'test':checkOne(c);break;
+   case 'inspect':selectedId=c.id;fillList();$('#detail').scrollIntoView({block:'nearest'});break;
+   case 'demo':$('#secret').value='demo-only';$('#secret').dispatchEvent(new Event('input',{bubbles:true}));$('#tokenNote').textContent='Demo token added. Test the connection or save.';break;
+   case 'draftTest':case 'saveUse':case 'save':saveDraft(act);break;
+   case 'clearAll':case 'clear':case 'remove':dispose(act,c);break;
+   case 'close':closeDialog();break;
+   case 'confirm':closeDialog();onConfirm?.();onConfirm=null;break;
+   case 'clearFilter':query=filter='';render();break;
+   case 'reset':confirmBox(mock?'Reset examples?':'Reset this preview?',mock?'Restore five sample connections and their starting scenarios.':'Discard changes in this preview only. The Agent UI app is unaffected.',mock?'Reset examples':'Reset preview',()=>{load(true);if(firstRun)emptyStart();go('control');toast('Preview reset')});break;
+   case 'run':runPick=Number(id);go('runs');break;
+   case 'op':tab='ops';go('control');$('#'+id)?.scrollIntoView({block:'center'});break;
+   case 'trace':selectedItem=0;go('observe');break;
+   case 'select':selectedItem=Number(id);render();break;
+   case 'refresh':checkOne(active());break;
+ }
+});
+document.addEventListener('input',e=>{if(e.target.id==='message')unsent=e.target.value;if(e.target.id==='search'){query=e.target.value;fillList()}});
+document.addEventListener('change',e=>{
+ if(e.target.id==='filter'){filter=e.target.value;fillList()}
+ if(e.target.id==='database'){db=Number(e.target.value);runPick=0;selectedItem=0;render()}
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='chatForm'){
+   const msg=$('#message').value.trim();if(!msg)return;
+   unsent='';chat.push([msg,true],[sampleReply(),false]);render();$('#message').focus()
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(pop.hidden)return;
+ if(e.key==='Escape'){e.preventDefault();closePop(true)}
+ if(['ArrowDown','ArrowUp'].includes(e.key)){
+  e.preventDefault();
+  const items=[...pop.querySelectorAll('button')];
+  items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+ }
+});
+document.addEventListener('focusin',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!pop.trigger?.contains(e.target))closePop()});
+workspace.addEventListener('scroll',()=>closePop());
+window.addEventListener('resize',()=>closePop());
+// Preview navigation is separate from the real product. Each document owns
+// its dialogs, filters and active connection. The host passes only scene names.
+function emptyStart(){
+ connections=[];activeId=selectedId=null;resetScope()
+}
+function notifyView(){
+ const view=page==='control'&&tab==='ops'?'operations':page;
+ onView(view)
+}
+function showScene(scene){
+ closePop();if(modal.open)closeDialog();
+ if(scene==='first'&&!firstRun){
+   savedPreview={connections,activeId,selectedId,unsent,chat,sampleChat,runPick,db,selectedItem};
+   firstRun=true;
+   if(mock)load(true);else emptyStart()
+ }else if(firstRun&&scene!=='first'){
+   ({connections,activeId,selectedId,unsent,chat,sampleChat,runPick,db,selectedItem}=savedPreview);
+   savedPreview=null;firstRun=false
+ }
+ query=filter='';tab=scene==='operations'?'ops':'connections';
+ page=title(scene)?scene:'control';
+ selectedItem=0;render();workspace.scrollTop=0;
+ if(scene==='plan'){
+   const plan=$('.feature-plan');
+   plan.open=true;plan.scrollIntoView({block:'start'})
+ }
+}
+$('.skip').onclick=e=>{e.preventDefault();workspace.focus()};
+load();showScene(initial);
+return showScene;
+}
+
+// Review controls belong to the outer document, never to the product screens.
+const review=document.querySelector('.review'), chooser=document.querySelector('#scene');
+const layouts=Array.from(document.querySelectorAll('[data-layout]'));
+const panes=Array.from(document.querySelectorAll('.pane'));
+const scenes=Array.from(chooser.options).filter(o=>!o.disabled).map(o=>o.value);
+const template=document.querySelector('#workspace-template').content;
+const workspaces=new Map();
+const views=new Map();
+const guide=document.querySelector('#guide');
+document.querySelector('.help').onclick=()=>guide.showModal();
+guide.querySelector('form').onsubmit=e=>{e.preventDefault();guide.close()};
+function route(){
+ const [a,b]=location.hash.slice(1).split('/');
+ const layout=['direct','mock'].includes(a)?a:'both';
+ const choice=layout==='both'?a:b;
+ return {layout,scene:scenes.includes(choice)?choice:'control'}
+}
+function writeRoute(){
+ const path=review.dataset.view==='both'?'':review.dataset.view+'/';
+ const value=chooser.value==='custom'?'control':chooser.value;
+ const next='#'+path+value;
+ if(location.hash!==next){
+   try{history.replaceState(null,'',next)}catch{location.hash=next}
+ }
+}
+function arrange(layout){
+ review.dataset.view=layout;
+ for(const btn of layouts)btn.setAttribute('aria-pressed',btn.dataset.layout===layout);
+ for(const pane of panes){
+   pane.hidden=layout!=='both'&&pane.id!==layout;
+   const zoom=pane.querySelector('.zoom');
+   zoom.setAttribute('aria-pressed',layout===pane.id);
+   zoom.title=layout===pane.id?'返回對照':'放大'+pane.querySelector('h2').textContent;
+   zoom.setAttribute('aria-label',zoom.title)
+ }
+ document.title=(layout==='mock'?'[SIMULATION] ':'')+'Agent UI · '+(layout==='both'?'介面對照':layout==='mock'?'Mock 開發版':'正式版')+' · 離線設計稿'
+}
+function compare(scene){
+ chooser.value=scene;
+ for(const pane of panes){
+   views.set(pane,scene);
+   workspaces.get(pane)(scene)
+ }
+}
+function updateView(pane,view){
+ views.set(pane,view);
+ const v=views.get(panes[0]);
+ chooser.value=v===views.get(panes[1])&&scenes.includes(v)?v:'custom'
+}
+const initial=route();
+arrange(initial.layout);
+for(const pane of panes){
+ const frame=document.createElement('iframe'),btn=pane.querySelector('.zoom');
+ frame.title=pane.id==='mock'?'Mock 版模擬預覽':'正式版直連預覽';
+ btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="shrink" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>';
+ btn.onclick=()=>{arrange(review.dataset.view===pane.id?'both':pane.id);writeRoute()};
+ views.set(pane,initial.scene);
+ pane.append(frame);
+ workspaces.set(pane,mountWorkspace(frame,pane.id==='mock',initial.scene,view=>updateView(pane,view)));
+}
+for(const btn of layouts)btn.onclick=()=>{arrange(btn.dataset.layout);writeRoute()};
+chooser.onchange=()=>{compare(chooser.value);writeRoute()};
+window.addEventListener('hashchange',()=>{const {layout,scene}=route();arrange(layout);compare(scene)});
+chooser.value=initial.scene;
+</script>
+</body>
+</html>

@@ -56,9 +56,17 @@ The repository includes three independent implementations of the shared AI Softw
 
 | POC | Runtime and tracing | Quick start from the repository root | Main local services | Guide |
 | --- | --- | --- | --- | --- |
-| Agno baseline | Agno AgentOS; Langfuse tracing | `Set-Location pocs/agno; docker compose build agentos backstage agent-ui; docker compose up -d` | AgentOS `:7777`, Agent UI `:3000`, LibreChat `:3080`, Backstage `:7007`, Langfuse `:3001`, report `:7778/report` | [Agno POC README](pocs/agno/README.md) |
+| Agno baseline | Agno AgentOS; Langfuse tracing | `Set-Location pocs/agno; docker compose pull agentos; docker compose build backstage agent-ui; docker compose up -d` | AgentOS `:7777`, Agent UI `:3000`, LibreChat `:3080`, Backstage `:7007`, Langfuse `:3001`, report `:7778/report` | [Agno POC README](pocs/agno/README.md) |
 | Agno + Grafana Tempo | Independent Agno AgentOS POC; OpenTelemetry OTLP/HTTP to Tempo; Grafana Explore | `Set-Location pocs/agno-tempo; docker compose -p agno-factory-tempo build agentos backstage agent-ui; docker compose -p agno-factory-tempo up -d` | AgentOS `:7877`, Agent UI `:3010`, LibreChat `:3090`, Backstage `:7107`, Grafana `:3002`, report `:7878/report` | [Agno + Tempo POC README](pocs/agno-tempo/README.md) |
 | CrewAI | CrewAI API; optional Langfuse observability | `Set-Location pocs/crewai; docker compose up -d --build crewai-api` | API `:7790`; optional LibreChat `:3081`, Backstage `:7008`, Langfuse `:3002` | [CrewAI POC README](pocs/crewai/README.md) |
+
+### Switch between two local AgentOS instances
+
+Use the [dual AgentOS guide](pocs/agno/README.md#two-local-agentos-instances) to run two APIs with separate sessions on one PostgreSQL server. The optional secondary uses one worker capped at 0.75 CPU and 768 MiB. Open the [Agent UI Control Plane](https://github.com/CletusLee/agent-ui#switch-between-two-live-agentos-instances) and import [the tested connection profiles](pocs/agno/docs/agentos-connections.json). The primary used port 7787 during verification. The Compose default is 7777.
+
+![Agent UI connected to the secondary AgentOS with the primary available for switching](pocs/agno/docs/screenshots/dual-secondary.png)
+
+### Other local configurations
 
 The Agno + Tempo POC is a separate variant of the Agno baseline: it preserves the Langfuse POC and sends its own OpenTelemetry traces to a local Tempo instance. Tempo uses local block storage, so this POC does not require MinIO. Its [Grafana Explore guide and verified trace link](pocs/agno-tempo/README.md#grafana-tempo-trace) explain how to inspect workflow spans.
 

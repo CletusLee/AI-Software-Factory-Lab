@@ -1,10 +1,88 @@
 # Agno AI Factory local POC
 
-## Agent UI delivery status (2026-12-11)
+## Agent UI Control Plane · 2026-12-12
 
-The local Agent UI includes nine workspaces, from Overview and Chat through Workflows, Data, Observe, and System. Observe provides native Trace searches, a span waterfall and inspector, daily and operational Metrics, native Evaluations, and read-only Langfuse A/B comparisons. The 375 px layout uses a compact top navigation and full-width workspace. The Agent UI README includes desktop and mobile screenshots. The [implementation log](docs/agent-ui-implementation-log.md) records the current image and deployment checks.
+[Run two live AgentOS instances](#two-local-agentos-instances) · [Import the tested profiles](docs/agentos-connections.json) · [View the live checks](#live-verification-on-2026-12-12)
 
-AgentOS 3.2.1 returns live Metrics and one completed Queue job. Native Traces, Evaluations, Memory, Learnings, Approvals, and Schedules currently return empty lists. Knowledge and the Testing Agent File System remain unconfigured. The [capability plan](docs/agent-ui-capability-plan.md) and [verification evidence](docs/agent-ui-verification-evidence.md) track production checks awaiting data, including Trace correlation and the remaining lifecycle and accessibility checks.
+The `agent-ui-delivery` frontend adds **Control Plane** after System. Overview remains the default. The [capability plan](docs/agent-ui-capability-plan.md#cp-00-scope) defines this release. The [proposal](docs/agent-ui-control-plane-plan.md) and [product comparison](docs/agent-ui-control-plane-research.md) cover future work.
+
+- Open [Connections](http://localhost:3000/?view=control) and choose **Add AgentOS**. Use LOCAL with `http://localhost:7777` for a local deployment. Enter the existing AgentOS token in the masked field. **Save** works offline. **Save & switch** verifies configuration before activation. Only HTTPS is allowed in PROD.
+- Use the header or sidebar to switch the nine original workspaces. Each profile has a separate in-memory token, even for identical URLs. After a reload, enter the token again or import an encrypted backup. Switching discards the previous deployment’s selections and stops local reception. Remote runs continue unless explicitly stopped.
+- **Export** saves all local connection settings in JSON. To restore multiple tokens later, check **Include tokens in an encrypted backup**, confirm a password of at least 12 characters and download the file. Keep the password separately. Only tokens present in this tab can be backed up.
+- **Import** a trusted file (up to 500 profiles, 1 MiB), unlock it if needed and review the destinations. Confirm to add new IDs and restore missing tokens on identical profiles. Existing settings and tokens are kept. Choose **Switch** when ready to verify a connection. No AgentOS request is made during file transfer. [Import preview](docs/screenshots/control-import.jpg) · [Mobile export](docs/screenshots/control-export-mobile.jpg)
+- [Operations](http://localhost:3000/?view=control&control_tab=operations) reads pending approvals, queue counts and schedules for the active deployment. Expand jobs and schedule history as needed. Verified Run links include the database, component and session. Trace searches retain the exact Run and Session IDs.
+
+- Use **Operations → Needs attention** to follow a failure, then **Runs → Compare runs** to select a baseline within the same database and component. [Configuration Diff](http://localhost:3000/?view=control&control_tab=configuration-diff) compares two deliberately captured configuration snapshots in this tab.
+- Open **Search** with Ctrl+K or ⌘K. Pin a filter with **Save view → My views** in Runs or Observe. Reopening a Runs filter requires an explicit session selection. Shared filters require local target confirmation.
+
+Run these commands from the repository root with Node.js 20+ and pnpm 9.15.5. Open the UI on port 3000 for direct connections. The browser must be able to reach the target and the AgentOS must allow the UI origin. CP-00 never redirects localhost:7777 to the Compose proxy.
+
+```sh
+# Clone once if the separate frontend checkout is missing.
+git clone https://github.com/CletusLee/agent-ui.git agent-ui-delivery
+cd agent-ui-delivery
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+**Direct** is the only data source for `pnpm dev` and for `pnpm build` followed by `pnpm start` on port 3000. Click the badge to verify the selected URL and the latest Health, Runtime and Configuration checks. **Connected** confirms readable configuration for that credential. It does not certify that a model will answer. A failed request stays failed.
+
+For an offline demonstration run `pnpm dev:mock` in `agent-ui-delivery` and open [Control Plane on 127.0.0.1:3198](http://127.0.0.1:3198/?view=control). Look for the orange **MOCK DEVELOPMENT MODE** banner and **Simulated**. URLs are labels only. **Test scenarios** changes one of five sample deployments to healthy, missing credentials, 401, 403 or offline. Chat marks replies **SIMULATED**. Use sample text only. No AgentOS, proxy, database, real token or model call is needed. **Reset examples** or reload to discard changes. Close the tab, stop the preview with Ctrl+C and open port 3000 to return to Direct. See [isolation checks and evidence](docs/agent-ui-verification-evidence.md#cp-mock-verification).
+
+For automated checks, stop the manual demo first, run `node tests/control-browser.mjs` and open [the test suite](http://127.0.0.1:3198/?view=control&suite=main). Only the automation copy recognizes `suite`. Use synthetic values only. The [verification record](docs/agent-ui-verification-evidence.md#cp-00-verification) lists the scenarios. The separate frontend checkout provides Control Plane. The Compose backend supports two instances, while the pinned UI patch and Docker UI image still use the earlier interface.
+
+For the five additional frontend features, run `node tests/control-browser.mjs --frontend` in `agent-ui-delivery`. Open the [Operations demo](http://127.0.0.1:3199/?view=control&suite=demo) or [Search demo](http://127.0.0.1:3199/?view=control&suite=search-demo) on the isolated test origin. Use synthetic credentials only. See [comparison and operations evidence](docs/agent-ui-verification-evidence.md#cp-frontend-verification), [search and saved views evidence](docs/agent-ui-verification-evidence.md#global-search-and-saved-views-verification) and the [regression log](docs/agent-ui-regression-log.md).
+
+The frontend recognizes an existing `data-feedly-mini="yes"` marker on `<body>` during hydration and keeps other Next.js diagnostics enabled. Reload older tabs after updating. Automated suites such as `preview` and `files` reset the test origin’s saved list.
+
+![Connections with synthetic AgentOS profiles](docs/screenshots/control-connections.jpg)
+
+[Operations](docs/screenshots/control-operations.jpg) · [Mobile connections](docs/screenshots/control-mobile.jpg) · [Mobile editor](docs/screenshots/control-editor-mobile.jpg)
+
+## Two local AgentOS instances
+
+The optional `dual` profile adds one API process. From `pocs/agno` with the [local environment configured](#clone-and-initialize), start only the two backends and their shared PostgreSQL service. Use the Direct frontend above on port 3000. The older Compose UI image lacks the connection manager.
+
+```sh
+docker compose --profile dual up -d agentos agentos-secondary
+docker stats --no-stream factory-agentos factory-agentos-secondary
+```
+
+If a primary is already running with a healthy Compose database, use `docker compose up -d --no-deps agentos-secondary` alone. Stop the extra process with `docker compose stop agentos-secondary`. Its data persists. Plain `docker compose up -d` skips the optional service on a fresh start.
+
+| LOCAL profile | Default browser URL | PostgreSQL schema | Output |
+| --- | --- | --- | --- |
+| Factory Primary | `http://127.0.0.1:7777` | `ai` | `./swarm-output` |
+| Factory Secondary | `http://127.0.0.1:7779` | `ai_secondary` | `agentos_secondary_output` volume |
+
+Set `AGENTOS_PORT` or `AGENTOS_SECONDARY_PORT` in `.env` to change host ports. The secondary listens on loopback only and runs one worker without reload, capped at 0.75 CPU and 768 MiB. Both services use the same model credentials, AgentOS key, definitions and Langfuse settings. Separate schemas keep sessions and queues apart within the same PostgreSQL account.
+
+### Live verification on 2026-12-12
+
+To reuse the tested URLs, download [agentos-connections.json](docs/agentos-connections.json) and choose **Import** in [Control Plane](http://127.0.0.1:3000/?view=control). Review both destinations and confirm. Choose **Add token** for each connection and supply the local `OS_SECURITY_KEY`. The file contains no credentials. If your primary uses the default port, edit its URL to use 7777 before connecting.
+
+Port 7777 was occupied, so the test reused the existing primary on **7787** and started the secondary on **7779**. In [Connections](http://127.0.0.1:3000/?view=control), add each LOCAL URL, enter `OS_SECURITY_KEY` from `.env`, then choose **Test connection** and **Save & switch**. Use **Switch** to return to the primary.
+
+| Check | Observed on both instances |
+| --- | --- |
+| Direct browser connection | Health, Runtime and Configuration returned HTTP 200. Each listed 26 agents, 3 teams and 2 workflows. |
+| Model response via API | One short request to `POST /agents/sdlc-ticket-agent/runs` per instance completed with `PONG`. |
+| Session isolation | Each new session returned 200 on its own instance and 404 on the other. |
+| Operations after switching | Sessions, run previews, approvals, queue stats and schedules returned 200 from the selected port. The secondary returned an empty `counts` object, so Queued jobs shows a dash. |
+
+After these checks, Docker reported 153.6 MiB for the secondary, with no restart or OOM kill. This sample covers light use only. Team and workflow execution were outside this check.
+
+![Secondary active with both real connections and three successful checks](docs/screenshots/dual-secondary.png)
+
+![Secondary Operations showing the test session and successful refreshes](docs/screenshots/dual-operations.png)
+
+![Primary active again after switching back in the same tab](docs/screenshots/dual-primary.png)
+
+## Earlier Agent UI deployment (2026-12-11)
+
+The earlier Agent UI included nine workspaces, from Overview and Chat through Workflows, Data, Observe, and System. Observe provides native Trace searches, a span waterfall and inspector, daily and operational Metrics, native Evaluations, and read-only Langfuse A/B comparisons. The 375 px layout uses a compact top navigation and full-width workspace. The Agent UI README includes desktop and mobile screenshots. The [implementation log](docs/agent-ui-implementation-log.md) records the current image and deployment checks.
+
+The earlier deployment recorded live Metrics and one completed Queue job on AgentOS 3.2.1. At that time, native Traces, Evaluations, Memory, Learnings, Approvals, and Schedules returned empty lists. Knowledge and the Testing Agent File System remain unconfigured. The [capability plan](docs/agent-ui-capability-plan.md) and [verification evidence](docs/agent-ui-verification-evidence.md) track production checks awaiting data, including Trace correlation and the remaining lifecycle and accessibility checks.
 
 This POC loads the factory's shared agent, team, skill, and workflow definitions into Agno AgentOS. PAY-482 is an example code work item passed to the shared `software-delivery` workflow: it supplies acceptance criteria and a candidate change, runs tests in an isolated workspace, and proceeds through expert review to the human review gate. LibreChat, Backstage, and Langfuse provide chat, a catalog, and tracing.
 
@@ -20,8 +98,11 @@ flowchart LR
     C --> G[Agno Gateway]
     G --> A[Agno AgentOS]
     U --> UI[Agno Agent UI]
-    UI --> A
-    A --> PG[(AgentOS PostgreSQL)]
+    UI -->|Primary| A
+    UI -.->|Optional Direct connection| S[Secondary AgentOS]
+    A -->|ai| PG[(AgentOS PostgreSQL)]
+    S -->|ai_secondary| PG
+    S -.->|OpenTelemetry| L
     A -->|OpenTelemetry| L[Langfuse]
     B -->|Workflow report| R[HTML report]
     L --> LP[(PostgreSQL / ClickHouse<br/>Redis / object storage)]
@@ -35,6 +116,7 @@ flowchart LR
 | LibreChat | Select an agent or team for text chat | http://localhost:3080 |
 | Agent UI | Workflow／Agent／Team design details, sessions and run inspection | http://localhost:3000 |
 | AgentOS | API for agents, teams, workflows, and sessions | http://localhost:7777/docs |
+| Secondary AgentOS | Optional `dual` profile with separate sessions and queues | http://127.0.0.1:7779/docs |
 | Langfuse | Traces, observations, graph, and timeline | http://localhost:3001 |
 | Gateway | LibreChat-to-AgentOS adapter and HTML report entry point | http://localhost:7778/report |
 
@@ -42,7 +124,7 @@ The gateway maps the model ID selected in LibreChat to an AgentOS agent or team 
 
 ## Prerequisites
 
-- Docker Desktop and Docker Compose v2 with Docker Engine running.
+- Docker Desktop with Docker Engine running and Compose supporting `!override` (tested with v2.40.3).
 - Python 3.9 or later for setup. Docker images supply the Python packages used by the POC.
 - Git and an API key for an accessible model provider. The first build downloads Backstage, LibreChat, other images, and packages, so allow time and several GB of storage.
 - Available ports 3000, 3001, 3080, 5532, 7007, 7777, and 7778.
@@ -105,7 +187,11 @@ docker compose -f docker-compose.yml -f docker-compose.ui-dev.yml --profile ui-d
 docker compose -f docker-compose.yml up -d --no-deps agent-ui
 ```
 
-Next dev is configured to hot-reload edits under `src/`; dependency, Next config, Dockerfile, or production build changes still need an image build. The same-origin `/api/agentos` proxy avoids direct browser-to-AgentOS fetches in ChatGPT's isolated loopback context. Use the dev overlay for source iteration when Watchpack remains stable, and the production image for final build/runtime acceptance.
+Next dev is configured to hot-reload edits under `src/`; dependency, Next config, Dockerfile, or production build changes still need an image build. The original image used a same-origin proxy. The current development checkout calls the selected URL directly. Use the dev overlay for source iteration when Watchpack remains stable, and the production image for final build/runtime acceptance.
+
+### Earlier proxy-based fixture
+
+The port 3002 commands below apply to the pre-CP-00 source. The current frontend expects a browser-reachable URL and skips the container-only mock. Use the port 3198 suite above for CP-00.
 
 For deterministic UI state and error-recovery checks without touching real AgentOS data, the fixture overlay runs a local mock and a bind-mounted UI on host port 3002. It uses fabricated responses, requires no AgentOS token, publishes no mock port, and is isolated from production data paths:
 
