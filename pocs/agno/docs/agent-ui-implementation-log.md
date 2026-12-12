@@ -6,15 +6,15 @@
 
 ### 2026-12-13 重開機後續驗
 
-**最終接手位置**　獨立前端 `9c000b7`，未推送，正式版建置 `Hru5JGFJWdLY52ZenPaZx`。51 項能力的 155 個攔截情境、真實 3.2.1 原生回歸、跨 SQLite／PostgreSQL 設定比較、真實 Langfuse 合成 A/B、Direct／Mock 隔離及 88 項單元測試均通過。詳見[同版驗收](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)。合成測試的重現方式與資料限制均已記錄。
+**最終接手位置**　獨立前端測試版本 `9c000b7`、正式版建置 `Hru5JGFJWdLY52ZenPaZx`。前端功能與 README 已推送至 `main` 的 `90470ab`，主專案驗收與測試已由 `27d0868` 推送。51 項能力的 155 個攔截情境、真實 3.2.1 原生回歸、跨 SQLite／PostgreSQL 設定比較、真實 Langfuse 合成 A/B、Direct／Mock 隔離及 88 項單元測試均通過。詳見[同版驗收](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)。合成測試的重現方式與資料限制均已記錄。
 
 最後交叉驗證已完成。[報告](agent-ui-cap-321/factory-streams.json)記錄隔離 POC AgentOS 的三種擴充設定，各自執行 Agent、Team、Workflow，9/9 串流與歷史吻合。模型固定回覆，沒有工具或外部模型呼叫。UI-NATIVE.05 已結案。
 
-封存 `agent-ui-9c000b7.zip` 已建立。本次測試容器、前端與佔用的連接埠均已停止。父專案文件、測試工具與驗收證據仍是未提交變更，保留在工作區。尚未驗外部 Trace 頁面或既有業務資料關聯，依使用者指示未驗證跨版本支援。
+封存 `agent-ui-9c000b7.zip` 已建立。本次測試容器、前端與佔用的連接埠均已停止。尚未驗外部 Trace 頁面或既有業務資料關聯，依使用者指示未驗證跨版本支援。
 
 最終再以 `--streams` 驗證隔離 POC 於三種擴充設定的 9 筆 Agent／Team／Workflow 執行和歷史，均通過；所有臨時服務與容器已核對關閉。
 
-**續作進行中**　使用者要求繼續完成 3.2.1 剩餘驗收。三路並行處理 51 項能力的畫面及操作、Langfuse 有資料的 A/B，以及原生完整回歸。基線 `e635e05`；沿用 `coverage/cap-final2-1213` 正式建置。保留父專案所有既有未提交資料與前端的未追蹤目錄。
+**本輪續作起點（歷史）**　使用者要求繼續完成 3.2.1 剩餘驗收。三路並行處理 51 項能力的畫面及操作、Langfuse 有資料的 A/B，以及原生完整回歸。基線 `e635e05`；沿用 `coverage/cap-final2-1213` 正式建置。保留父專案所有既有未提交資料與前端的未追蹤目錄。
 
 前端已保存本機 commit `9c000b7`（未推送），正式版 `Hru5JGFJWdLY52ZenPaZx` 對應其來源。51/51、155 個合成瀏覽器情境通過，88/88 單元通過。原生完整回歸和 Direct／Mock 通過；真實 Langfuse 有資料 A/B 正在重跑最後返回流程。驗收報告正持續複製至 `agent-ui-cap-321/`。
 
@@ -26,7 +26,7 @@
 
 正式版 `Hru5JGFJWdLY52ZenPaZx` 已建置並於 3215 啟動。51 項矩陣、真實 Langfuse 四組及 A/B、SQLite／PostgreSQL／Bearer 與跨連線設定比較正各自重跑。此版完成與否待三份測試報告，不要依前版結果提前勾選。
 
-**最新接手位置**　`agent-ui-delivery` 本機 commit `e635e05`，尚未推送。整合版 `6qZo_62Bls6OzuqIF1yeM` 的 3.2.1 實機 Factory 四組、Workflow 比較及 Session 競態修正均通過，86/86 單元測試通過。[驗收結果](agent-ui-verification-evidence.md#2026-12-13-agentos-321-續驗)附重跑方式、限制與證據。
+**較早接手位置（歷史）**　`agent-ui-delivery` 當時為 `e635e05`。整合版 `6qZo_62Bls6OzuqIF1yeM` 的 3.2.1 實機 Factory 四組、Workflow 比較及 Session 競態修正均通過，86/86 單元測試通過。[驗收結果](agent-ui-verification-evidence.md#2026-12-13-agentos-321-續驗)附重跑方式、限制與證據。
 
 前端交付封存位於工作區根目錄 `agent-ui-e635e05.zip`。所有本輪臨時服務、容器及測試連接埠已停止。父專案的文件和證據仍為未提交變更，需保留。尚待驗證 51 項能力逐一對應的全部畫面、按鈕與搜尋，以及 Langfuse 有資料的 A/B 明細。
 
