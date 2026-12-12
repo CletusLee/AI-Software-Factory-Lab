@@ -1,0 +1,21 @@
+# No published model port. Only the disposable AgentOS gets this base URL.
+services:
+  agent:
+    environment:
+      OPENAI_BASE_URL: http://reply:8080/v1
+      OPENAI_API_KEY: ${CAP_MODEL_KEY}
+      MODEL_ID: fixed-reply
+    depends_on:
+      reply: { condition: service_healthy }
+  reply:
+    image: cletus/agno-agentos:3.2.1
+    command: ["uvicorn", "fixed_reply:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      CAP_MODEL_KEY: ${CAP_MODEL_KEY}
+    volumes:
+      - ./fixed_reply.py:/app/fixed_reply.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 3s
+      retries: 25

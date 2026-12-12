@@ -1,0 +1,277 @@
+[
+  {
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/info",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/approvals",
+    "status": 403
+  },
+  {
+    "method": "GET",
+    "path": "/schedules",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/sessions",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/queue/stats",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/approvals",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/approvals",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/schedules",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/info",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/sessions",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/sessions",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/approvals",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/schedules",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/queue/jobs",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/learnings",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/knowledge/config",
+    "status": 503
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/traces",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/trace_session_stats",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/eval-runs",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/runs",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/sessions",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/tokens",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/models",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/latency",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/users",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/metrics",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/runs",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/sessions",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/tokens",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/models",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/latency",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/os/metrics/users",
+    "status": 404
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/metrics",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/eval-runs",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/memories",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/knowledge/config",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/knowledge/content",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/config",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "path": "/filesystem/entries",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/filesystem/files",
+    "status": 501
+  },
+  {
+    "method": "GET",
+    "path": "/filesystem/search",
+    "status": 501
+  }
+]

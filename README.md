@@ -62,7 +62,9 @@ The repository includes three independent implementations of the shared AI Softw
 
 ### Standalone Agent UI for Agno 3.2.1
 
-To connect your own AgentOS, start with the [standalone Agent UI quick start](https://github.com/CletusLee/agent-ui#quick-start). The [verified frontend revision](https://github.com/CletusLee/agent-ui/tree/d89af7198e7c7dde01a28084534cd640595814fd) supports public and Bearer connections without this Lab or a backend patch. See the [native test results](pocs/agno/docs/agent-ui-verification-evidence.md#native-agentos-verification) and the [next phase of capability-aware UI work](pocs/agno/docs/agent-ui-capability-plan.md#capability-aware-ui-scope).
+To connect your own AgentOS, start with the [standalone Agent UI quick start](https://github.com/CletusLee/agent-ui#quick-start). The [verified frontend revision](https://github.com/CletusLee/agent-ui/tree/9c000b73267256e3d37e920644821b3d0f560d22) connects directly to Agno 3.2.1 with public or Bearer access. It includes capability-aware navigation, **System → Capabilities** diagnostics, and individually enabled Factory extensions. The browser must reach AgentOS and its origin must be permitted by CORS.
+
+The [3.2.1 verification record](pocs/agno/docs/agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收) covers native streaming and history, SQLite and PostgreSQL, seven Factory extensions, and Langfuse A/B with synthetic data. The 51-capability interface matrix uses intercepted responses. External Trace pages and links to existing production runs remain unverified. The Lab's Compose UI still builds a separate pinned frontend with a Lab patch; use the standalone checkout for this verified revision. See the [Agno POC guide](pocs/agno/README.md#standalone-agent-ui--2026-12-13) for setup and test details.
 
 ### Switch between two local AgentOS instances
 

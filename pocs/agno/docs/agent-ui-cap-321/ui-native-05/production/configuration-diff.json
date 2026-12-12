@@ -1,0 +1,99 @@
+{
+  "browser": "159.0.8154.58",
+  "workspaces": [
+    {
+      "profile": "SQLite",
+      "auth": "Bearer",
+      "overview": {
+        "version": "3.2.1",
+        "health": "OK",
+        "agents": 1,
+        "teams": 1,
+        "workflows": 1
+      },
+      "tools": {
+        "runtimeComponents": 2,
+        "model": "local-reply",
+        "provider": "Offline",
+        "skillsHidden": true
+      },
+      "system": [
+        "Writer",
+        "Editors",
+        "Draft"
+      ],
+      "operations": "3.2.1"
+    },
+    {
+      "profile": "PostgreSQL",
+      "auth": "Public",
+      "overview": {
+        "version": "3.2.1",
+        "health": "OK",
+        "agents": 1,
+        "teams": 1,
+        "workflows": 1
+      },
+      "tools": {
+        "runtimeComponents": 2,
+        "model": "local-reply-pg",
+        "provider": "Offline",
+        "skillsHidden": true
+      },
+      "system": [
+        "Writer",
+        "Editors",
+        "Draft"
+      ],
+      "operations": "3.2.1"
+    }
+  ],
+  "reads": {
+    "SQLite GET /health 200": 3,
+    "SQLite GET /info 200": 3,
+    "SQLite GET /config 200": 5,
+    "SQLite GET /sessions 200": 2,
+    "SQLite GET /queue/stats 503": 3,
+    "SQLite GET /approvals 200": 3,
+    "SQLite GET /schedules 200": 3,
+    "SQLite GET /sessions/{history} 200": 6,
+    "SQLite GET /agents/{id} 200": 2,
+    "SQLite GET /teams/{id} 200": 2,
+    "SQLite GET /registry 200": 1,
+    "SQLite GET /queue/jobs 503": 1,
+    "SQLite GET /service-accounts 200": 1,
+    "SQLite GET /components 200": 1,
+    "SQLite GET /workflows/{id} 200": 1,
+    "PostgreSQL GET /health 200": 2,
+    "PostgreSQL GET /info 200": 2,
+    "PostgreSQL GET /config 200": 4,
+    "PostgreSQL GET /approvals 200": 3,
+    "PostgreSQL GET /schedules 200": 3,
+    "PostgreSQL GET /queue/stats 503": 3,
+    "PostgreSQL GET /sessions 200": 2,
+    "PostgreSQL GET /agents/{id} 200": 2,
+    "PostgreSQL GET /teams/{id} 200": 2,
+    "PostgreSQL GET /registry 200": 1,
+    "PostgreSQL GET /queue/jobs 503": 1,
+    "PostgreSQL GET /components 200": 1,
+    "PostgreSQL GET /service-accounts 200": 1,
+    "PostgreSQL GET /workflows/{id} 200": 1
+  },
+  "diff": {
+    "components": 3,
+    "filter": "Different",
+    "search": "writer",
+    "result": "Model ID differs",
+    "tools": "Unknown",
+    "preservedAcrossSwitch": "A",
+    "clearedOnSwitchBack": "B",
+    "clearedAfterReload": true,
+    "widths": [
+      1440,
+      375
+    ],
+    "keyboard": "Enter",
+    "credentialLeak": false,
+    "factoryRequests": 0
+  }
+}

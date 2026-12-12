@@ -1,0 +1,84 @@
+{
+  "version": "3.2.1",
+  "browser": "159.0.8154.58",
+  "cases": [
+    {
+      "mode": "control",
+      "posts": 1,
+      "timeline": [
+        {
+          "ms": 4746,
+          "event": "Captured GET /sessions before the run"
+        },
+        {
+          "ms": 4746,
+          "event": "Released original GET /sessions"
+        },
+        {
+          "ms": 4809,
+          "event": "POST /agents/{id}/runs"
+        },
+        {
+          "ms": 8696,
+          "event": "RunCompleted and live reply visible"
+        },
+        {
+          "ms": 8725,
+          "event": "Independent GET /sessions confirms saved session"
+        },
+        {
+          "ms": 8909,
+          "event": "New Chat opened"
+        },
+        {
+          "ms": 8920,
+          "event": "New session listed"
+        },
+        {
+          "ms": 9191,
+          "event": "Same session reopened"
+        }
+      ],
+      "initialRows": 0,
+      "persisted": true,
+      "listed": true
+    },
+    {
+      "mode": "delayed",
+      "posts": 1,
+      "timeline": [
+        {
+          "ms": 1238,
+          "event": "Captured GET /sessions before the run"
+        },
+        {
+          "ms": 1301,
+          "event": "POST /agents/{id}/runs"
+        },
+        {
+          "ms": 2021,
+          "event": "RunCompleted and live reply visible"
+        },
+        {
+          "ms": 2167,
+          "event": "Independent GET /sessions confirms saved session"
+        },
+        {
+          "ms": 2167,
+          "event": "Released original GET /sessions"
+        },
+        {
+          "ms": 2284,
+          "event": "New Chat opened"
+        },
+        {
+          "ms": 5801,
+          "event": "New session missing from sidebar"
+        }
+      ],
+      "initialRows": 1,
+      "persisted": true,
+      "listed": false
+    }
+  ]
+}

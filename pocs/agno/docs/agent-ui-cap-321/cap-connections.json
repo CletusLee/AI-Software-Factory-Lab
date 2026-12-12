@@ -1,0 +1,731 @@
+{
+  "passed": [
+    "A to B: records, hidden tab and extension isolated",
+    "B to A: delayed 401 released after switch, current connection readable",
+    "Same target: replacement credential gets independent 403",
+    "Changed target: old token and extensions cleared, fresh data visible"
+  ],
+  "errors": [],
+  "requests": [
+    {
+      "stage": "A",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/learnings",
+      "status": 501
+    },
+    {
+      "stage": "A",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "B",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "B",
+      "path": "/learnings",
+      "status": 401
+    },
+    {
+      "stage": "B",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "A",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "A",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/memories",
+      "status": 403
+    },
+    {
+      "stage": "C",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "C",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "C",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/models",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/memories",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/approvals",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/schedules",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/registry",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/stats",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/queue/jobs",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/info",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/config",
+      "status": 200
+    },
+    {
+      "stage": "D",
+      "path": "/components",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/service-accounts",
+      "status": 404
+    },
+    {
+      "stage": "D",
+      "path": "/models",
+      "status": 200
+    }
+  ]
+}

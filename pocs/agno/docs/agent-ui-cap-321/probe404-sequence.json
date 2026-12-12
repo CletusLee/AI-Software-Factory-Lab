@@ -1,0 +1,265 @@
+[
+  {
+    "ms": 7573,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "workflow",
+    "status": 200,
+    "responded": 7665
+  },
+  {
+    "ms": 7711,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "workflow",
+    "status": 200,
+    "responded": 7796,
+    "correctRun": true,
+    "correctSession": "omitted"
+  },
+  {
+    "ms": 9169,
+    "page": "workflows",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "workflow",
+    "status": 200,
+    "responded": 9234
+  },
+  {
+    "ms": 9243,
+    "page": "workflows",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "workflow",
+    "status": 200,
+    "responded": 9479,
+    "correctRun": true,
+    "correctSession": "omitted"
+  },
+  {
+    "ms": 10044,
+    "page": "workflows",
+    "method": "POST",
+    "path": "/workflows/{id}/runs",
+    "scope": null,
+    "status": 200,
+    "responded": 10189
+  },
+  {
+    "ms": 10414,
+    "page": "workflows",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "workflow",
+    "status": 404,
+    "responded": 10422,
+    "root": "WorkflowCompleted",
+    "matchesRun": true,
+    "matchesSession": true,
+    "laterStatus": 200,
+    "laterRunMatches": true,
+    "laterSessionMatches": "omitted"
+  },
+  {
+    "ms": 10884,
+    "event": "WorkflowCompleted",
+    "seenStart": true,
+    "seenEnd": true,
+    "startAndEndMatch": true
+  },
+  {
+    "ms": 10928,
+    "page": "workflows",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "workflow",
+    "aborted": true
+  },
+  {
+    "ms": 10929,
+    "page": "workflows",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "workflow",
+    "status": 200,
+    "responded": 10957,
+    "aborted": true,
+    "root": "WorkflowCompleted",
+    "matchesRun": true,
+    "matchesSession": true
+  },
+  {
+    "ms": 11310,
+    "page": "chat",
+    "method": "POST",
+    "path": "/agents/{id}/runs",
+    "scope": null,
+    "status": 200,
+    "responded": 11324
+  },
+  {
+    "ms": 11403,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "status": 200,
+    "responded": 11423
+  },
+  {
+    "ms": 11407,
+    "event": "RunCompleted",
+    "seenStart": true,
+    "seenEnd": true,
+    "startAndEndMatch": true
+  },
+  {
+    "ms": 11558,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "status": 200,
+    "responded": 11566
+  },
+  {
+    "ms": 11595,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "status": 200,
+    "responded": 11612
+  },
+  {
+    "ms": 11767,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "status": 200,
+    "responded": 11791
+  },
+  {
+    "ms": 11809,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "agent",
+    "status": 200,
+    "responded": 11821,
+    "correctRun": true,
+    "correctSession": "omitted",
+    "root": "RunCompleted",
+    "matchesRun": true,
+    "matchesSession": true
+  },
+  {
+    "ms": 12205,
+    "page": "chat",
+    "method": "POST",
+    "path": "/teams/{id}/runs",
+    "scope": null,
+    "status": 200,
+    "responded": 12227
+  },
+  {
+    "ms": 12264,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "team",
+    "status": 200,
+    "responded": 12278
+  },
+  {
+    "ms": 12270,
+    "event": "TeamRunCompleted",
+    "seenStart": true,
+    "seenEnd": true,
+    "startAndEndMatch": true
+  },
+  {
+    "ms": 12372,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "team",
+    "status": 200,
+    "responded": 12383
+  },
+  {
+    "ms": 12405,
+    "page": "chat",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "team",
+    "status": 200,
+    "responded": 12423
+  },
+  {
+    "ms": 12527,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "team",
+    "aborted": true
+  },
+  {
+    "ms": 12539,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "team",
+    "status": 200,
+    "responded": 12569
+  },
+  {
+    "ms": 12582,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "team",
+    "status": 200,
+    "responded": 12600,
+    "correctRun": true,
+    "correctSession": "omitted",
+    "root": "TeamRunCompleted",
+    "matchesRun": true,
+    "matchesSession": true
+  },
+  {
+    "ms": 14201,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "aborted": true
+  },
+  {
+    "ms": 14232,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs",
+    "scope": "agent",
+    "status": 200,
+    "responded": 14241
+  },
+  {
+    "ms": 14253,
+    "page": "runs",
+    "method": "GET",
+    "path": "/sessions/{session_id}/runs/{run_id}",
+    "scope": "agent",
+    "status": 200,
+    "responded": 14260,
+    "correctRun": true,
+    "correctSession": "omitted",
+    "root": "RunCompleted",
+    "matchesRun": true,
+    "matchesSession": true
+  }
+]

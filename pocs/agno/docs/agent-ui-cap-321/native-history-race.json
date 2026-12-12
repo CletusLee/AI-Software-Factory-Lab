@@ -1,0 +1,104 @@
+{
+  "version": "3.2.1",
+  "browser": "159.0.8154.58",
+  "cases": [
+    {
+      "mode": "control",
+      "posts": 1,
+      "timeline": [
+        {
+          "ms": 5632,
+          "event": "Captured GET /sessions before the run"
+        },
+        {
+          "ms": 5632,
+          "event": "Released original GET /sessions"
+        },
+        {
+          "ms": 5720,
+          "event": "POST /agents/{id}/runs"
+        },
+        {
+          "ms": 5910,
+          "event": "RunCompleted and live reply visible"
+        },
+        {
+          "ms": 5996,
+          "event": "Independent GET /sessions confirms saved session"
+        },
+        {
+          "ms": 6101,
+          "event": "New Chat opened"
+        },
+        {
+          "ms": 6108,
+          "event": "New session listed"
+        },
+        {
+          "ms": 6405,
+          "event": "Same session reopened"
+        }
+      ],
+      "initialRows": 2,
+      "persisted": true,
+      "listed": true
+    },
+    {
+      "mode": "delayed",
+      "posts": 1,
+      "timeline": [
+        {
+          "ms": 1176,
+          "event": "Captured GET /sessions before the run"
+        },
+        {
+          "ms": 1327,
+          "event": "Pending history has no empty-list message"
+        },
+        {
+          "ms": 1362,
+          "event": "POST /agents/{id}/runs"
+        },
+        {
+          "ms": 1554,
+          "event": "RunCompleted and live reply visible"
+        },
+        {
+          "ms": 1579,
+          "event": "Independent GET /sessions confirms saved session"
+        },
+        {
+          "ms": 1585,
+          "event": "Live row visible"
+        },
+        {
+          "ms": 1585,
+          "event": "Released original GET /sessions"
+        },
+        {
+          "ms": 1682,
+          "event": "New Chat opened"
+        },
+        {
+          "ms": 1690,
+          "event": "New session listed"
+        },
+        {
+          "ms": 1892,
+          "event": "Same session reopened"
+        }
+      ],
+      "initialRows": 3,
+      "persisted": true,
+      "visibleBeforeRelease": true,
+      "listed": true
+    },
+    {
+      "mode": "switch",
+      "posts": 0,
+      "agentRows": 4,
+      "teamRows": 0,
+      "rowsAfterRelease": 0
+    }
+  ]
+}

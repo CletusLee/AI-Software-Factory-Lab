@@ -1,0 +1,272 @@
+{
+  "build": "Hru5JGFJWdLY52ZenPaZx",
+  "checkedAt": "2026-12-12T23:25:24.631Z",
+  "browser": "159.0.8154.58",
+  "probes": {
+    "version": "3.2.1",
+    "cors": 200,
+    "unauthenticatedConfig": 401,
+    "unauthenticatedExperiments": 401,
+    "emptySessionStore": true,
+    "workflowStepsVerified": true,
+    "modelCalls": {
+      "stream": 18,
+      "sync": 0
+    },
+    "distinctRuns": 9,
+    "distinctSessions": 9,
+    "experiments": 0
+  },
+  "requests": {
+    "Off": {
+      "GET /health 200": 1,
+      "GET /info 200": 1,
+      "GET /config 200": 7,
+      "GET /agents 200": 7,
+      "GET /agents/{id} 200": 7,
+      "GET /workflows 200": 3,
+      "GET /workflows/{id} 200": 2,
+      "GET /sessions 200": 20,
+      "POST /workflows/{id}/runs 200": 1,
+      "GET /sessions/{id}/runs/{id} 200": 4,
+      "GET /sessions/{id}/runs 200": 10,
+      "GET /sessions/{id}/compactions 200": 3,
+      "GET /teams 200": 4,
+      "POST /agents/{id}/runs 200": 1,
+      "GET /teams/{id} 200": 1,
+      "POST /teams/{id}/runs 200": 1
+    },
+    "Partial": {
+      "GET /health 200": 2,
+      "GET /info 200": 2,
+      "GET /config 200": 8,
+      "GET /agents 200": 5,
+      "GET /agents/{id} 200": 11,
+      "GET /workflows 200": 7,
+      "GET /factory/agents/{id} 200": 2,
+      "GET /factory/workflows/{id} 200": 10,
+      "GET /teams 200": 5,
+      "GET /teams/{id} 200": 2,
+      "GET /factory/teams/{id} 200": 2,
+      "GET /workflows/{id} 200": 2,
+      "GET /sessions 200": 17,
+      "GET /sessions/{id}/runs 200": 12,
+      "GET /sessions/{id}/runs/{id} 200": 6,
+      "GET /trace_session_stats 200": 2,
+      "GET /traces 200": 2,
+      "GET /eval-runs 200": 1,
+      "GET /approvals 200": 1,
+      "GET /schedules 200": 1,
+      "GET /registry 200": 1,
+      "GET /components 200": 1,
+      "GET /queue/stats 200": 1,
+      "GET /queue/jobs 200": 1,
+      "GET /service-accounts 200": 1,
+      "POST /workflows/{id}/runs 200": 1,
+      "GET /sessions/{id}/compactions 200": 3,
+      "POST /agents/{id}/runs 200": 1,
+      "POST /teams/{id}/runs 200": 1
+    },
+    "Full": {
+      "GET /health 200": 2,
+      "GET /info 200": 2,
+      "GET /config 200": 8,
+      "GET /agents 200": 6,
+      "GET /agents/{id} 200": 29,
+      "GET /workflows 200": 10,
+      "GET /factory/agents/{id} 200": 3,
+      "GET /factory/workflows/{id} 200": 12,
+      "GET /teams 200": 5,
+      "GET /teams/{id} 200": 5,
+      "GET /factory/teams/{id} 200": 2,
+      "GET /factory/catalog 200": 1,
+      "GET /factory/revision 200": 3,
+      "GET /workflows/{id} 200": 2,
+      "GET /sessions 200": 18,
+      "GET /sessions/{id}/runs 200": 12,
+      "GET /sessions/{id}/runs/{id} 200": 6,
+      "GET /factory/work-items 200": 2,
+      "GET /trace_session_stats 200": 2,
+      "GET /traces 200": 2,
+      "GET /eval-runs 200": 1,
+      "GET /factory/experiments/runs 200": 1,
+      "GET /approvals 200": 1,
+      "GET /schedules 200": 1,
+      "GET /registry 200": 1,
+      "GET /queue/stats 200": 1,
+      "GET /components 200": 1,
+      "GET /queue/jobs 200": 1,
+      "GET /service-accounts 200": 1,
+      "POST /workflows/{id}/runs 200": 1,
+      "GET /sessions/{id}/compactions 200": 3,
+      "POST /agents/{id}/runs 200": 1,
+      "POST /teams/{id}/runs 200": 1
+    }
+  },
+  "checks": [
+    "AgentOS 3.2.1 and CORS verified",
+    "Off workflow SSE and saved history matched",
+    "Off agent SSE and saved history matched",
+    "Off team SSE and saved history matched",
+    "Off passed, 0 extension groups, three isolated runs",
+    "Partial workflow SSE and saved history matched",
+    "Partial agent SSE and saved history matched",
+    "Partial team SSE and saved history matched",
+    "Partial passed, 3 extension groups, three isolated runs",
+    "Full workflow SSE and saved history matched",
+    "Full agent SSE and saved history matched",
+    "Full team SSE and saved history matched",
+    "Full passed, 7 extension groups, three isolated runs",
+    "All three extension settings produced equivalent streams and saved history"
+  ],
+  "runs": {
+    "Off": [
+      {
+        "kind": "workflow",
+        "events": [
+          "WorkflowStarted",
+          "WorkflowCompleted"
+        ],
+        "fixedReply": true,
+        "historyType": "workflow",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "agent",
+        "events": [
+          "RunStarted",
+          "RunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "agent",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "team",
+        "events": [
+          "TeamRunStarted",
+          "TeamRunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "team",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      }
+    ],
+    "Partial": [
+      {
+        "kind": "workflow",
+        "events": [
+          "WorkflowStarted",
+          "WorkflowCompleted"
+        ],
+        "fixedReply": true,
+        "historyType": "workflow",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "agent",
+        "events": [
+          "RunStarted",
+          "RunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "agent",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "team",
+        "events": [
+          "TeamRunStarted",
+          "TeamRunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "team",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      }
+    ],
+    "Full": [
+      {
+        "kind": "workflow",
+        "events": [
+          "WorkflowStarted",
+          "WorkflowCompleted"
+        ],
+        "fixedReply": true,
+        "historyType": "workflow",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "agent",
+        "events": [
+          "RunStarted",
+          "RunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "agent",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      },
+      {
+        "kind": "team",
+        "events": [
+          "TeamRunStarted",
+          "TeamRunCompleted"
+        ],
+        "fixedReply": true,
+        "reopenedChat": true,
+        "historyType": "team",
+        "runMatched": true,
+        "componentMatched": true,
+        "sessionMatchedByPath": true,
+        "sessionInDetail": false,
+        "storedReply": true,
+        "status": "COMPLETED"
+      }
+    ]
+  },
+  "cleaned": true
+}

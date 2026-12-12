@@ -2,15 +2,19 @@
 
 ## Capability-Aware UI Scope
 
-2026-12-12（台灣）｜**下一階段規劃，尚未實作或驗收。** [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [驗收證據](agent-ui-verification-evidence.md#capability-aware-ui-verification) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+2026-12-13（台灣）｜本輪支援範圍依使用者指定為 Agno 3.2.1。獨立前端 `9c000b7` 完成原生與選用擴充的指定回歸，包含 51 項能力畫面矩陣及真實 Langfuse A/B。[測試證據與限制](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)。跨版本、外部 Trace 頁面及既有業務資料關聯不在本次驗收範圍。
+
+2026-12-12（台灣）｜**原生 3.2.1 主流程已通過。** [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [驗收證據](agent-ui-verification-evidence.md#capability-aware-ui-verification) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+
+2026-12-12 的基線為 `d2a22ac`。勾選表示已實作與依目前 3.2.1 範圍驗收，完整證據另見驗收文件。下方 d89af71 為更早基線。
 
 **目標**　同一份 Agent UI 連接不同 AgentOS 時，使用者能直接操作可用功能，並查到其他功能缺少的條件。以 [原生 3.2.1 基線](#native-agentos-scope) 的獨立前端 `d89af71` 為起點。現有七類 Factory 擴充已可逐項選用，本階段要讓原生功能也共用一致的判斷與呈現。維持純前端直連，無須修改 AgentOS、安裝補丁或部署其他服務。Metadata Service、Extension SDK 與 Provider Framework 另案處理。
 
 ### P0 第一階段　辨識目前連線的能力
 
-- [ ] **CAP-01　統一能力清單（Capability Registry）**　列出 Agents、Teams、Workflows、Sessions、Memory、Knowledge、Traces、Metrics、Evaluations、Approvals、Schedules、Durable Queue 和七類選用擴充。記錄各項對應的操作、資料來源、必要條件、受影響的入口及替代操作。清單讀取、執行、歷史與比較分開判斷。
-- [ ] **CAP-02　能力探索（Capability Discovery）**　沿用連線檢查的 `/health`、`/info`、`/config`，必要時參考可讀的 `/openapi.json` 與使用者實際觸發的 GET。只查需要的能力，避免連線時掃描全部路由。不可用寫入或模型執行探測。未啟用的擴充不發請求。
-- [ ] **CAP-03　能力狀態管理（Capability State Management）**　統一以下七種狀態、證據、檢查時間和失效規則。認證失效由連線層處理。擴充是否啟用是使用者的設定，不能當作伺服器不支援的證據。
+- [x] **CAP-01　統一能力清單（Capability Registry）**　列出 Agents、Teams、Workflows、Sessions、Memory、Knowledge、Traces、Metrics、Evaluations、Approvals、Schedules、Durable Queue 和七類選用擴充。記錄各項對應的操作、資料來源、必要條件、受影響的入口及替代操作。清單讀取、執行、歷史與比較分開判斷。
+- [x] **CAP-02　能力探索（Capability Discovery）**　沿用連線檢查的 `/health`、`/info`、`/config`，必要時參考可讀的 `/openapi.json` 與使用者實際觸發的 GET。只查需要的能力，避免連線時掃描全部路由。不可用寫入或模型執行探測。未啟用的擴充不發請求。
+- [x] **CAP-03　能力狀態管理（Capability State Management）**　統一以下七種狀態、證據、檢查時間和失效規則。認證失效由連線層處理。擴充是否啟用是使用者的設定，不能當作伺服器不支援的證據。
 
 | 狀態 | 使用者看到的結果 |
 | --- | --- |
@@ -24,9 +28,9 @@
 
 ### P0 第二階段　依能力呈現與控制請求
 
-- [ ] **CAP-04　動態導覽（Dynamic Navigation）**　同步調整桌面側欄、窄版導覽、分頁及全域搜尋入口。未選用的擴充不參與父入口判定，其餘子功能均確認不支援時才隱藏整個工作區。始終保留連線管理和能力診斷入口。選取失效時將鍵盤焦點移至有效位置。
-- [ ] **CAP-05　動態工作區（Dynamic Workspace）**　依下表逐區調整卡片、篩選器、操作與提示。隱藏後重新排列版面，避免留白、誤報零值或讓單一來源的錯誤蓋住整頁。
-- [ ] **CAP-06　請求控制（API Request Guard）**　導覽、預載、重新整理、搜尋、還原檢視及背景輪詢共用判斷。確認不支援或未啟用的功能不送出一般請求。重新檢查只更新必要的唯讀證據，不重送執行。
+- [x] **CAP-04　動態導覽（Dynamic Navigation）**　同步調整桌面側欄、窄版導覽、分頁及全域搜尋入口。未選用的擴充不參與父入口判定，其餘子功能均確認不支援時才隱藏整個工作區。始終保留連線管理和能力診斷入口。選取失效時將鍵盤焦點移至有效位置。
+- [x] **CAP-05　動態工作區（Dynamic Workspace）**　依下表逐區調整卡片、篩選器、操作與提示。隱藏後重新排列版面，避免留白、誤報零值或讓單一來源的錯誤蓋住整頁。
+- [x] **CAP-06　請求控制（API Request Guard）**　導覽、預載、重新整理、搜尋、還原檢視及背景輪詢共用判斷。確認不支援或未啟用的功能不送出一般請求。重新檢查只更新必要的唯讀證據，不重送執行。
 
 | 工作區 | 預期行為舉例 |
 | --- | --- |
@@ -38,17 +42,17 @@
 
 ### P0 第三階段　替代操作與連線隔離
 
-- [ ] **CAP-07　功能降級（Graceful Degradation）**　缺少擴充定義時顯示原生詳情與流程圖，缺工單時保留手動輸入，缺儲存時保留後端可用的即時對話。書籤、瀏覽器歷史及儲存檢視指向不可用功能時說明原因與可行路徑，不代選其他資源或自動啟動執行。
-- [ ] **CAP-09　多連線隔離（Multi-Connection Isolation）**　依連線、目標網址及認證版本隔離結果。切換連線、改址、換 Token 或使用者、偵測版本改變及手動重查時，更新受影響的判斷。取消過期請求並忽略遲到回應。Direct 與 Mock 維持隔離。
+- [x] **CAP-07　功能降級（Graceful Degradation）**　缺少擴充定義時顯示原生詳情與流程圖，缺工單時保留手動輸入，缺儲存時保留後端可用的即時對話。書籤、瀏覽器歷史及儲存檢視指向不可用功能時說明原因與可行路徑，不代選其他資源或自動啟動執行。
+- [x] **CAP-09　多連線隔離（Multi-Connection Isolation）**　依連線、目標網址及認證版本隔離結果。切換連線、改址、換 Token 或使用者、偵測版本改變及手動重查時，更新受影響的判斷。取消過期請求並忽略遲到回應。Direct 與 Mock 維持隔離。
 
 ### P0 第四及第五階段　能力診斷與交付
 
-- [ ] **CAP-08　能力檢視（Capability Inspector）**　在 System → Capabilities 顯示目前連線、Agno 版本、各狀態數量、功能名稱、判定來源、最近檢查時間、原因與建議操作。提供 Re-check，讓使用者能查出入口消失的原因。診斷內容不得顯示憑證或私人資料。
-- [ ] **CAP-10　相容性回歸（Compatibility Testing）**　依[驗收矩陣](agent-ui-verification-evidence.md#capability-aware-ui-verification)涵蓋最小實例、原生完整元件、SQLite、PostgreSQL、Knowledge、可觀測性、部分及完整擴充、受限帳號、離線及跨版本。先驗證真實 3.2.1，再逐版記錄。模擬故障結果與實機結果分列。
+- [x] **CAP-08　能力檢視（Capability Inspector）**　在 System → Capabilities 顯示目前連線、Agno 版本、各狀態數量、功能名稱、判定來源、最近檢查時間、原因與建議操作。提供 Re-check，讓使用者能查出入口消失的原因。診斷內容不得顯示憑證或私人資料。
+- [x] **CAP-10　相容性回歸（Compatibility Testing）**　依[驗收矩陣](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)涵蓋最小實例、原生完整元件、SQLite、PostgreSQL、Knowledge、可觀測性、部分及完整擴充、受限帳號和離線。範圍為 3.2.1，模擬故障結果與實機結果分列。
 
 ### P1 第六階段　顯示偏好
 
-- [ ] **CAP-11　功能顯示偏好（Feature Visibility）**　在 Settings → Feature Visibility 提供預設 Automatic、Show all、Developer mode。後兩者可顯示停用項目及原因，開發者模式另列去識別化的 API 路徑與判定依據。任何模式都不得放寬權限、開啟未授權擴充或繞過請求控制。
+- [x] **CAP-11　功能顯示偏好（Feature Visibility）**　在 Settings → Feature Visibility 提供預設 Automatic、Show all、Developer mode。後兩者可顯示停用項目及原因，開發者模式另列去識別化的 API 路徑與判定依據。任何模式都不得放寬權限、開啟未授權擴充或繞過請求控制。
 
 **P0 完成條件**　CAP-01～CAP-10 各有前端版本、測試環境、重現步驟、實際畫面及去識別化請求證據。桌面與 375 px 均可操作，包含鍵盤導覽、切換連線與重新檢查。未測、受阻和失敗分開列出。先前 UI-NATIVE 的通過紀錄只供比較，CAP-11 獨立驗收。
 
@@ -68,8 +72,8 @@
 
 ### P1 功能呈現與開源交付
 
-- [ ] **UI-NATIVE.04　調整選用功能**　依[契約對照表](agentos-api-contract.md#native-agentos-api)處理舊補丁三個詳情端點及其餘擴充。確認未支援時隱藏專用入口，直接開啟舊連結時說明限制。權限不足或暫時失敗要保留原因，不能冒充未支援或無資料。
-- [ ] **UI-NATIVE.05　建立回歸測試**　自動化原生、部分擴充、完整擴充及跨連線切換案例。依[驗收清單](agent-ui-verification-evidence.md#native-agentos-verification)驗證各工作區，涵蓋實際對話、執行、歷史紀錄、失敗處理與窄版操作。
+- [x] **UI-NATIVE.04　調整選用功能**　依[契約對照表](agentos-api-contract.md#native-agentos-api)處理舊補丁三個詳情端點及其餘擴充。確認未支援時隱藏專用入口，直接開啟舊連結時說明限制。權限不足或暫時失敗要保留原因，不能冒充未支援或無資料。
+- [x] **UI-NATIVE.05　建立回歸測試**　自動化原生、部分擴充、完整擴充及跨連線切換案例。依[驗收清單](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)驗證各工作區，涵蓋實際對話、執行、歷史紀錄、失敗處理與窄版操作。
 - [x] **UI-NATIVE.06　公開相容性說明**　在獨立前端 README 和相關文件提供最小啟動流程、版本與功能矩陣、所需權限、替代操作及常見錯誤。使用通用資料及截圖，保留 Agno 上游來源和 MIT 授權，避免要求安裝特定實驗專案。
 
 **完成條件**　每項都要有對應版本、驗收結果與證據。原生基線必須獨立通過，擴充環境成功或 Mock 測試均不能取代。未驗證功能明列限制。

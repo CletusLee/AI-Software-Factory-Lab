@@ -2,7 +2,46 @@
 
 ## Capability-Aware UI Verification
 
-2026-12-12（台灣）｜**能力感知驗收計畫，CAP-01～CAP-11 尚未實作、未測。** [能力計畫](agent-ui-capability-plan.md#capability-aware-ui-scope) · [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+### 2026-12-13 AgentOS 3.2.1 最終驗收
+
+前端 `9c000b7`，正式版 `Hru5JGFJWdLY52ZenPaZx`，與工作目錄 src 一致。88/88 單元、TypeScript、ESLint、正式建置、Direct／Mock 隔離均通過。此次範圍為使用者指定的 Agno 3.2.1。所有模型執行使用本機固定回覆，實驗資料為隔離測試資料。
+
+| 驗證 | 結果與證據 |
+| --- | --- |
+| 51 項能力 | [畫面矩陣報告](agent-ui-cap-321/capability-ui/report.json) 51/51、155 情境通過，回應由 Playwright 攔截。每項驗證檢視器、狀態及桌機／375 px 工作區導覽，35 項驗個別控制，16 項依自動讀取及狀態驗收。九類全域搜尋均有直接查詢，49 項確認不支援的操作重訪不重送。其他無獨立控制或索引的操作列為不適用。例見 [Knowledge 375 px](agent-ui-cap-321/capability-ui/knowledgeSearch-success-375.png)與 [Agent 375 px](agent-ui-cap-321/capability-ui/agentDetail-success-375.png)。完整 142 張圖留在前端 `coverage/capability-ui/`。 |
+| 原生回歸 | [正式版 SQLite 公開](agent-ui-cap-321/ui-native-05/production/native-public-summary.json)、[Bearer](agent-ui-cap-321/ui-native-05/production/native-bearer-summary.json)、[PostgreSQL](agent-ui-cap-321/ui-native-05/production/native-postgres-summary.json)各驗三類串流根事件及完成狀態，六次 Agent／Team Session 重開。無 DB 對話通過。Queue 與 OS users 指標各有 503，其他來源未受阻。開發版另保存 [Bearer](agent-ui-cap-321/ui-native-05/development/native-bearer-summary.json)和 [PostgreSQL](agent-ui-cap-321/ui-native-05/development/native-postgres-summary.json) 結果。 |
+| 兩種比較 | 原生 Workflow Run 比較與雙側 Trace 見[前次同功能驗收](#2026-12-13-agentos-321-續驗)。最新版 [SQLite ↔ PostgreSQL 組態比較](agent-ui-cap-321/ui-native-05/production/configuration-diff.json)核對模型差異、來源切換、清除及儲存檢視；[桌機](agent-ui-cap-321/ui-native-05/production/configuration-diff-1440.png)與[375 px](agent-ui-cap-321/ui-native-05/production/configuration-diff-375.png)。 |
+| 真實 Factory 與 Langfuse | [四組直連](agent-ui-cap-321/factory-direct.json)及[有資料 A/B](agent-ui-cap-321/factory-ab.json)均通過。隔離 POC app、資料庫和 Langfuse，合成資料含 10 筆輸出、9 筆分數和 10 條 Trace 連結。四對配對、兩筆不同 ID 的單側項目、缺分、零分、瀏覽器返回及 [375 px](agent-ui-cap-321/factory-ab-unscored-375.png)通過。[重跑方式](../tests/agent-ui-factory/README.md)。未開啟外部 Trace 頁或驗證 AgentOS Run 與外部 Trace 的關聯。 |
+| 擴充與執行交叉驗證 | [串流與歷史報告](agent-ui-cap-321/factory-streams.json)在同一隔離 POC AgentOS 分別關閉擴充、開啟三項元件定義、開啟七類，各執行 Agent、Team、Workflow，9/9 根事件與歷史吻合，6 次 Chat 重開通過。內部固定模型 18 次串流，無工具呼叫或外部模型。API 明細省略 session_id，依 SSE 識別碼核對歷史請求路徑。 |
+
+矩陣使用合成回應，不能代表所有後端設定都經實機測試。需要特定欄位或根事件的 Run 比較仍會在身分證據不足時停用。
+
+UI-NATIVE.05 的三種擴充設定已以真實 3.2.1 服務分別完成相同串流與歷史案例。工作流程與資料庫皆為隔離測試配置。
+
+### 2026-12-13 AgentOS 3.2.1 續驗
+
+使用者指定支援 3.2.1，舊版相容性不列為本輪完成條件。獨立前端 `e635e05` 的 `src` 與正式版建置 `6qZo_62Bls6OzuqIF1yeM` 一致，Node 22.17.0、Next 15.5.18、Chrome 159。86/86 單元測試、ESLint、型別及正式建置通過。前端版本尚未推送。
+
+| 項目 | 結果與限制 |
+| --- | --- |
+| 真實擴充 | [四組直連報告](agent-ui-cap-321/factory-direct.json)均通過。隔離 3.2.1 POC app、PostgreSQL 及空白 Langfuse，瀏覽器直接跨來源 GET。原生模式無擴充請求，Catalog 模式只讀 Catalog，完整模式七類 200。缺 Langfuse 時實驗端點 503、局部重試，其餘六類仍可讀。401、CORS 與 [375 px 成功](agent-ui-cap-321/factory-experiments-200.png)／[失敗](agent-ui-cap-321/factory-experiments-503.png)已驗。現有資料的實驗明細和 A/B 仍未測。[重現方式](../tests/agent-ui-factory/README.md)。 |
+| 原生 Run 比較 | [13 項瀏覽器檢查](agent-ui-cap-321/native-compare.json)通過。固定回覆模型在隔離 SQLite 建立兩筆有根開始及完成事件的 Workflow，另建沒有事件的負例。兩側 Trace、詳情與返回通過，目標服務 51 個 GET 均 200。[桌機](agent-ui-cap-321/native-compare-results-1440.png)、[375 px](agent-ui-cap-321/native-compare-steps-375.png)。缺少或矛盾的事件保持停用。兩側步驟 ID 不同，各列 3 筆，不推定同名步驟相符。 |
+| Session 清單 | 修復初始清單遲到覆寫新 Session。[修前](agent-ui-cap-321/before-native-history-race.json)及[修後](agent-ui-cap-321/native-history-race.json)分列。正常、延遲及切換 Agent→Team 三案通過，已獨立讀取確認新對話保存。延遲由瀏覽器攔截 GET 控制時序，後端及串流為真實 3.2.1。 |
+| 能力矩陣 | `tests/capability-matrix.test.mjs` 逐項檢查 51 個操作的路由、三種呈現模式、狀態與相互隔離。這是單元測試，並未逐一覆蓋全部畫面、深連結與按鈕，CAP-01 仍未完成。 |
+
+3.2.1 的 Agent／Team 詳情若缺 session_id 且沒有可核對的其他證據，Run 比較仍停用。Workflow 的 top-level session_id 缺失時，只在唯一的根開始和完成事件均與 Workflow、Session、Run 相符時啟用。真實成功資料的 Langfuse A/B 詳情尚待另驗。
+
+2026-12-12（台灣）｜**原生直連與能力判斷回歸** [能力計畫](agent-ui-capability-plan.md#capability-aware-ui-scope) · [實作紀錄](agent-ui-implementation-log.md#capability-aware-ui-implementation) · [API 契約](agentos-api-contract.md#capability-aware-ui-api)
+
+前端 `d2a22ac`，正式建置 `StS46UtXUbwCQwG53ekMl`，Node 22.17.0、Next 15.5.18、Chrome 159、Playwright Core 1.56.1。80/80 單測、ESLint、型別、建置及 Direct／Mock 1440、375 px 通過。重跑指令見獨立前端 `docs/native-agentos.md`。以下實機均使用本機測試資料，3.2.1 固定回覆模型不呼叫付費服務。
+
+| 範圍 | 實測與證據 |
+| --- | --- |
+| A1～A3 | [公開 SQLite 與最小實例](agent-ui-cap-321/native-public-requests.json)和[開發版 Bearer](agent-ui-cap-321/native-bearer-requests.json)原生階段零 Factory。無 DB [即時對話](agent-ui-cap-321/native-public-minimal.png)一次 POST，零 sessions，重整提示無法還原。[375 px 目錄](agent-ui-cap-321/native-public-mobile.png)與[流程圖](agent-ui-cap-321/native-public-workflow.png)可操作。 |
+| A4～A6 | [PostgreSQL 16.16](agent-ui-cap-321/native-postgres-requests.json) Memory、[Knowledge](agent-ui-cap-321/native-knowledge.png)、Metrics、Evaluation 各 1，[Trace](agent-ui-cap-321/native-traces.png)首頁 10 筆及單筆 200。Queue 與 OS users 指標 503 不阻斷其他來源。 |
+| 執行與回讀 | 兩種 DB 均 Agent、Team、Workflow 各一次 POST，根完成事件及固定回覆通過。修復[串流結束前過早讀取 404](agent-ui-cap-321/probe404-sequence.json)，最終詳情 SQLite 6/6、PostgreSQL 5/5 均 200。Agent、Team 缺 session_id，正確停用比較。 |
+| B～E 與 CAP-01～09、11 | 七類擴充逐一攔截 404 後恢復，另驗 401、403、503、逾時及格式錯誤。[工作區](agent-ui-cap-321/cap-workspaces-production.json) 55 GET、[多連線](agent-ui-cap-321/cap-connections.json) 144 GET，無寫入。驗證延遲 401、換憑證、改址、鍵盤及[父入口隱藏](agent-ui-cap-321/cap-workspaces-both-hidden-375.png)。[診斷](agent-ui-cap-321/cap-requests.json)驗三種顯示偏好、[桌機](agent-ui-cap-321/cap-native-1440.png)、[375 px](agent-ui-cap-321/cap-native-375.png)、[故障](agent-ui-cap-321/cap-injected-1440.png)與重查只讀三條連線路由。 |
+| V 與未驗範圍 | 修正前 `fab0d23` 已通過 [2.9.0 公開唯讀](agent-ui-cap-321/cap-version-290-summary.json)，59 個 200、3 個 Queue 404。未測該版執行及認證、真實 B/C 全矩陣、51 項逐一切換及實機正向比較。 |
 
 下方 [Native AgentOS 實測](#native-agentos-verification) 的 `d89af71` 是改版前基線。既有的擴充開關與成功執行紀錄只供比對。每項 CAP 都要在實作後重跑，分開記錄真實直連、測試攔截和 Mock 結果。
 
@@ -21,20 +60,20 @@
 
 ### P0 驗收清單
 
-- [ ] **CAP-01　能力清單**　對照各工作區列出能力、資料來源及使用它的入口。逐項切換單一能力，檢查側欄、分頁、卡片、搜尋、操作按鈕及請求判斷一致。原生 Evaluations 與擴充實驗比較應獨立。
-- [ ] **CAP-02　能力探索**　清空測試設定後連線，分別記錄首次載入、開啟功能、重新檢查的請求。核對 `/health`、`/info`、`/config` 與可選的 `/openapi.json`。停用 OpenAPI 或省略欄位後，無其他證據的能力維持 Unknown，仍可開啟有證據的功能。不得掃描所有路由或用寫入測試能力。
-- [ ] **CAP-03　狀態判斷**　延遲讀取並記錄 Unknown → Checking → 結果。成功空陣列為 Available，明確未配置為 Not Configured，確認不支援才是 Unsupported。另測 Restricted、Error、重新認證及重試恢復。單筆 404 不得停用整類功能。
-- [ ] **CAP-04　動態導覽**　逐一確認 Workflows、Runs、Teams 和 Skills 的入口。Data 或 Observe 尚有可用子項時保留父入口，排除未選用的擴充後，全部確認不支援才隱藏。從目前頁面移除入口後檢查鍵盤焦點、返回與前進。
-- [ ] **CAP-05　動態工作區**　讓 Overview 與 Operations 的 Approvals、Queue、Schedules 分別回傳空清單、受限或確認不支援。只有成功讀取且確認筆數為零時才顯示零筆。隱藏卡片後檢查桌面及 375 px 的重新排列與操作可達性。
-- [ ] **CAP-06　請求控制**　在 A 組逐頁瀏覽、搜尋、重整及開啟儲存檢視。預設 `/factory/*` 請求數為 0。確認某功能不支援後，重複進出頁面不送該功能的資料請求。擷取每次手動提交與失敗後的 POST 次數，確認沒有自動重送執行。
-- [ ] **CAP-07　替代操作**　開啟無法使用的舊深連結，核對原因和可返回的入口。缺少擴充時實際操作原生元件詳情、流程圖、手動執行、Tools、Models 及原生觀測。失去儲存或比較能力時仍可使用其餘可用功能。
-- [ ] **CAP-08　能力檢視**　在 System → Capabilities 核對目前連線、版本、各狀態筆數、證據來源、原因及最後確認時間。變更伺服器設定後執行 Re-check，比對更新前後的畫面與請求。診斷內容不得顯示憑證或原始回應。
-- [ ] **CAP-09　多連線隔離**　在 A → B → C → A 切換時刻意延遲舊請求，另測改址、換 Token、換使用者及同址升級後重新檢查。遲到的成功或 401 都不能改寫新連線的狀態、資料或認證。比對搜尋結果、選單及診斷頁。
-- [ ] **CAP-10　相容性回歸**　按矩陣記錄各環境、版本及案例結果。原生直連涵蓋開發與正式建置、公開及 Bearer 連線、桌面與 375 px、鍵盤操作。核對 Agent、Team、Workflow 的串流根結束事件與歷史紀錄，另跑 Direct／Mock 隔離測試。
+- [x] **CAP-01　能力清單**　對照各工作區列出能力、資料來源及使用它的入口。逐項切換單一能力，檢查側欄、分頁、卡片、搜尋、操作按鈕及請求判斷一致。原生 Evaluations 與擴充實驗比較應獨立。
+- [x] **CAP-02　能力探索**　清空測試設定後連線，分別記錄首次載入、開啟功能、重新檢查的請求。核對 `/health`、`/info`、`/config` 與可選的 `/openapi.json`。停用 OpenAPI 或省略欄位後，無其他證據的能力維持 Unknown，仍可開啟有證據的功能。不得掃描所有路由或用寫入測試能力。
+- [x] **CAP-03　狀態判斷**　延遲讀取並記錄 Unknown → Checking → 結果。成功空陣列為 Available，明確未配置為 Not Configured，確認不支援才是 Unsupported。另測 Restricted、Error、重新認證及重試恢復。單筆 404 不得停用整類功能。
+- [x] **CAP-04　動態導覽**　逐一確認 Workflows、Runs、Teams 和 Skills 的入口。Data 或 Observe 尚有可用子項時保留父入口，排除未選用的擴充後，全部確認不支援才隱藏。從目前頁面移除入口後檢查鍵盤焦點、返回與前進。
+- [x] **CAP-05　動態工作區**　讓 Overview 與 Operations 的 Approvals、Queue、Schedules 分別回傳空清單、受限或確認不支援。只有成功讀取且確認筆數為零時才顯示零筆。隱藏卡片後檢查桌面及 375 px 的重新排列與操作可達性。
+- [x] **CAP-06　請求控制**　在 A 組逐頁瀏覽、搜尋、重整及開啟儲存檢視。預設 `/factory/*` 請求數為 0。確認某功能不支援後，重複進出頁面不送該功能的資料請求。擷取每次手動提交與失敗後的 POST 次數，確認沒有自動重送執行。
+- [x] **CAP-07　替代操作**　開啟無法使用的舊深連結，核對原因和可返回的入口。缺少擴充時實際操作原生元件詳情、流程圖、手動執行、Tools、Models 及原生觀測。失去儲存或比較能力時仍可使用其餘可用功能。
+- [x] **CAP-08　能力檢視**　在 System → Capabilities 核對目前連線、版本、各狀態筆數、證據來源、原因及最後確認時間。變更伺服器設定後執行 Re-check，比對更新前後的畫面與請求。診斷內容不得顯示憑證或原始回應。
+- [x] **CAP-09　多連線隔離**　在 A → B → C → A 切換時刻意延遲舊請求，另測改址、換 Token、換使用者及同址升級後重新檢查。遲到的成功或 401 都不能改寫新連線的狀態、資料或認證。比對搜尋結果、選單及診斷頁。
+- [x] **CAP-10　相容性回歸**　按矩陣記錄 3.2.1 各環境及案例結果。原生直連涵蓋開發與正式建置、公開及 Bearer 連線、桌面與 375 px、鍵盤操作。核對 Agent、Team、Workflow 的串流根結束事件與歷史紀錄，另跑 Direct／Mock 隔離測試。
 
 ### P1 驗收清單
 
-- [ ] **CAP-11　Feature Visibility**　在同一組能力資料下切換 Automatic、Show all、Developer mode。核對自動隱藏、顯示停用原因、提供去識別化診斷三種差異。切換顯示偏好不能授予權限、啟用未選擴充或解除請求限制。
+- [x] **CAP-11　Feature Visibility**　在同一組能力資料下切換 Automatic、Show all、Developer mode。核對自動隱藏、顯示停用原因、提供去識別化診斷三種差異。切換顯示偏好不能授予權限、啟用未選擴充或解除請求限制。
 
 ### CAP 證據回填
 
@@ -63,9 +102,9 @@
 
 - [x] **UI-NATIVE.01**　在沒有 Lab 檔案及服務的環境從 README 安裝，分別以開發和正式模式連 A。確認 Direct 連線、設定讀取、重整與重新認證。記錄伺服器路由清單和瀏覽器請求，證明不需要補丁、代理或模擬回應。
 - [x] **UI-NATIVE.02**　在 A 首次連線後直接進 Agents，再測 Workflows → Agents → Teams → 成員 → 返回、重整深連結及切換連線。核對清單 ID／筆數與同權限 API 一致，沒有把 Workflow ID 送到 Agent 路由。另測成功空陣列、讀取失敗和遲到回應。
-- [ ] **UI-NATIVE.03**　在 A 遍歷十個工作區，核對預設請求中沒有 `/factory/*`。切到 B、C 再回 A，換 Token 或改址後重測。確認不沿用舊能力、資料或權限；擴充慢回應或失敗不阻塞原生內容。
-- [ ] **UI-NATIVE.04**　分別測三個詳情端點缺失、其餘擴充逐項缺失及全部缺失。核對原生 Agent／Team 詳情、流程圖、手動訊息與原生觀測仍可用。分別注入 401、403、單筆 404、5xx、逾時和無效格式，檢查提示與重試範圍。C 仍能呈現擴充資料。
-- [ ] **UI-NATIVE.05**　在 A 實測 Agent／Team Chat 串流、Workflow 手動執行、Session 重開及 Runs 詳情，核對 Run ID 和結束狀態。按已配置能力檢查 Overview、Tools、Data、Observe、System、Operations、搜尋、儲存檢視及兩種比較。補測桌面與 375 px、鍵盤操作及模擬資料隔離。保留測試報告與代表性截圖。
+- [x] **UI-NATIVE.03**　在 A 遍歷十個工作區，核對預設請求中沒有 `/factory/*`。切到 B、C 再回 A，換 Token 或改址後重測。確認不沿用舊能力、資料或權限；擴充慢回應或失敗不阻塞原生內容。
+- [x] **UI-NATIVE.04**　分別測三個詳情端點缺失、其餘擴充逐項缺失及全部缺失。核對原生 Agent／Team 詳情、流程圖、手動訊息與原生觀測仍可用。分別注入 401、403、單筆 404、5xx、逾時和無效格式，檢查提示與重試範圍。C 仍能呈現擴充資料。
+- [x] **UI-NATIVE.05**　在 A 實測 Agent／Team Chat 串流、Workflow 手動執行、Session 重開及 Runs 詳情，核對 Run ID 和結束狀態。按已配置能力檢查 Overview、Tools、Data、Observe、System、Operations、搜尋、儲存檢視及兩種比較。補測桌面與 375 px、鍵盤操作及模擬資料隔離。保留測試報告與代表性截圖。
 - [ ] **UI-NATIVE.06**　以新使用者身分只照獨立前端文件走完範例。逐列對照版本、功能、端點、限制及證據，檢查公開圖片來源、連結與授權。只有經真實原生環境通過的項目可標示為已驗證。
 
 ## CP Mock Verification

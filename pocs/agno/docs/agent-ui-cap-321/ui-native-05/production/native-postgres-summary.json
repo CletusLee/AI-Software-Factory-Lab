@@ -1,0 +1,73 @@
+{
+  "browser": "159.0.8154.58",
+  "scenario": "postgres",
+  "runs": [
+    {
+      "target": "postgres",
+      "path": "/workflows/{id}/runs",
+      "stream": [
+        "WorkflowStarted",
+        "WorkflowCompleted"
+      ],
+      "fixedReply": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED"
+    },
+    {
+      "target": "postgres",
+      "path": "/agents/{id}/runs",
+      "stream": [
+        "RunStarted",
+        "RunCompleted"
+      ],
+      "fixedReply": true,
+      "reopenedSession": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED",
+      "unverifiedComparisonDisabled": true
+    },
+    {
+      "target": "postgres",
+      "path": "/teams/{id}/runs",
+      "stream": [
+        "TeamRunStarted",
+        "TeamRunCompleted"
+      ],
+      "fixedReply": true,
+      "reopenedSession": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED",
+      "unverifiedComparisonDisabled": true
+    }
+  ],
+  "data": {
+    "/memories": 1,
+    "/knowledge/content": 1,
+    "/traces": 9,
+    "/metrics": 1,
+    "/eval-runs": 1
+  },
+  "checks": [
+    "Ten workspaces",
+    "375 px keyboard and width",
+    "Team member and return",
+    "Search",
+    "Operations",
+    "Configuration snapshots",
+    "Saved and restored Runs view",
+    "Bookmark after reauthentication"
+  ],
+  "service": {
+    "version": "3.2.1",
+    "anonymousConfig": 200,
+    "model": "Offline"
+  },
+  "nativeFactoryRequests": 0,
+  "primaryPosts": 3
+}

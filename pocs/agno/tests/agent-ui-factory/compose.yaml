@@ -1,0 +1,136 @@
+# Temporary, throwaway services. No existing databases, credentials or .env.
+x-agentos: &agentos
+  image: cletus/agno-agentos:3.2.1
+  command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7777", "--no-access-log"]
+  environment: &agent-env
+    DATABASE_URL: postgresql+psycopg://postgres:${CAP_DB_PASSWORD}@db:5432/postgres
+    MODEL_ID: offline
+    OPENAI_BASE_URL: http://127.0.0.1:1
+    AGNO_TELEMETRY: "false"
+    OS_SECURITY_KEY: ${CAP_TEST_TOKEN:?Use run.mjs}
+    PYTHONDONTWRITEBYTECODE: "1"
+  volumes:
+    - ../../app.py:/app/app.py:ro
+    - ../../native_workflows.py:/app/native_workflows.py:ro
+    - ../../integration/registry.py:/app/integration/registry.py:ro
+    - ../../deployment:/app/deployment:ro
+    - ../../../../definitions:/app/definitions:ro
+    - ../../../../scenarios:/app/scenarios:ro
+  depends_on:
+    db: { condition: service_healthy }
+  networks: [default, loopback]
+
+x-db: &db
+  image: postgres:16-alpine
+  environment:
+    POSTGRES_PASSWORD: ${CAP_DB_PASSWORD}
+  tmpfs: [/var/lib/postgresql/data]
+  healthcheck:
+    test: ["CMD", "pg_isready", "-U", "postgres"]
+    interval: 2s
+    retries: 20
+
+services:
+  db: *db
+  agent:
+    <<: *agentos
+    ports: ["127.0.0.1:7846:7777"]
+    environment:
+      <<: *agent-env
+      LANGFUSE_PUBLIC_KEY: pk-lf-${CAP_PUBLIC}
+      LANGFUSE_SECRET_KEY: sk-lf-${CAP_SECRET}
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_BASE_URL: http://langfuse:3000
+      LANGFUSE_TRACING_ENABLED: "false"
+  no-langfuse:
+    <<: *agentos
+    ports: ["127.0.0.1:7847:7777"]
+    environment:
+      <<: *agent-env
+      AGENTOS_DB_SCHEMA: no_langfuse
+  lfdb: *db
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    environment:
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CAP_DB_PASSWORD}
+    tmpfs: [/var/lib/clickhouse, /var/log/clickhouse-server]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      retries: 30
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs: [/data]
+  langfuse:
+    image: langfuse/langfuse:3
+    environment: &langfuse-env
+      TELEMETRY_ENABLED: "false"
+      DATABASE_URL: postgresql://postgres:${CAP_DB_PASSWORD}@lfdb:5432/postgres
+      SALT: ${CAP_SALT}
+      ENCRYPTION_KEY: ${CAP_ENCRYPTION}
+      NEXTAUTH_URL: http://langfuse:3000
+      NEXTAUTH_SECRET: ${CAP_SESSION}
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CAP_DB_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: experiments
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: temporary
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${CAP_DB_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://storage:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_INIT_ORG_ID: cap-local
+      LANGFUSE_INIT_ORG_NAME: Compatibility
+      LANGFUSE_INIT_PROJECT_ID: cap-check
+      LANGFUSE_INIT_PROJECT_NAME: Browser
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-${CAP_PUBLIC}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-${CAP_SECRET}
+      LANGFUSE_INIT_USER_EMAIL: local@example.invalid
+      LANGFUSE_INIT_USER_NAME: Tester
+      LANGFUSE_INIT_USER_PASSWORD: ${CAP_PASS}
+    depends_on:
+      lfdb: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      cache: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://langfuse:3000/api/public/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 4s
+      retries: 35
+  storage:
+    profiles: [experiments]
+    image: pgsty/silo:RELEASE.2026-11-09T00-00-00Z
+    command: server /data
+    tmpfs: [/data]
+    environment:
+      MINIO_ROOT_USER: temporary
+      MINIO_ROOT_PASSWORD: ${CAP_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 2s
+      retries: 30
+  bucket:
+    profiles: [experiments]
+    image: pgsty/silo:RELEASE.2026-11-09T00-00-00Z
+    environment:
+      MC_HOST_local: http://temporary:${CAP_DB_PASSWORD}@storage:9000
+    depends_on:
+      storage: { condition: service_healthy }
+    entrypoint: ["mcli", "mb", "local/experiments", "--ignore-existing"]
+  worker:
+    profiles: [experiments]
+    image: langfuse/langfuse-worker:3
+    environment: *langfuse-env
+    depends_on:
+      langfuse: { condition: service_healthy }
+      bucket: { condition: service_completed_successfully }
+
+networks:
+  default: { internal: true }
+  loopback: {}

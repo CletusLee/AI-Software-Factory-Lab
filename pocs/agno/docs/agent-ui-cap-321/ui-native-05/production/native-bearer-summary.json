@@ -1,0 +1,89 @@
+{
+  "browser": "159.0.8154.58",
+  "scenario": "bearer",
+  "runs": [
+    {
+      "target": "bearer",
+      "path": "/workflows/{id}/runs",
+      "stream": [
+        "WorkflowStarted",
+        "WorkflowCompleted"
+      ],
+      "fixedReply": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED"
+    },
+    {
+      "target": "bearer",
+      "path": "/agents/{id}/runs",
+      "stream": [
+        "RunStarted",
+        "RunCompleted"
+      ],
+      "fixedReply": true,
+      "reopenedSession": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED",
+      "unverifiedComparisonDisabled": true
+    },
+    {
+      "target": "bearer",
+      "path": "/teams/{id}/runs",
+      "stream": [
+        "TeamRunStarted",
+        "TeamRunCompleted"
+      ],
+      "fixedReply": true,
+      "reopenedSession": true,
+      "componentMatches": true,
+      "historyRunMatches": true,
+      "sessionIdInDetail": false,
+      "persistedStatus": "COMPLETED",
+      "unverifiedComparisonDisabled": true
+    },
+    {
+      "target": "minimal",
+      "path": "/agents/{id}/runs",
+      "stream": [
+        "RunStarted",
+        "RunCompleted"
+      ],
+      "fixedReply": true
+    }
+  ],
+  "data": {
+    "/memories": 0,
+    "/traces": 0,
+    "/metrics": 1,
+    "/eval-runs": 0
+  },
+  "checks": [
+    "Ten workspaces",
+    "375 px keyboard and width",
+    "Team member and return",
+    "Search",
+    "Operations",
+    "Configuration snapshots",
+    "Saved and restored Runs view",
+    "Bookmark after reauthentication",
+    "Empty Teams",
+    "Live Chat without storage",
+    "No session reads without storage"
+  ],
+  "service": {
+    "version": "3.2.1",
+    "anonymousConfig": 401,
+    "model": "Offline"
+  },
+  "minimal": {
+    "version": "3.2.1",
+    "anonymousConfig": 200,
+    "model": "Offline"
+  },
+  "nativeFactoryRequests": 0,
+  "primaryPosts": 3
+}

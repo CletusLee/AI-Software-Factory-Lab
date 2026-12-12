@@ -1,0 +1,52 @@
+{
+  "build": "Hru5JGFJWdLY52ZenPaZx",
+  "checkedAt": "2026-12-12T23:16:33.623Z",
+  "browser": "159.0.8154.58",
+  "probes": {
+    "version": "3.2.1",
+    "cors": 200,
+    "unauthenticatedConfig": 401,
+    "unauthenticatedExperiments": 401,
+    "experiments": 2,
+    "sdk": "4.18.0",
+    "counts": {
+      "sides": [
+        5,
+        5
+      ],
+      "distinctItems": 6,
+      "outputs": 10,
+      "scores": 9,
+      "traces": 10
+    }
+  },
+  "requests": {
+    "Synthetic A and B": {
+      "GET /health 200": 1,
+      "GET /info 200": 1,
+      "GET /config 200": 3,
+      "GET /agents 200": 1,
+      "GET /agents/{id} 200": 8,
+      "GET /teams 200": 1,
+      "GET /teams/{id} 200": 1,
+      "GET /workflows 200": 1,
+      "GET /workflows/{id} 200": 1,
+      "GET /sessions 200": 3,
+      "GET /traces 200": 1,
+      "GET /trace_session_stats 200": 1,
+      "GET /eval-runs 200": 2,
+      "GET /factory/experiments/runs 200": 2,
+      "GET /factory/experiments/runs/{dataset}/{run} 200": 7
+    }
+  },
+  "checks": [
+    "AgentOS 3.2.1 and CORS verified",
+    "AgentOS returned both details, 10 outputs, 9 scores and 10 trace links",
+    "UI verifies 4 paired cases, 2 distinct one-sided IDs, 3 numeric pairs and 1 missing score",
+    "Browser Back restores the selected A/B pair, case and filter",
+    "375px displays missing scores and one-sided items without horizontal page overflow",
+    "Removing and restoring variant B clears stale output, then restores the pair",
+    "Experiments only, read-only AgentOS requests"
+  ],
+  "cleaned": true
+}

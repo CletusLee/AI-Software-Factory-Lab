@@ -1,0 +1,3629 @@
+{
+  "scope": "Playwright intercepted responses, no live AgentOS",
+  "retested": [
+    "scheduleHistory",
+    "agentDetail",
+    "teamDetail"
+  ],
+  "checks": 155,
+  "totals": {
+    "pass": 51,
+    "fail": 0,
+    "blocked": 0
+  },
+  "results": {
+    "agentDetail": {
+      "title": "Agent details",
+      "path": "/agents/{agent_id}",
+      "workspace": "Agents · Tools",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=agents&factory_kind=agent&factory_id=qa-agent",
+      "action": "Select agent",
+      "screenshots": "agentDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "siblingSearch": "visible",
+          "toolRequests": 1,
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "siblingSearch": "visible",
+          "toolRequests": 1,
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "siblingSearch": "visible",
+          "toolRequests": 0,
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "factoryAgents": {
+      "title": "Agent definitions",
+      "path": "/factory/agents/{id}",
+      "workspace": "Agents",
+      "fallback": "Use native agent details.",
+      "method": "GET",
+      "extension": "agents",
+      "entry": "/?view=agents&factory_kind=agent&factory_id=qa-agent",
+      "action": "Select agent",
+      "screenshots": "agentDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "teamDetail": {
+      "title": "Team details",
+      "path": "/teams/{team_id}",
+      "workspace": "Agents · Tools",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=agents&factory_kind=team&factory_id=qa-team",
+      "action": "Select team",
+      "screenshots": "teamDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "siblingSearch": "visible",
+          "toolRequests": 1,
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "siblingSearch": "visible",
+          "toolRequests": 1,
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "siblingSearch": "visible",
+          "toolRequests": 0,
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "factoryTeams": {
+      "title": "Team definitions",
+      "path": "/factory/teams/{id}",
+      "workspace": "Agents",
+      "fallback": "Use native team details.",
+      "method": "GET",
+      "extension": "teams",
+      "entry": "/?view=agents&factory_kind=team&factory_id=qa-team",
+      "action": "Select team",
+      "screenshots": "teamDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "widths": [
+            1440,
+            375
+          ],
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "health": {
+      "title": "Health",
+      "path": "/health",
+      "workspace": "Overview · System",
+      "fallback": "Check connection settings.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=management",
+      "action": "Open deployment and management route checks",
+      "screenshots": "health-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "info": {
+      "title": "Deployment",
+      "path": "/info",
+      "workspace": "Overview · System",
+      "fallback": "Check the AgentOS version.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=management",
+      "action": "Open deployment and management route checks",
+      "screenshots": "health-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "config": {
+      "title": "Configuration",
+      "path": "/config",
+      "workspace": "Connections",
+      "fallback": "Check authentication and CORS.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=management",
+      "action": "Open deployment and management route checks",
+      "screenshots": "health-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "agents": {
+      "title": "Agents",
+      "path": "/agents",
+      "workspace": "Chat · Agents · Tools",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=agents&factory_kind=agent&factory_id=qa-agent",
+      "action": "Open agent directory",
+      "screenshots": "agents-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "teams": {
+      "title": "Teams",
+      "path": "/teams",
+      "workspace": "Chat · Agents · Tools",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=agents&factory_kind=team&factory_id=qa-team",
+      "action": "Open team directory",
+      "screenshots": "teams-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "workflows": {
+      "title": "Workflows",
+      "path": "/workflows",
+      "workspace": "Workflows",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Open workflow directory",
+      "screenshots": "workflows-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": false,
+            "1440": false,
+            "search": false,
+            "expected": false,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "workflowDetail": {
+      "title": "Workflow graph",
+      "path": "/workflows/{workflow_id}",
+      "workspace": "Workflows",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Open workflow graph",
+      "screenshots": "workflowDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "agentRun": {
+      "title": "Agent run",
+      "path": "/agents/{agent_id}/runs",
+      "workspace": "Chat",
+      "fallback": "Open the component details without starting a run.",
+      "method": "POST",
+      "entry": "/?view=chat&agent=qa-agent",
+      "action": "Send agent message",
+      "screenshots": "agentRun-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "teamRun": {
+      "title": "Team run",
+      "path": "/teams/{team_id}/runs",
+      "workspace": "Chat",
+      "fallback": "Open the component details without starting a run.",
+      "method": "POST",
+      "entry": "/?view=chat&team=qa-team",
+      "action": "Send team message",
+      "screenshots": "teamRun-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "workflowRun": {
+      "title": "Workflow run",
+      "path": "/workflows/{workflow_id}/runs",
+      "workspace": "Workflows",
+      "fallback": "Open the component details without starting a run.",
+      "method": "POST",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Run once",
+      "screenshots": "workflowRun-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "path": "/sessions",
+      "workspace": "Overview · Chat · Runs",
+      "fallback": "Select a configured session database or use live chat.",
+      "method": "GET",
+      "entry": "/?view=runs&session_type=workflow&component_id=qa-workflow&db_id=sample&session_id=qa-session&run_id=qa-run",
+      "action": "Open session list",
+      "screenshots": "sessions-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 3,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 3,
+          "control": "hidden",
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 3,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "history": {
+      "title": "Run history",
+      "path": "/sessions/{session_id}/runs",
+      "workspace": "Chat · Workflows · Runs",
+      "fallback": "Select a configured session database or use live chat.",
+      "method": "GET",
+      "entry": "/?view=runs&session_type=workflow&component_id=qa-workflow&db_id=sample&session_id=qa-session&run_id=qa-run",
+      "action": "Open session history",
+      "screenshots": "history-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "previews": {
+      "title": "Run previews",
+      "path": "/sessions/{session_id}/run-previews",
+      "workspace": "Overview · Operations",
+      "fallback": "Select a configured session database or use live chat.",
+      "method": "GET",
+      "entry": "/?view=overview&overview_db=sample",
+      "action": "Open session previews",
+      "screenshots": "previews-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "runDetail": {
+      "title": "Run details",
+      "path": "/sessions/{session_id}/runs/{run_id}",
+      "workspace": "Runs · Workflows",
+      "fallback": "Select a configured session database or use live chat.",
+      "method": "GET",
+      "entry": "/?view=runs&session_type=workflow&component_id=qa-workflow&db_id=sample&session_id=qa-session&run_id=qa-run",
+      "action": "Inspect session and run",
+      "screenshots": "runDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "hidden",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "compare": {
+      "title": "Run comparison",
+      "path": "Run identity",
+      "workspace": "Runs",
+      "fallback": "Choose two runs with complete, matching component and session identities.",
+      "method": "Local",
+      "entry": "/?view=runs&session_type=workflow&component_id=qa-workflow&db_id=sample&session_id=qa-session&run_id=qa-run",
+      "action": "Compare runs",
+      "screenshots": "compare-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "requests": 0,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unverified": {
+          "result": "pass",
+          "requests": 0,
+          "control": "disabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unknown",
+          "status": "Unknown"
+        }
+      },
+      "result": "pass"
+    },
+    "compactions": {
+      "title": "Compactions",
+      "path": "/sessions/{session_id}/compactions",
+      "workspace": "Runs",
+      "fallback": "Select a configured session database or use live chat.",
+      "method": "GET",
+      "entry": "/?view=runs&session_type=workflow&component_id=qa-workflow&db_id=sample&session_id=qa-session&run_id=qa-run",
+      "action": "Inspect session and run",
+      "screenshots": "runDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "models": {
+      "title": "Models",
+      "path": "/models",
+      "workspace": "Tools · System",
+      "fallback": "Check component models or configuration.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=integrations",
+      "action": "Read fallback models and open Tools",
+      "screenshots": "models-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 2,
+          "control": "automatic read",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 2,
+          "control": "automatic read",
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "configured": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        },
+        "configOnly": {
+          "result": "pass",
+          "requests": 0,
+          "control": "automatic read",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unknown",
+          "status": "Unknown"
+        }
+      },
+      "result": "pass"
+    },
+    "memories": {
+      "title": "Memory",
+      "path": "/memories",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=memory&db_id=sample",
+      "action": "Open view",
+      "screenshots": "memories-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "learnings": {
+      "title": "Learnings",
+      "path": "/learnings",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=learnings&db_id=sample",
+      "action": "Open view",
+      "screenshots": "learnings-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "knowledge": {
+      "title": "Knowledge",
+      "path": "/knowledge/config",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=knowledge&db_id=sample&knowledge_view=configuration",
+      "action": "Open view",
+      "screenshots": "knowledge-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "knowledgeContent": {
+      "title": "Knowledge content",
+      "path": "/knowledge/content",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=knowledge&db_id=sample&knowledge_view=content",
+      "action": "Open view",
+      "screenshots": "knowledgeContent-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "knowledgeSearch": {
+      "title": "Knowledge search",
+      "path": "/knowledge/search",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "POST",
+      "entry": "/?view=data&data_type=knowledge&db_id=sample&knowledge_view=search",
+      "action": "Search knowledge",
+      "screenshots": "knowledgeSearch-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        },
+        "invalid": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Error",
+          "status": "Error"
+        }
+      },
+      "result": "pass"
+    },
+    "files": {
+      "title": "File entries",
+      "path": "/filesystem/entries",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=filesystem",
+      "action": "Browse, list and search files",
+      "screenshots": "files-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "fileList": {
+      "title": "File list",
+      "path": "/filesystem/files",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=filesystem",
+      "action": "Browse, list and search files",
+      "screenshots": "files-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "fileContent": {
+      "title": "File contents",
+      "path": "/filesystem/content",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=filesystem",
+      "action": "Preview file",
+      "screenshots": "fileContent-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "fileSearch": {
+      "title": "File search",
+      "path": "/filesystem/search",
+      "workspace": "Data",
+      "fallback": "Check the database and other Data sources.",
+      "method": "GET",
+      "entry": "/?view=data&data_type=filesystem",
+      "action": "Browse, list and search files",
+      "screenshots": "files-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "traces": {
+      "title": "Traces",
+      "path": "/traces",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=traces&db_id=sample",
+      "action": "Open traces",
+      "screenshots": "traces-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "traceStats": {
+      "title": "Trace statistics",
+      "path": "/trace_session_stats",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=traces&db_id=sample",
+      "action": "Open session statistics",
+      "screenshots": "traceStats-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "traceDetail": {
+      "title": "Trace details",
+      "path": "/traces/{trace_id}",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=traces&db_id=sample&trace_id=qa-trace",
+      "action": "Inspect trace",
+      "screenshots": "traceDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "disabled",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "metrics": {
+      "title": "Metrics",
+      "path": "/metrics",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=metrics&db_id=sample",
+      "action": "Open daily metrics",
+      "screenshots": "metrics-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "osMetrics": {
+      "title": "OS metrics",
+      "path": "/os/metrics/{metric}",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=metrics&db_id=sample",
+      "action": "Open OS metrics",
+      "screenshots": "osMetrics-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 6,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 6,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 6,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Error",
+          "status": "Error"
+        }
+      },
+      "result": "pass"
+    },
+    "evaluations": {
+      "title": "Evaluations",
+      "path": "/eval-runs",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=evals&db_id=sample&eval_source=native",
+      "action": "Open view",
+      "screenshots": "evaluations-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "evaluationDetail": {
+      "title": "Evaluation details",
+      "path": "/eval-runs/{eval_run_id}",
+      "workspace": "Observe",
+      "fallback": "Inspect the original run in Runs.",
+      "method": "GET",
+      "entry": "/?view=observability&observability_view=evals&db_id=sample&eval_source=native&eval_run_id=qa-evaluation",
+      "action": "Inspect evaluation",
+      "screenshots": "evaluationDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "approvals": {
+      "title": "Approvals",
+      "path": "/approvals",
+      "workspace": "Overview · Operations · System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=approvals",
+      "action": "Open operational lists",
+      "screenshots": "approvals-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "schedules": {
+      "title": "Schedules",
+      "path": "/schedules",
+      "workspace": "Overview · Operations · System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=approvals",
+      "action": "Open operational lists",
+      "screenshots": "approvals-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "scheduleHistory": {
+      "title": "Schedule history",
+      "path": "/schedules/{schedule_id}/runs",
+      "workspace": "Operations · System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=schedules",
+      "action": "View history",
+      "screenshots": "scheduleHistory-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "queue": {
+      "title": "Durable Queue statistics",
+      "path": "/queue/stats",
+      "workspace": "Overview · Operations · System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=approvals",
+      "action": "Open operational lists",
+      "screenshots": "approvals-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "jobs": {
+      "title": "Queue jobs",
+      "path": "/queue/jobs",
+      "workspace": "Operations · System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=approvals",
+      "action": "Open operational lists",
+      "screenshots": "approvals-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "registry": {
+      "title": "Registry",
+      "path": "/registry",
+      "workspace": "System",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=approvals",
+      "action": "Open operational lists",
+      "screenshots": "approvals-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "components": {
+      "title": "Components",
+      "path": "/components",
+      "workspace": "System",
+      "fallback": "Check the registered components in System.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=management",
+      "action": "Open deployment and management route checks",
+      "screenshots": "health-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "serviceAccounts": {
+      "title": "Service accounts",
+      "path": "/service-accounts",
+      "workspace": "System",
+      "fallback": "Check other operational sources or contact the operator.",
+      "method": "GET",
+      "entry": "/?view=system&system_section=management",
+      "action": "Open deployment and management route checks",
+      "screenshots": "health-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "factoryWorkflows": {
+      "title": "Workflow definitions",
+      "path": "/factory/workflows/{id}",
+      "workspace": "Workflows",
+      "fallback": "Use the native graph.",
+      "method": "GET",
+      "extension": "workflows",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Open workflow graph",
+      "screenshots": "workflowDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 2,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "revision": {
+      "title": "Definition revision",
+      "path": "/factory/revision",
+      "workspace": "Overview · System · Workflows",
+      "fallback": "Use the AgentOS version.",
+      "method": "GET",
+      "extension": "revision",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Open workflow graph",
+      "screenshots": "workflowDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "catalog": {
+      "title": "Skills",
+      "path": "/factory/catalog",
+      "workspace": "Tools",
+      "fallback": "Inspect tools and models.",
+      "method": "GET",
+      "extension": "catalog",
+      "entry": "/?view=tools&catalog=skills",
+      "action": "Open skills",
+      "screenshots": "catalog-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "visible",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "hidden",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "hidden",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "work-items": {
+      "title": "Work items",
+      "path": "/factory/work-items",
+      "workspace": "Workflows",
+      "fallback": "Enter a manual message.",
+      "method": "GET",
+      "extension": "work-items",
+      "entry": "/?view=workflows&factory_kind=workflow&factory_id=qa-workflow",
+      "action": "Open launcher",
+      "screenshots": "work-items-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "disabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "experiments": {
+      "title": "Langfuse A/B",
+      "path": "/factory/experiments/runs",
+      "workspace": "Observe",
+      "fallback": "Use native Evaluations.",
+      "method": "GET",
+      "extension": "experiments",
+      "entry": "/?view=observability&observability_view=evals&db_id=sample&eval_source=experiments",
+      "action": "Open view",
+      "screenshots": "experiments-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "enabled",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "hidden",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    },
+    "experimentDetail": {
+      "title": "Experiment details",
+      "path": "/factory/experiments/runs/{dataset}/{run}",
+      "workspace": "Observe",
+      "fallback": "Inspect the experiment list.",
+      "method": "GET",
+      "extension": "experiments",
+      "entry": "/?view=observability&observability_view=evals&db_id=sample&eval_source=experiments&experiment_a=qa-experiment",
+      "action": "Inspect experiment A",
+      "screenshots": "experimentDetail-{success,unsupported}-{1440,375}.png",
+      "scenarios": {
+        "success": {
+          "result": "pass",
+          "http": 200,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Available",
+          "status": "Available"
+        },
+        "restricted": {
+          "result": "pass",
+          "http": 403,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Restricted",
+          "status": "Restricted"
+        },
+        "unsupported": {
+          "result": "pass",
+          "http": 501,
+          "requests": 1,
+          "control": "automatic read",
+          "search": "not applicable",
+          "widths": [
+            1440,
+            375
+          ],
+          "workspace": {
+            "375": true,
+            "1440": true,
+            "search": true,
+            "expected": true,
+            "ok": true
+          },
+          "expected": "Unsupported",
+          "status": "Unsupported",
+          "replays": 0
+        }
+      },
+      "result": "pass"
+    }
+  }
+}
