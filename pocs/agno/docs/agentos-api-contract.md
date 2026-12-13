@@ -1,5 +1,62 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+## Provider API
+
+2026-12-13（台灣）｜**Provider 契約已實作於獨立前端 `agent-ui-delivery`（`src/providers/` 與 `src/app/api/providers/`）並完成單元、伺服器路由與隔離瀏覽器驗證。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [驗收證據](agent-ui-verification-evidence.md#provider-verification)
+
+**契約範圍**　Provider 讀取介面（`MetadataProvider`）位於獨立前端 `src/providers/`，不代表 AgentOS 必須提供同名 HTTP 路由。選用 UI Server 路由位於 `src/app/api/providers/{langfuse,work-items,manifest}`，供保管第三方密鑰時使用。沿用 [CAP 判定](#capability-aware-ui-api) 和[原生 API](#native-agentos-api)，不新增 AgentOS 寫入、探測、回呼或部署要求。
+
+### PROV-01、PROV-02　操作、結果與證據
+
+| 項目 | 擬定契約 |
+| --- | --- |
+| 操作 | `getCapabilities(scope)` 回傳此來源可描述的操作；`read(operation, scope, input, signal)` 按需讀取。宣告不代表有權限或已成功讀取。原生 Chat、Run、取消及其他寫入沿用原客戶端，不委派給 Metadata Provider。 |
+| 範圍 | `scope` 包含連線 ID、正規化目標、部署與專案綁定、使用者及憑證版本。按操作加 DB、元件類型、元件 ID、資源 ID 及資料版本。憑證值不作為索引。 |
+| 結果 | 每個來源分別提供 `status`、`data`、`sourceKind`、`providerId`、`coverage`、`checkedAt`、`reason`、`retryable`。混合結果按欄位或區塊保留來源。時間採 UTC，原因使用安全的固定代碼。 |
+| 來源 | `native` 原生、`derived` 推導、`manifest` 設計快照、`provider` 指定整合、`legacy-extension` 舊擴充。沿用 CAP 七態，另以 `coverage` 表達 complete、partial 或 unknown。使用者未啟用不等於 Unsupported。 |
+| 合併 | 原生資料決定可見元件、執行時設定、執行權限及歷史。設計欄位另列，僅使用該連線明選的來源。推導結果保留依據，不覆蓋原始欄位。衝突時分列來源與差異，不以最後回應覆寫。 |
+
+反向引用僅在相同授權範圍以元件類型及穩定 ID 比對。名稱相同不能確認引用。若清單截斷、詳情受限、步驟無法解析或 ID 缺漏，顯示已確認項目與限制。僅在覆蓋完整且無匹配時顯示「目前可見範圍內無引用」。
+
+### PROV-03、PROV-06～PROV-10　七類舊來源與替代契約
+
+PROV-03 保留舊路徑，PROV-06 定義快照，PROV-07 處理工單，PROV-08 處理實驗。PROV-09 的移轉指南須逐項標明資料差異和回退方式。PROV-10 的其他來源沿用同一份讀取契約。
+
+| 舊 GET 路徑 | 原生或推導可提供 | 額外資料來源與限制 |
+| --- | --- | --- |
+| `/factory/agents/{id}` | 模型、工具、可見的執行時指令 | Manifest 提供分組、設計輸入輸出、Skills。不得從執行時文字推定原始 Prompt。 |
+| `/factory/teams/{id}` | 可見成員、執行模式 | Manifest 補充成員角色與設計說明。 |
+| `/factory/workflows/{id}` | 可解析步驟、流程圖、可確認的引用 | Manifest 補充設計樹，不能冒充實際執行結果。 |
+| `/factory/revision` | 原生版本只描述服務與框架 | Manifest 提供定義版本，另核對部署證據。 |
+| `/factory/catalog` | 已公開的工具與技能資訊 | Manifest 或 Skills Provider 提供明確列出的技能和關聯。 |
+| `/factory/work-items` | 原生手動訊息 | Work Item Provider 提供工單 ID、標題、情境及摘要。選取不觸發執行，不假定支援自訂標頭。 |
+| `/factory/experiments/runs` 及 `/{dataset}/{run}` 明細 | 原生觀測和歷史各自可用 | Langfuse Provider 限指定專案的資料集、實驗、案例與分數。僅以可核對的識別值建立關聯。 |
+
+### PROV-06　Manifest v1 草案
+
+```json
+{
+  "schema_version": "1.0",
+  "deployment_id": "demo-local",
+  "revision": "defs-42",
+  "generated_at": "2026-12-13T00:00:00Z",
+  "target": { "os_id": "example-os", "agno_version": "3.2.1" },
+  "agents": [{ "id": "writer", "group": "Editorial", "skills": ["summary"] }],
+  "teams": [],
+  "workflows": [],
+  "skills": [{ "id": "summary", "description": "Summarize an article" }]
+}
+```
+
+- 必填 `schema_version`、`deployment_id`、`revision`、`generated_at`。其餘集合可省略，省略表示未提供，空陣列只表示該快照的空集合。集合內 ID 必須唯一，引用須帶有可判別的類型。未知主版本、無效欄位、超限檔案或重複 ID 拒絕匯入，回報欄位位置且不取代有效快照。內容視為資料，不執行腳本、不自動追蹤內嵌網址。
+- 以使用者或管理員明確綁定的部署為準。部署或專案不符時拒絕合併。**Matched** 須由可信的部署紀錄確認同一部署與定義版本。**Outdated** 表示已確認版本不同，只能分開檢視。**Unverified** 表示缺乏可核對證據，只可標示為未驗證的設計參考。**Missing** 表示沒有快照。單靠名稱、時間、`os_id` 或 Agno 版號皆不足以證明版本相符。
+
+### PROV-04、PROV-05　信任邊界
+
+- 原生 Token 僅傳給已確認的 AgentOS 目標。第三方金鑰留在伺服器端。選用的 UI Server API 必須獨立認證並逐請求核對使用者、專案、操作與資源權限。瀏覽器提供的連線 ID 不是授權證明。僅允許已配置的目標與路徑，不接受任意檔案路徑、任意轉送或跨來源重新導向。
+- 原生資源受限時不得以快照、快取或其他 Provider 補出受限內容。第三方 401 僅影響該整合，舊擴充共用 AgentOS 認證時沿用 CAP 的相符版本撤銷規則。403、404、逾時與格式錯誤均按來源及操作處理，不自動切換帳號、來源或重送執行。
+- 切換連線、改址、重新授權、更新或移除來源時取消未完成讀取，捨棄遲到結果，使相關快取、索引與推導失效。診斷只留去識別化的證據，不保留密鑰、完整 Manifest、Prompt、原始工單或實驗內容。
+
 ## Capability-Aware UI API
 
 2026-12-13 最終版 `9c000b7` 以 3.2.1 完成原生、七類擴充與合成 Langfuse A/B 的直連驗收。[驗收證據](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)區分真實服務及攔截測試。Knowledge 搜尋的 POST 分頁經驗證後才標示 Available，診斷不保存查詢內容。Models 優先採可讀的 `config.available_models`，缺欄位時才讀 `/models`；兩條來源獨立判斷。

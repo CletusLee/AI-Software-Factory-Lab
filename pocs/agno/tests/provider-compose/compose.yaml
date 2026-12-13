@@ -1,0 +1,201 @@
+# Temporary throwaway Compose stack for PROV-05 (bidirectional independence & 3.2.1/2.9.0) + PROV-08 (live Langfuse v3).
+# Uses only local cached images and tmpfs; zero persistent volumes or .env modifications.
+x-native-env: &native-env
+  DATABASE_URL: postgresql+psycopg://postgres:${CAP_DB_PASSWORD}@db:5432/postgres
+  MODEL_ID: fixed-reply
+  OPENAI_API_KEY: ${CAP_MODEL_KEY}
+  OPENAI_BASE_URL: http://reply:8080/v1
+  AGNO_TELEMETRY: "false"
+  OS_SECURITY_KEY: ${CAP_TEST_TOKEN:?Use verify.mjs}
+  CORS_ORIGIN: http://127.0.0.1:3000
+  PYTHONDONTWRITEBYTECODE: "1"
+
+services:
+  reply:
+    image: cletus/agno-agentos:3.2.1
+    command: ["uvicorn", "fixed_reply:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      CAP_MODEL_KEY: ${CAP_MODEL_KEY}
+    volumes:
+      - ../agent-ui-factory/fixed_reply.py:/app/fixed_reply.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 2s
+      retries: 25
+    networks: [default]
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${CAP_DB_PASSWORD}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 25
+    networks: [default]
+
+  native-321:
+    image: cletus/agno-agentos:3.2.1
+    command: ["uvicorn", "native_app:app", "--host", "0.0.0.0", "--port", "7777", "--no-access-log"]
+    ports: ["127.0.0.1:7856:7777"]
+    environment:
+      <<: *native-env
+      AGENTOS_ID: native-321
+      AGENTOS_VERSION: 3.2.1
+      AGENTOS_DB_SCHEMA: native321
+    volumes:
+      - ./native_app.py:/app/native_app.py:ro
+    depends_on:
+      db: { condition: service_healthy }
+      reply: { condition: service_healthy }
+    networks: [default, loopback]
+
+  factory-321:
+    image: cletus/agno-agentos:3.2.1
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7777", "--no-access-log"]
+    ports: ["127.0.0.1:7857:7777"]
+    environment:
+      <<: *native-env
+      AGENTOS_DB_SCHEMA: factory321
+      LANGFUSE_PUBLIC_KEY: pk-lf-${CAP_PUBLIC}
+      LANGFUSE_SECRET_KEY: sk-lf-${CAP_SECRET}
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_BASE_URL: http://langfuse:3000
+      LANGFUSE_TRACING_ENABLED: "false"
+    volumes:
+      - ../../app.py:/app/app.py:ro
+      - ../../native_workflows.py:/app/native_workflows.py:ro
+      - ../../integration/registry.py:/app/integration/registry.py:ro
+      - ../../deployment:/app/deployment:ro
+      - ../../../../definitions:/app/definitions:ro
+      - ../../../../scenarios:/app/scenarios:ro
+    depends_on:
+      db: { condition: service_healthy }
+      reply: { condition: service_healthy }
+    networks: [default, loopback]
+
+  native-290:
+    image: agno-factory-tempo-agentos:local
+    command: ["uvicorn", "native_app:app", "--host", "0.0.0.0", "--port", "7777", "--no-access-log"]
+    ports: ["127.0.0.1:7858:7777"]
+    environment:
+      <<: *native-env
+      AGENTOS_ID: native-290
+      AGENTOS_VERSION: 2.9.0
+      AGENTOS_DB_SCHEMA: native290
+    volumes:
+      - ./native_app.py:/app/native_app.py:ro
+    depends_on:
+      db: { condition: service_healthy }
+      reply: { condition: service_healthy }
+    networks: [default, loopback]
+
+  lfdb:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${CAP_DB_PASSWORD}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 25
+    networks: [default]
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    environment:
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CAP_DB_PASSWORD}
+    tmpfs: [/var/lib/clickhouse, /var/log/clickhouse-server]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      retries: 30
+    networks: [default]
+
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs: [/data]
+    networks: [default]
+
+  storage:
+    image: pgsty/silo:RELEASE.2026-11-09T00-00-00Z
+    command: server /data
+    tmpfs: [/data]
+    environment:
+      MINIO_ROOT_USER: temporary
+      MINIO_ROOT_PASSWORD: ${CAP_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 2s
+      retries: 30
+    networks: [default]
+
+  bucket:
+    image: pgsty/silo:RELEASE.2026-11-09T00-00-00Z
+    environment:
+      MC_HOST_local: http://temporary:${CAP_DB_PASSWORD}@storage:9000
+    depends_on:
+      storage: { condition: service_healthy }
+    entrypoint: ["mcli", "mb", "local/experiments", "--ignore-existing"]
+    networks: [default]
+
+  langfuse:
+    image: langfuse/langfuse:3
+    ports: ["127.0.0.1:3101:3000"]
+    environment: &langfuse-env
+      HOSTNAME: "0.0.0.0"
+      TELEMETRY_ENABLED: "false"
+      DATABASE_URL: postgresql://postgres:${CAP_DB_PASSWORD}@lfdb:5432/postgres
+      SALT: ${CAP_SALT}
+      ENCRYPTION_KEY: ${CAP_ENCRYPTION}
+      NEXTAUTH_URL: http://langfuse:3000
+      NEXTAUTH_SECRET: ${CAP_SESSION}
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CAP_DB_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: experiments
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: temporary
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${CAP_DB_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://storage:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_INIT_ORG_ID: cap-local
+      LANGFUSE_INIT_ORG_NAME: Compatibility
+      LANGFUSE_INIT_PROJECT_ID: cap-check
+      LANGFUSE_INIT_PROJECT_NAME: Browser
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-${CAP_PUBLIC}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-${CAP_SECRET}
+      LANGFUSE_INIT_USER_EMAIL: local@example.invalid
+      LANGFUSE_INIT_USER_NAME: Tester
+      LANGFUSE_INIT_USER_PASSWORD: ${CAP_PASS}
+    depends_on:
+      lfdb: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      cache: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://langfuse:3000/api/public/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 4s
+      start_period: 20s
+      retries: 45
+    networks: [default, loopback]
+
+  worker:
+    image: langfuse/langfuse-worker:3
+    environment: *langfuse-env
+    depends_on:
+      langfuse: { condition: service_healthy }
+      bucket: { condition: service_completed_successfully }
+    networks: [default]
+
+networks:
+  default: { internal: true }
+  loopback: {}

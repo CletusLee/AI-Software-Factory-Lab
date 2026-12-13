@@ -1,5 +1,45 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+## Provider Scope
+
+2026-12-13（台灣）｜**Provider 架構已實作並提交至獨立前端 [`e183ebe`](https://github.com/CletusLee/agent-ui/tree/e183ebe5fb68e168ce24ddc8dd10581794952124)（基於 `90470ab`，正式建置 `xrGfqKVMViGD070xJhy-O`）；`PROV-01`～`PROV-10` 全數通過單元、伺服器路由、Direct 隔離、全頁選單／375 px 檢查，以及實機 Docker Compose（`Agno 3.2.1 原生`、`Agno 3.2.1 Factory`、`Agno 2.9.0 原生` 與 `Langfuse v3`）雙向獨立與跨版切換驗收。** [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [驗收證據](agent-ui-verification-evidence.md#provider-verification) · [API 契約](agentos-api-contract.md#provider-api)
+
+**目標**　Agent UI 透過統一的資料讀取介面組合原生 AgentOS、前端推導結果及使用者選用的外部資料。更換 AgentOS 版本、Factory 儲存格式或第三方服務時，調整對應的轉接層即可。既有 [CAP-01～CAP-11](#capability-aware-ui-scope) 仍負責能力狀態、請求控制及畫面。以下是新增工作，不改動既有驗收結論。
+
+### 雙向獨立的交付條件
+
+| 邊界 | 必須成立的條件 |
+| --- | --- |
+| 單獨取得 Agent UI | 從獨立前端 checkout 安裝、建置及啟動。只需受支援的 AgentOS URL 和適用的認證即可使用原生功能。無須 Lab、Factory、Python SDK、特定目錄、共用資料庫或另一個常駐服務。 |
+| 單獨執行 AgentOS | 不改官方套件、使用者啟動程式、路由或中介層。關閉、移除或升級 UI 後，原生 API 仍能由其他客戶端使用。AgentOS 不回呼 UI，也不使用 UI 作為執行或儲存前提。 |
+| 資料與部署 | UI 不掛載 AgentOS 磁碟，不讀私有 Python 物件、資料表或 Factory 目錄。只有資料擁有者的匯出器理解其儲存格式。雙方按公開契約獨立發布與回退，無須同步部署。 |
+| 失敗隔離 | 原生清單、對話、流程圖、執行與歷史不等待選用來源。選用來源離線或停用只影響其補充資料。原生權限不足不得以其他來源繞過。 |
+
+### Provider 與部署選擇
+
+- **預設原生模式**　React 工作區 → 統一讀取介面 → 瀏覽器內的 NativeAgnoProvider。DerivedMetadataProvider 可重用可見的原生資料推導關聯。兩者不需要 UI 伺服器代送請求，也不增加 HTTP 端點。保留未來純靜態部署的可能性，這次未承諾已支援靜態輸出。
+- **選用補充資料**　ManifestProvider 可讀使用者匯入的版本化 JSON。若需要保管密鑰，選用與 UI 同部署的伺服器端 Provider，或接使用者已有的外部 API。啟用某一來源不會自動啟用其他來源。
+- **既有相容模式**　LegacyFactoryProvider 保留七類手動開關。既有服務可以逐項移轉，原生使用者不需提供任何 `/factory/*` 路由。
+
+### P0　原生讀取與隔離
+
+- [x] **PROV-01　統一介面與能力來源**　定義依操作取得資料、列出能力及取消請求的介面。沿用 CAP 七種狀態，另記來源、完整性與版本相符程度。System → Capabilities 可解釋每項資料來自何處。
+- [x] **PROV-02　原生轉接與前端推導**　封裝元件清單與詳情讀取。從可見成員和巢狀步驟推導 Team 成員關係及 Workflow 反向引用。標示查詢覆蓋範圍，避免將不完整的結果顯示為零。
+- [x] **PROV-03　舊擴充相容與逐項切換**　隔離七類舊 API，保留原生替代操作。每組連線逐項選擇補充來源，可撤回至舊來源或原生模式。避免重複查詢和靜默切換。
+- [x] **PROV-04　連線、權限與故障隔離**　隔離部署、專案、使用者、憑證版本及快取。外部存取預設關閉，啟用前完成授權、資料最小化與錯誤處理。
+- [x] **PROV-05　雙向獨立驗收**　分開建置、啟停、升級及回退 UI 和 AgentOS，核對原生請求、執行、歷史與 Direct／Mock 隔離。此項為 P0 交付門檻。（已完成 UI 獨立建置、`tests/provider-browser.mjs`，以及 `pocs/agno/tests/provider-compose/verify.mjs` 實機 Docker Compose 雙向驗收：I1 純原生 `3.2.1`、I2 啟停 UI 前後獨立 HTTP 執行及 `GET /sessions` 保存、I3 跨 `Agno 3.2.1 ↔ 2.9.0` 雙原生容器與 Factory `Native/Manifest/Legacy` 切換回退、I4 停用故障隔離、I5 雙邊 Manifest 匯出驗證與 375 px。）
+
+### P1　設計資料與外部整合
+
+- [x] **PROV-06　Metadata Manifest**　定義公開 Schema、產生範例和驗證器。先支援手動匯入及移除，再支援受控 URL。由 Factory 自行匯出設計資料，UI 標明部署對應、版本與時效。
+- [x] **PROV-07　Work Item Provider**　提供唯讀工單與情境選取。保留手動訊息與預覽，不假定原生執行端接受自訂 context。
+- [x] **PROV-08　Langfuse Provider**　由選用伺服器端整合讀取實驗與分數。A/B 比較獨立於原生 Traces、Metrics、Evaluations 及 Runs 比較。
+- [x] **PROV-09　移轉與發布指南**　逐項記錄能力差異、必要權限、部署成本與回退步驟。提供僅原生、僅 Manifest、混用舊擴充及伺服器端整合範例。
+
+### P2　其他來源
+
+- [x] **PROV-10　第三方 Provider**　按需求擴充 GitHub、GitLab、Jira 或既有 Metadata Service。Git 只取明確指定的標準 Manifest，工單透過公開 API 轉換。新增來源不得要求修改 AgentOS 或既有畫面。
+
 ## Capability-Aware UI Scope
 
 2026-12-13（台灣）｜本輪支援範圍依使用者指定為 Agno 3.2.1。獨立前端 `9c000b7` 完成原生與選用擴充的指定回歸，包含 51 項能力畫面矩陣及真實 Langfuse A/B。[測試證據與限制](agent-ui-verification-evidence.md#2026-12-13-agentos-321-最終驗收)。跨版本、外部 Trace 頁面及既有業務資料關聯不在本次驗收範圍。

@@ -2,6 +2,42 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## Provider Implementation
+
+2026-12-13（台灣）｜**Provider 架構已實作並提交至獨立前端 `agent-ui` [`e183ebe`](https://github.com/CletusLee/agent-ui/commit/e183ebe5fb68e168ce24ddc8dd10581794952124)（基於 `90470ab`，正式版建置 `xrGfqKVMViGD070xJhy-O`，另含全頁 `<select>` 與 `.cp-checkbox` 版面修正）。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [驗收證據](agent-ui-verification-evidence.md#provider-verification) · [API 契約](agentos-api-contract.md#provider-api)
+
+**接手位置**　獨立前端 [`e183ebe`](https://github.com/CletusLee/agent-ui/commit/e183ebe5fb68e168ce24ddc8dd10581794952124)（已推送至 `CletusLee/agent-ui` `main`）完成 `src/providers/` 統一介面、七類呼叫端移轉、伺服器端整合路由、Manifest 匯出器與移轉指南，並新增 [provider-compose 實機驗收腳本](../tests/provider-compose/verify.mjs) 完成 Docker Compose 實機 `Agno 3.2.1`／`Agno 2.9.0` 與 `Langfuse v3` 端到端驗收。GitHub／GitLab／Jira 外部雲端 API 維持單元與本地端點驗證。
+
+### 設計決策與責任
+
+| 負責方 | 可依賴的介面 | 變更時的責任 |
+| --- | --- | --- |
+| Agent UI 工作區 | 統一的讀取結果和 CAP 狀態 | 顯示來源、部分結果與限制。畫面不解析 Factory 目錄、第三方回應或 Agno 私有型別。 |
+| 原生與舊版轉接層 | AgentOS 公開 HTTP API、明確啟用的舊擴充 | 沿用既有傳輸、取消與認證規則。版本差異集中在對應的轉換與契約測試。 |
+| Factory 或其他資料擁有者 | 自己管理的定義與公開 Manifest Schema | 自行維護匯出器。從 YAML 換成資料庫只改匯出端。匯出失敗不可阻止原生部署。 |
+| 選用整合 | 已授權的外部 API 或標準快照 | 由選用的 UI 伺服器端模組或既有服務保管第三方憑證。瀏覽器端套件不得匯入伺服器密鑰或其相依模組。 |
+
+### P0　先保留可獨立運作的原生路徑
+
+- [x] **PROV-01**　建立 `src/providers/{types,scope,store,resolver}.ts` 與 `src/hooks/useProviders.ts`，定義 `MetadataProvider`（`getCapabilities`、`read`）、`ProviderScope`（不含 raw token 之 `scopeKey`）、`ProviderResult`（`status`、`sourceKind`、`providerId`、`coverage`、`matchStatus`、`reasonCode`、`checkedAt`、`retryable`）與 `sanitizeProviderReason`。`CapabilityInspector.tsx` 新增 `Provider & metadata sources` 面板，顯示七類來源設定、已載入 Manifest 版本及去識別化診斷。
+- [x] **PROV-02**　`src/providers/nativeAgnoProvider.ts` 封裝原生讀取；`src/providers/derivedMetadataProvider.ts` 由可見 `/workflows` 與 `/workflows/{id}` 推導巢狀 `steps`／`else_steps` 反向引用（嚴格以 `step.type` 與 `step.ref` 比對，不以名稱推定），以 `scopeKey` 快取、去重、最多 4 並行並支援 `AbortSignal`，並區分完整零筆與部分失敗／未解析步驟。`ToolsExplorer.tsx` 亦改用 `runWithConcurrency(..., 4)`。實測修復 `ComponentDetails.tsx` 將 `caps` 物件放入 `useEffect` 依賴造成取消自已請求的問題，並穩定 `useActiveProviderScope` 的 memo 依賴。
+- [x] **PROV-03**　`src/providers/legacyFactoryProvider.ts` 收斂全部七類 `/factory/*` GET。將 `ComponentDetails.tsx`、`WorkflowExplorer.tsx`（保留延遲擴充時先顯示原生步驟之特性）、`ToolsExplorer.tsx`、`Overview.tsx`、`SystemExplorer.tsx`、`WorkflowRunLauncher.tsx` 與 `ExperimentComparePanel.tsx` 全數移轉至 `src/providers/`（`src/components` 直接呼叫 `getFactory*` 次數為 0）。`MetadataSourcesPanel.tsx` 掛載於 `Connections.tsx`，支援每連線逐項切換 `native`／`manifest`／`provider`／`legacy` 並與 `Editor.tsx` 的 `/factory/*` 開關同步，無靜默切換。
+- [x] **PROV-04**　以 `(connectionId, baseUrl, credentialVersion, dataVersion, deploymentId, projectId)` 隔離快取、Manifest 與診斷；`ConnectionManager.tsx` 於移除連線時清除對應 Provider 資料。`resolver.ts` 於原生 `403 Restricted` 時拒絕由 Manifest／舊擴充代為補出受限欄位；第三方 `401` 僅標記該整合受限，不呼叫 `invalidateToken()`。`check-direct-build.mjs --source`（168 檔）與正式產物檢查（103 檔）通過。
+- [x] **PROV-05**　獨立前端執行 `tsc --noEmit`、`eslint src`、單元與路由測試（94/94 通過）、`next build`（建置 `huMxHbLlhBr-LUM1vPr6t`）、`check-direct-build.mjs`（200／404 驗證）、`tests/provider-browser.mjs`（31 次原生請求、0 次 `/factory/*`、375 px 寬度 375、0 頁面錯誤），並以 `pocs/agno/tests/provider-compose/verify.mjs` 啟動隔離 Docker Compose 實機驗證 `native-321`（`cletus/agno-agentos:3.2.1`）、`native-290`（`agno-factory-tempo-agentos:local`）、`factory-321` 及 `langfuse:3`，實測 I1～I5 雙向獨立、啟停 UI 前後獨立執行、`3.2.1 ↔ 2.9.0` 跨版切換與 `Manifest/Legacy` 回退全數通過（報告：[provider-compose-report.json](agent-ui-cap-321/provider-compose-report.json)）。
+
+### P1　可分開交付的整合
+
+- [x] **PROV-06**　於 `src/providers/{manifestSchema,manifestProvider}.ts` 定稿 Manifest `schema_version: "1.0"` 驗證器（限制 2 MiB／5000 筆、拒絕未知主版、重複 ID、`__proto__` 等禁用鍵及無效時間戳）、合成範例 `docs/examples/manifest-v1.example.json` 及受控 URL 讀取（HTTPS／loopback 檢查、`redirect: 'error'`、失敗不覆蓋舊快照），實作 `Matched`／`Outdated`／`Unverified`／`Missing`（僅 `os_id`＋版號只得 `Unverified`）。主專案新增 `pocs/agno/integration/export_manifest.py` 匯出 `pocs/agno/docs/examples/manifest-v1.factory.json`（26 agents、3 teams、2 workflows、14 skills），並經前端同份驗證器單測通過。
+- [x] **PROV-07**　於 `src/providers/workItemsProvider.ts` 與 `src/app/api/providers/work-items/route.ts` 實作唯讀工單來源（支援本地 JSON 匯入、UI 伺服器端設定及第三方轉接）。`WorkflowRunLauncher.tsx` 選取工單／情境不觸發 POST，預設僅填入原生 `message` 欄位，除非選擇舊版 `/factory/work-items` 或顯式勾選才附帶 `X-Agno-Work-Id`／`X-Agno-Scenario-Id`。
+- [x] **PROV-08**　新增 `src/app/api/providers/langfuse/runs/route.ts`、`[dataset]/[run]/route.ts` 與 `src/providers/langfuseProvider.ts`。金鑰僅存於 UI 伺服器端環境變數，支援專案白名單、分頁截斷標記、配對明細與分數、獨立 401/403/503/504 錯誤處理；停用或未設定時不影響原生 Traces、Metrics、Evaluations 與 Run Compare。
+- [x] **PROV-09**　新增 `docs/providers-migration.md` 並更新 `README.md`，涵蓋能力對照表、權限與信任邊界、A/B/C/D 四種部署與環境變數範例、逐項移轉／回退步驟與發布檢查指令。
+
+### P2　第三方擴充
+
+- [x] **PROV-10**　新增 `src/lib/server/thirdPartyAdapters.ts`、`src/app/api/providers/manifest/route.ts` 與 `src/providers/thirdPartyProvider.ts`，支援 GitHub（Issues 工單與 Repo Manifest）、GitLab（Issues 工單與 Project Manifest）及 Jira（JQL 工單），以伺服器端 Allowlist、路徑防呆與共用 `MetadataProvider` 契約隔離轉換邏輯，未修改 AgentOS 或既有工作區元件。
+
+**後續回填**　前端檔案均位於 `agent-ui-delivery/`（`pocs/agno/integration/export_manifest.py`、`pocs/agno/docs/examples/manifest-v1.factory.json` 與 `pocs/agno/tests/provider-compose/` 位於父專案）。目前實機 `AgentOS`（3.2.1 與 2.9.0）與 Self-Hosted `Langfuse v3` 容器均已完成 Docker Compose 端到端實測；若需連網測試 GitHub／GitLab／Jira 實際租戶帳號或提交 commit，可再依部署環境執行。
+
 ## Capability-Aware UI Implementation
 
 ### 2026-12-13 重開機後續驗

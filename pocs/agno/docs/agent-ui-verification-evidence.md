@@ -1,5 +1,51 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## Provider Verification
+
+2026-12-13（台灣）｜**獨立前端 `agent-ui`（[`e183ebe`](https://github.com/CletusLee/agent-ui/commit/e183ebe5fb68e168ce24ddc8dd10581794952124)，最新正式建置 `xrGfqKVMViGD070xJhy-O`；核心 Provider 隔離驗收於 `huMxHbLlhBr-LUM1vPr6t` 執行後並於 `xrGfqKVMViGD070xJhy-O` 複驗 94/94 單測與全工作區 1440/375 px 選單排版）完成 `PROV-01`～`PROV-10` 之單元、伺服器路由、Direct 隔離建置、Chrome Playwright 隔離驗收，以及實機 Docker Compose（`Agno 3.2.1 原生`、`Agno 3.2.1 Factory`、`Agno 2.9.0 原生` 與 `Langfuse v3`）雙向獨立與實機 A/B 端到端驗收。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [API 契約](agentos-api-contract.md#provider-api)
+
+**執行環境與驗證摘要**　Windows、Node v22.17.0、Next.js 15.5.18、Chrome 無頭瀏覽器 + Playwright Core 1.56.1。
+- `node scripts/check-direct-build.mjs --source`：PASS（168 檔）。
+- `tsc --noEmit` 與 `eslint src`：PASS（0 錯誤、0 警告）。
+- `node --experimental-strip-types --test tests/*.test.mjs`：PASS（94/94，含新增 `tests/providers.test.mjs` 5 組與 `tests/providers-server.test.mjs` 1 組）。
+- `next build` + `node scripts/check-direct-build.mjs`：PASS（建置 ID `huMxHbLlhBr-LUM1vPr6t`，103 檔通過）。
+- `next start -H 127.0.0.1 -p 3219` 實測 `/api/providers/langfuse/runs`（503 `not_configured`）、`/api/providers/work-items?source=server`（503 `not_configured`）、`/api/providers/manifest?...path=../x.json`（400 `invalid_path`）、`/`（200）、mock 資產（404）：PASS。
+- Chrome Playwright `node tests/provider-browser.mjs`（對正式建置 `127.0.0.1:3219` 與隔離原生 HTTP AgentOS 3.2.1 契約伺服器）：PASS（31 次原生請求、0 次 `/factory/*`、1 次原生 `POST /workflows/draft/runs` 無 `x-agno-*` 標頭、375 px `scrollWidth=375`、0 頁面錯誤）。
+- Python 匯出：`python -m integration.export_manifest --output docs\examples\manifest-v1.factory.json`：PASS（26 agents、3 teams、2 workflows、14 skills，並通過前端 `parseMetadataManifestText`）。
+- Docker Compose 實機雙向與 Langfuse v3 端到端驗收：`node pocs/agno/tests/provider-compose/verify.mjs`（專案 `prov-compose-7e8c9b7e`，使用 `tmpfs` 與測試後自動 `docker compose down -v` 清除，報告 [provider-compose-report.json](agent-ui-cap-321/provider-compose-report.json)）：**PASS（`cleaned: true`）**。
+  - `native-321`（`cletus/agno-agentos:3.2.1` 純原生無 `/factory/*`）：47 次請求中 `/factory/*` 請求為 `0`；UI 啟動前／關閉後均完成獨立認證、Workflow 執行（200）與 Session 寫入 PostgreSQL。
+  - `native-290`（`agno-factory-tempo-agentos:local` 純原生 2.9.0 無 `/factory/*`）：34 次請求中 `/factory/*` 請求為 `0`；完成 `3.2.1 → 2.9.0 → 3.2.1` 實機跨版切換、Workflow 執行（200）與 UI 關閉後獨立執行驗證。
+  - `factory-321`（`cletus/agno-agentos:3.2.1` POC `app.py`）：38 次請求中 Manifest 模式發出 `0` 次 `/factory/*`，顯式切換 `/factory/work-items` 後僅發出 `1` 次該擴充請求。
+  - `langfuse:3`（實機 Self-Hosted Langfuse v3 + Worker + Postgres + ClickHouse + Redis + Silo）：透過 UI `/api/providers/langfuse/*` 讀取 10 筆輸出、9 筆分數、10 條 trace（SDK `4.18.0`），並於純原生 `native-321` 連線顯示 `4 / 6`、`0.667 → 0.667` 與 375 px 無溢出；關閉後不再發出任何 `/api/providers/*` 請求。
+
+### PROV-05　雙向獨立測試矩陣
+
+| 測試 | 操作 | 預期與實測結果 |
+| --- | --- | --- |
+| I1　只有 UI 原始碼 | 獨立前端建置 `huMxHbLlhBr-LUM1vPr6t` 並以 `next start` 連接無 `/factory/*` 路由之合成原生伺服器與實機 `native-321` 容器（`tests/provider-browser.mjs`、`provider-compose/verify.mjs`） | PASS。合成伺服器與實機 `cletus/agno-agentos:3.2.1` 均成功列出 Agent／Team／Workflow、以 Derived 顯示 `Workflow references · 1`、於 Workflow Launcher 執行原生 POST（無 `x-agno-*`）。`/factory/*` 請求數皆為 0。 |
+| I2　只有 AgentOS | 不啟動 UI（啟動 UI 前與停止 `next` 程序後）以獨立 HTTP 客戶端對 `native-321` 與 `native-290` 容器執行 401 檢查、`GET /info`、`/factory/revision` 404 驗證、`POST /workflows/draft/runs` 及 `GET /sessions` | PASS（實機 Docker `3.2.1` 與 `2.9.0` 容器）。UI 啟動前與完全停止 UI 後，兩版本純原生容器皆可獨立執行並保存 PostgreSQL Session，不回呼或不依賴 UI。 |
+| I3　單邊更新及回退 | 固定伺服器下切換／回退 UI 來源模式（Native ↔ Manifest ↔ Provider ↔ Legacy）；固定 UI 下於實機 `native-321`（3.2.1）與 `native-290`（2.9.0）間雙向切換與回退 | PASS（實機 Docker + 瀏覽器）。UI 免重編譯即於 `3.2.1 → 2.9.0 → 3.2.1` 及 `Factory 3.2.1` Manifest／Legacy 間完成切換與回退並隔離狀態。 |
+| I4　移除選用來源 | 停用 Legacy、未載入 Manifest、設定 Langfuse 503／401 與 Derived 單筆 Workflow 403 | PASS。原生 Agent 詳情、Workflow 執行與原生 Evaluations 不等待或受阻於選用來源，停用後無殘留請求。 |
+| I5　更換資料儲存 | 由 `pocs/agno/integration/export_manifest.py` 匯出真實 Factory 定義並與獨立合成範例 `manifest-v1.example.json` 同送前端驗證 | PASS。兩份快照皆通過 `parseMetadataManifestText`（`tests/providers.test.mjs`），UI 未讀取任何定義目錄或 Python 程式。 |
+
+### P0 案例
+
+- [x] **PROV-01**　PASS（`tests/providers.test.mjs`、`tests/provider-browser.mjs`）。核對 `MetadataProvider` 回傳 `status`、`sourceKind`、`providerId`、`coverage`、`reasonCode`、`checkedAt`，且 `System → Capabilities → Provider & metadata sources` 顯示來源設定、已載入 Manifest 與去識別化診斷。
+- [x] **PROV-02**　PASS（`tests/providers.test.mjs`、`tests/provider-browser.mjs`）。驗證巢狀 `condition`（`steps`/`else_steps`）、同名異 ID 排除、缺 ID 未解析步驟、部分 403 標示 `coverage: 'partial'` 與併發上限 `<= 4`，並於瀏覽器確認不因重複展開掃描全站。
+- [x] **PROV-03**　PASS（`tests/providers.test.mjs`）。確認七類 `/factory/*` 預設關閉（0 請求），逐項啟用／切換至 Manifest 或 Provider 時不發生靜默退回，停用後即刻停止該路由讀取。
+- [x] **PROV-04**　PASS（`tests/providers.test.mjs`、`tests/provider-browser.mjs`）。驗證兩組同名元件 ID 連線各自隔離 Manifest 與狀態；原生 403 時阻止 Manifest 代填受限欄位；Langfuse 401 不撤銷 AgentOS Bearer 且不收到 AgentOS `Authorization` 標頭。
+- [x] **PROV-05**　PASS（`tests/provider-browser.mjs`、`pocs/agno/tests/provider-compose/verify.mjs` 報告 [provider-compose-report.json](agent-ui-cap-321/provider-compose-report.json)）。I1～I5、UI 獨立啟停前後雙向獨立、`Agno 3.2.1 ↔ 2.9.0` 跨版實機切換與回退、Direct 隔離及 375 px 均通過。
+
+### P1、P2 案例
+
+- [x] **PROV-06（P1）**　PASS（`tests/providers.test.mjs`、`tests/provider-browser.mjs`）。驗證 I5、手動匯入、移除、拒絕 `schema_version: "2.0"`／重複 ID／無效時間戳／`__proto__`，並確認僅 `os_id`＋版號只顯示 `Unverified`、`Matched` 需雙重核對、`Outdated` 與 `Missing` 正確區分。
+- [x] **PROV-07（P1）**　PASS（`tests/providers.test.mjs`、`tests/provider-browser.mjs`）。驗證匯入本地工單與選取情境前 POST 為 0，且預設原生 `POST /workflows/draft/runs` 不夾帶 `X-Agno-Work-Id`／`X-Agno-Scenario-Id`，保留手動訊息與預覽。
+- [x] **PROV-08（P1）**　PASS（`tests/providers-server.test.mjs`、`next start` 503 實測與 `provider-compose/verify.mjs` 實機 Langfuse v3 端到端測試）。驗證專案白名單 403、缺金鑰 503 `not_configured`、實機 Langfuse v3 容器（10 outputs、9 scores、10 traces，375 px 無溢出）、密鑰與 AgentOS Bearer 完全隔離、停用即停止 `/api/providers/*` 請求且不影響原生頁籤。
+- [x] **PROV-09（P1）**　PASS。已完成 `agent-ui-delivery/docs/providers-migration.md` 與 `README.md` 連結，並依指南命令重跑單元、Direct 檢查、正式建置與瀏覽器驗證。
+- [x] **PROV-10（P2）**　PASS（`tests/providers-server.test.mjs`、實機 `next start` 路徑防呆實測）。驗證 GitHub／GitLab／Jira 工單轉換、GitHub／GitLab Manifest 路徑防呆與專案白名單，未修改 AgentOS 或工作區元件；真實外部第三方 API 未在本輪連線。
+
+**證據格式**　每項回填日期、任務與案例 ID、兩側版本、Provider 及 Schema 版本、環境和授權前提、操作、預期、實際、通過／失敗／受阻／未測、去識別化請求次數與報告連結。區分原生直連、真實整合與測試攔截。不得附憑證、原始提示詞或私人資料。
+
 ## Capability-Aware UI Verification
 
 ### 2026-12-13 AgentOS 3.2.1 最終驗收

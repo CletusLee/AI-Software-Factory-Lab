@@ -1,0 +1,71 @@
+{
+  "build": "huMxHbLlhBr-LUM1vPr6t",
+  "checkedAt": "2026-12-13T04:52:12.326Z",
+  "project": "prov-compose-7e8c9b7e",
+  "browser": "159.0.8154.58",
+  "probes": {
+    "I2_before_ui_native-321": {
+      "agnoVersion": "3.2.1",
+      "factoryRevisionStatus": 404,
+      "workflowRunStatus": 200,
+      "sessionsStatus": 200
+    },
+    "I2_before_ui_native-290": {
+      "agnoVersion": "2.9.0",
+      "factoryRevisionStatus": 404,
+      "workflowRunStatus": 200,
+      "sessionsStatus": 200
+    },
+    "langfuseSeedSdk": "4.18.0",
+    "langfuseProviderCounts": {
+      "outputs": 10,
+      "scores": 9,
+      "traces": 10
+    },
+    "I2_after_ui_stopped_native-321": {
+      "agnoVersion": "3.2.1",
+      "factoryRevisionStatus": 404,
+      "workflowRunStatus": 200,
+      "sessionsStatus": 200
+    },
+    "I2_after_ui_stopped_native-290": {
+      "agnoVersion": "2.9.0",
+      "factoryRevisionStatus": 404,
+      "workflowRunStatus": 200,
+      "sessionsStatus": 200
+    }
+  },
+  "requests": {
+    "hostSummary": [
+      {
+        "origin": "http://127.0.0.1:7856",
+        "total": 47,
+        "factoryCalls": 0
+      },
+      {
+        "origin": "http://127.0.0.1:7858",
+        "total": 34,
+        "factoryCalls": 0
+      },
+      {
+        "origin": "http://127.0.0.1:7857",
+        "total": 38,
+        "factoryCalls": 1
+      }
+    ]
+  },
+  "checks": [
+    "All 3 AgentOS containers (3.2.1 native, 3.2.1 factory, 2.9.0 native) and Langfuse v3 are healthy",
+    "I2_before_ui: pure AgentOS 3.2.1 & 2.9.0 execute cleanly with zero /factory/* & zero UI",
+    "Real Langfuse v3 seeded with Synthetic comparison + Review A/B runs",
+    "UI /api/providers/langfuse server adapter read 10 outputs, 9 scores, 10 traces from real Langfuse v3",
+    "I1 live: pure AgentOS 3.2.1 lists components, derives workflow ref, executes native workflow run (0 /factory/*)",
+    "PROV-08 live: Next.js /api/providers/langfuse renders real Langfuse v3 A/B comparison on pure native AgentOS",
+    "I4 live: disabling Experiments Provider hides A/B tab and stops provider requests without affecting native",
+    "I3 live: switched cleanly across Agno 3.2.1 -> Agno 2.9.0 -> Agno 3.2.1 without rebuild or restarts",
+    "I3/PROV-03/06 live: Manifest mode uses 0 /factory/* and Legacy /factory/work-items works on opt-in",
+    "I2_after_ui_stopped: pure AgentOS 3.2.1 & 2.9.0 execute cleanly with zero /factory/* & zero UI"
+  ],
+  "status": "PASS",
+  "cleaned": true
+}
