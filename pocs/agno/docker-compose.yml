@@ -200,9 +200,12 @@ services:
   # ==========================================
   agent-ui:
     build:
-      context: .
-      dockerfile: Dockerfile.ui
+      context: ../../agent-ui-delivery
+      dockerfile: ../pocs/agno/Dockerfile.ui
       args:
+        AGENT_UI_NODE_IMAGE: ${AGENT_UI_NODE_IMAGE:-}
+        AGENT_UI_RUNTIME_IMAGE: ${AGENT_UI_RUNTIME_IMAGE:-}
+        YARN_NPM_REGISTRY_SERVER: ${YARN_NPM_REGISTRY_SERVER:-}
         NEXT_PUBLIC_LANGFUSE_PROJECT_URL: ${NEXT_PUBLIC_LANGFUSE_PROJECT_URL:-}
     container_name: factory-agent-ui
     ports:

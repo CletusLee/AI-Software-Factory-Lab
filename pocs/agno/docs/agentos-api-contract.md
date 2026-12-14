@@ -1,5 +1,24 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+## Optional Service API
+
+2026-12-14（台灣）｜[NET-04／05 本機實作與驗證](agent-ui-capability-plan.md#intranet-deployment-scope) · [待驗案例](agent-ui-verification-evidence.md#intranet-deployment-verification)。補充既有 Capability-Aware UI 契約，不新增後端路由。
+
+[Agno Get Queue Stats](https://docs.agno.com/reference-api/schema/queue/get-queue-stats) 說明，提供服務的副本需設定 `QueueConfig(durable=True)` 並有 Queue worker，未啟用時可回 503。路由存在無法證明服務正在運作。實際判定須核對連線版本，不能只憑狀態碼推斷缺少哪項設定。
+
+| 目前連線的證據 | UI 狀態與請求規則 |
+| --- | --- |
+| 設定明示未啟用，或已確認必要資源未設定 | Not Configured。跳過依賴該資源的讀取。只有明確缺少整個 Durable Queue 時才同時停止 stats 與 jobs。 |
+| 設定缺欄位、OpenAPI 不可讀或只有路由宣告 | Unknown。首次需要摘要才合併同時發出的 `GET /queue/stats`，不預抓 `GET /queue/jobs`。後者僅於展開時依自身能力讀取。 |
+| 3.2.1 Queue 503 的 `detail` 符合既有「Queue not available: pass a `queue=QueueConfig(durable=True)` to AgentOS」訊息，或該操作回傳已知 404／503 結構化 `not_configured` | Not Configured。首次 GET 可能留下 HTTP 503，立即更新共用狀態，不把原始錯誤送到頁面或 toast。只採用對應版本、路由和資源的證據。 |
+| 有效 200 | Available。依該版 schema 解析，官方稀疏 `counts` 物件省略 `queued` 時按契約讀為 0，`oldest_queued_age_seconds=null` 表示沒有排隊工作。缺整個 `counts` 或格式錯誤不可補零。統計成功不代表 jobs 可讀。 |
+| 401、403、一般 404 | 401 交由相符連線的認證流程處理。403 僅限制該操作。一般 404 保留未知，沿用 2.9.0 邊界。 |
+| 無明確原因的 503、其他 5xx、逾時 | Error。受影響區塊顯示「暫時無法讀取」及局部重試，不永久隱藏。若整台 AgentOS 無法連線，由連線層提示重連，避免各卡重複報錯。 |
+
+實作補充：`/queue/stats` 或 `/queue/jobs` 以 3.2.1 明確訊息指出整體 Queue 未啟用時，兩個操作共用該證據；結構化 `not_configured` 僅限制回報的操作。Knowledge／Knowledge content／Metrics／Traces／Trace statistics 的證據按 `db_id` 與連線保存在記憶體；切換資料庫保留各自結果，切換連線或版本則清除。局部 Re-check 僅清除該操作及目前資料庫的未設定證據。網路錯誤後共用唯讀 `/health` 確認連線，來源單獨故障不等同整台離線。
+
+已知未設定時，跨頁、預載、搜尋、還原檢視、一般刷新與輪詢均不得重送。System → Capabilities 保留去識別化的原因、路徑、狀態碼及檢查時間。Re-check 只更新必要的唯讀證據，解除限制後恢復資料與入口。切換連線、網址、身分、憑證或版本時沿用 CAP-09 隔離，拒收遲到回應。其他選用來源須各自定義可辨識的設定證據，不套用 Queue 訊息，也不以寫入或執行探測。
+
 ## Provider API
 
 2026-12-13（台灣）｜**Provider 契約已實作於獨立前端 `agent-ui-delivery`（`src/providers/` 與 `src/app/api/providers/`）並完成單元、伺服器路由與隔離瀏覽器驗證。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [驗收證據](agent-ui-verification-evidence.md#provider-verification)

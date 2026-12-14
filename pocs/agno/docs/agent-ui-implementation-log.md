@@ -2,6 +2,38 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## Intranet Deployment Handoff
+
+### 2026-12-14 最終本機 checkpoint
+
+獨立前端基於 `e183ebe`，修改與 README 截圖已提交至獨立前端 [`624f11b`](https://github.com/CletusLee/agent-ui/commit/624f11bfe93311aae562c56dde7f5882e65f3fbf)（另含 `ComponentDetails.tsx` 將 `0 failed` 但含未解析原生步驟之 Workflow references 提示調整為淺黃色資訊框且隱藏無效 Retry）。NET-01～05 實作與下列本機測試完成（依使用者確認，NET-03 以附圖 `picomatch`／`flatted` 修補範圍為準，不要求公司掃描器複掃）；公司實際鏡像與部署待目標環境確認。
+
+- 字型改為封裝的 OFL-1.1 Geist／DM Mono；Chrome 封鎖外部與本機字型分別測試 Overview、Chat，保留 1440／375 px 圖片與繁中／程式碼回退樣本。README 使用合成資料圖解 Queue、離線與分庫狀態。
+- Yarn 4.13.0、Linux x64 平台快取與 `yarn install --immutable` 完成；Docker 多階段採明示基底與登錄位置，安裝快取不進 runtime。以預備快取和不可路由登錄，`docker build --network none` 成功；獨立開發 Compose 啟動並回 HTTP 200。CI 已改為 self-hosted Node 22.6+，執行 lint、typecheck、98 單元與 build；尚未在公司 runner 執行。原有 `yarn format` 檢查有大量既有與暫存檔差異，CI 不依賴該歷史格式門檻。
+- `picomatch` 2.3.2／4.0.7 分別套用上游 PR #202 的兩處 globstar 修補，`flatted` 鎖定 3.4.2。兩主版本的換行字元及 dotfile 迴歸在本機與容器內皆通過，容器內亦確認 `flatted` 版本與無全域快取（另註：Next.js 15.5.18 仍自帶編譯版 `next/dist/compiled/picomatch`）。依使用者 2026-12-14 確認，NET-03 不列入公司掃描器複掃門檻，本階段結案。
+- Queue 的 stats／jobs 共用已確認的整體未設定證據；局部 jobs 403 不影響 stats，明確整體未設定可由任一端點回報。一般 503、空／非空資料、重查、舊連結、刷新、reload、延遲舊連線回應與展開才取 jobs 均有隔離測試。
+- Approvals、Schedules、Knowledge、Metrics、Traces 的 35 個瀏覽器案例覆蓋空資料、未設定、401、403、404、503、逾時；分庫證據於同連線按 DB 記憶，切庫不互相覆蓋並支援局部重查。整台離線以共用 health 檢查判斷，單一來源故障不誤報整台離線。
+- Node 單元 98/98、ESLint、TypeScript、Direct 隔離（含容器內 `check-direct-build.mjs --url http://127.0.0.1:3000`）、正式 build 與全套 10 支 NET 瀏覽器回歸（含 35/35 選用來源矩陣於最終正式映像複驗）全數通過。原生 Agno 3.2.1 暫時容器以 GET 驗證 Queue 503 與跨頁抑制；未呼叫模型、執行流程或寫入 AgentOS。臨時容器（`codex-net-ui`、`codex-net-agentos`、`codex-net-ui-dev`）已停止並移除，既有 `factory-*` 服務未更動。
+
+
+### 2026-12-14 實作 checkpoint
+
+使用者確認資安範圍限附圖的 `picomatch`／`flatted`；不再要求其他公司掃描清單。獨立前端基線 `e183ebe`，本次修改尚未提交或部署，原有未追蹤檔保留。
+
+- NET-01：改用 `@fontsource/geist`／`@fontsource/dm-mono` 5.3.1（OFL-1.1），保留 CSS 變數及中文字型回退。正式 build 成功，隔離瀏覽器測試未見外部請求；字型封鎖及 1440／375 px 完整畫面待驗。
+- NET-02：遷移 Yarn 4.13.0、`yarn.lock`、文件、CI、POC Dockerfile 和兩份開發／fixture Compose；Docker 使用目前 checkout、明示映像與登錄鏡像，Corepack 網路停用。快取齊備下停網 immutable 安裝通過，Compose 設定檢查通過；公司鏡像、自行預備 Yarn 的基底映像及容器建置／啟動尚未驗證。CI 需有預裝 Node、Yarn 快取與核准登錄的 self-hosted runner。
+- NET-03：Yarn 解析 `picomatch` 2.3.2（anymatch、micromatch、readdirp）及 4.0.7（tinyglobby），`flatted` 3.4.2（flat-cache）。原 pnpm 鎖檔為 picomatch 4.0.4／flatted 3.3.2。後續 picomatch 公告未列修補版，交付映像亦未複掃，不宣稱漏洞全部修復。
+- NET-04：3.2.1 明確 Queue 未設定回應會共享能力證據，停止 stats 與 jobs；一般 503 不作此推論。Overview 隱藏未設定摘要，Operations／System 提供重新檢查，jobs 改為展開才讀；有效稀疏計數的 queued 為 0，缺少或無效 counts 視為錯誤。跨連線遲到回應、reload、系統頁舊連結、jobs 403 與所有輪詢場景仍待驗。
+- NET-05：保留既有 401／403／404／一般 503 分類與連線隔離；其他選用來源及整台離線的逐項恢復矩陣尚未完成。
+- 驗證：95/95 單元、ESLint、TypeScript、正式 build 與 Direct 檢查通過；Playwright 正式版模擬 Queue 未設定、跨頁、重新檢查、空 counts 與延遲載入 jobs 通過。另以暫時 Docker 原生 Agno 3.2.1 執行唯讀跨頁驗證：health 200、Queue 503 後共 1 次 stats、0 次 jobs、375 px 無水平溢出；測試容器與 UI 已停止。`format` 檢查失敗，列出 221 個既有及暫存檔格式差異，未大規模改寫使用者檔案。未執行寫入、模型或工作流程。
+
+
+2026-12-14（台灣）｜以下為原始接手紀錄，最新進度與使用者澄清見上方 checkpoint。公司回報受限網路無法取得字型、部署有 CVE，以及未啟用服務時 Overview 等頁面顯示 503。
+
+- [ ] **NET-01／02**　工作區 `agent-ui-delivery/src/app/layout.tsx` 仍匯入 Google 字型。`package.json` 的 validate、`pnpm-lock.yaml`、POC 的 `Dockerfile.ui` 與 `docker-compose.ui-dev.yml` 仍使用 pnpm。移轉時同步檢查 CI、交付說明及 Docker 直接從 GitHub 取碼的步驟，核對映像實際取用的前端 commit。
+- [ ] **NET-03**　目前本機 pnpm override 已有 `picomatch >=2.3.2`，鎖檔為 `picomatch@4.0.4`、`flatted@3.3.2`。先比對公司交付版與掃描報告，再決定升級、替換或限定版本，保留修補前後依賴路徑。
+- [ ] **NET-04／05**　先重現未啟用與一般 503，對照 `src/control/capabilities.ts` 既有分類、`src/api/os.ts` 回應處理及 Overview、Operations、QueuePanel 的讀取與刷新路徑。追查首次判定是否傳到其他頁面，依[契約](agentos-api-contract.md#optional-service-api)補齊共用判定及復原，再逐項填寫[驗收矩陣](agent-ui-verification-evidence.md#intranet-deployment-verification)。
+
 ## Provider Implementation
 
 2026-12-13（台灣）｜**Provider 架構已實作並提交至獨立前端 `agent-ui` [`e183ebe`](https://github.com/CletusLee/agent-ui/commit/e183ebe5fb68e168ce24ddc8dd10581794952124)（基於 `90470ab`，正式版建置 `xrGfqKVMViGD070xJhy-O`，另含全頁 `<select>` 與 `.cp-checkbox` 版面修正）。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [驗收證據](agent-ui-verification-evidence.md#provider-verification) · [API 契約](agentos-api-contract.md#provider-api)

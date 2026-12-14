@@ -1,9 +1,9 @@
 services:
   agent-ui-dev:
-    image: agno-factory-local-agent-ui
-    container_name: factory-agent-ui-dev
+    image: ${AGENT_UI_IMAGE:-agno-factory-local-agent-ui}
+    container_name: ${AGENT_UI_DEV_CONTAINER:-factory-agent-ui-dev}
     working_dir: /ui
-    command: ["pnpm", "exec", "next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+    command: ["node", "node_modules/next/dist/bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
     environment:
       NEXT_TELEMETRY_DISABLED: "1"
       WATCHPACK_POLLING: "true"
@@ -11,7 +11,7 @@ services:
     volumes:
       - ../../agent-ui-delivery/src:/ui/src
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${AGENT_UI_DEV_PORT:-3000}:3000"
     depends_on:
       - agentos
     networks:

@@ -15,7 +15,7 @@ services:
     image: agno-factory-local-agent-ui
     container_name: factory-agent-ui-fixture
     working_dir: /ui
-    command: ["pnpm", "exec", "next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+    command: ["node", "node_modules/next/dist/bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
     environment:
       NEXT_TELEMETRY_DISABLED: "1"
       WATCHPACK_POLLING: "true"

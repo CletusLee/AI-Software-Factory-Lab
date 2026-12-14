@@ -1,28 +1,27 @@
-FROM node:20-slim
-
-RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
-RUN corepack enable && corepack prepare pnpm@9.15.5 --activate
-
+# Supply an approved Node image and npm mirror explicitly; no Git or apt fetches.
+ARG AGENT_UI_NODE_IMAGE
+ARG AGENT_UI_RUNTIME_IMAGE
+FROM ${AGENT_UI_NODE_IMAGE} AS build
+ARG YARN_NPM_REGISTRY_SERVER
+RUN test -n "$YARN_NPM_REGISTRY_SERVER"
+ENV COREPACK_NPM_REGISTRY=${YARN_NPM_REGISTRY_SERVER} \
+    COREPACK_ENABLE_NETWORK=0 \
+    YARN_NPM_REGISTRY_SERVER=${YARN_NPM_REGISTRY_SERVER} \
+    NEXT_TELEMETRY_DISABLED=1
 WORKDIR /ui
-ARG AGENT_UI_COMMIT=817a009b3d7e407b17b48872f5bbf1c5055b5955
-RUN git init \
-    && git remote add origin https://github.com/CletusLee/agent-ui.git \
-    && git fetch --depth 1 origin ${AGENT_UI_COMMIT} \
-    && git checkout --detach FETCH_HEAD
-
-ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn/patches .yarn/patches
+RUN corepack enable && corepack yarn install --immutable
+COPY . .
 ARG NEXT_PUBLIC_LANGFUSE_PROJECT_URL=""
 ENV NEXT_PUBLIC_LANGFUSE_PROJECT_URL=${NEXT_PUBLIC_LANGFUSE_PROJECT_URL}
+RUN corepack yarn build
 
-# The POC patch changes source files only, so keep the locked dependency layer reusable.
-RUN pnpm install --frozen-lockfile
-
-COPY agent-ui.patch /tmp/agent-ui.patch
-RUN git apply --check /tmp/agent-ui.patch \
-    && git apply /tmp/agent-ui.patch \
-    && rm /tmp/agent-ui.patch
-
-RUN pnpm build
-
+# Keep the package-manager bootstrap and prepared download cache out of the
+# delivered image. The runtime image is supplied independently by the operator.
+FROM ${AGENT_UI_RUNTIME_IMAGE} AS runtime
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /ui
+COPY --from=build /ui /ui
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["node", "node_modules/next/dist/bin/next", "start"]

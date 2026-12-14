@@ -1,5 +1,37 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## Intranet Deployment Verification
+
+### 2026-12-14 最終本機驗證
+
+- 獨立前端已提交至 [`624f11b`](https://github.com/CletusLee/agent-ui/commit/624f11bfe93311aae562c56dde7f5882e65f3fbf)（另含 `ComponentDetails.tsx` 淺黃色未解析步驟提示調整，修改後重跑 98/98 單元、ESLint、TypeScript 與 Direct 來源檢查全數通過）。最終停網多階段測試映像 `sha256:c8b3aad15fa9895d70f9324daec23ecefcb9eaa34e2a2622fb2fe05478536e4c`，build ID `7ddYSLtyI08MRCd03Zq_F`；以預備 Corepack／Yarn 快取、不可路由登錄和 `docker build --network none` 完成 immutable 安裝、編譯、lint、型別與 Direct 檢查。獨立開發 Compose 的首次 GET `/` 為 200。基底與快取僅用於本機測試，非公司環境認證。
+- 98/98 單元、ESLint（0 警告／錯誤）、TypeScript 與 Direct 原始碼／產物檢查（容器內 168 來源檔、108 產物檔、首頁／舊書籤 200、mock 資產 404）全數通過；五類來源 35 個合成瀏覽器狀態案例（每類 empty／not_configured／401／403／404／503／15 秒 timeout）已於最終正式映像 `codex-net-agent-ui:clean`（`7ddYSLtyI08MRCd03Zq_F`）複驗全數通過，並同版複驗 Queue、Approvals、Schedules、Knowledge、Metrics、Traces、認證、離線、分庫與連線切換共 10 支瀏覽器驗證腳本。測試使用假資料，非公司實機。
+- 原生 Agno 3.2.1 暫時容器的 health 200，Queue 503 判定後跨 Overview／Operations 為一次 stats、零次 jobs；僅送 GET。模擬檢查另涵蓋 jobs 403、jobs 回報整體未設定、非空 jobs、一般 503 復原、舊 System 連結、重新整理及延遲舊回應。
+- Chrome 阻擋外部與字型檔，測試 Overview／Chat 1440 和 375 px；繁中／程式碼為標記的合成樣本。[畫面證據](agent-ui-net/)；README 的 [Queue／離線／分庫圖](../../../agent-ui-delivery/README.md#optional-services-and-restricted-networks)由同版 UI 與假資料產生。
+- `picomatch` 2.3.2／4.0.7 上游回補的換行與 dotfile 迴歸已於本機與正式容器內通過，映像內確認 `flatted` 3.4.2 且無 `/root/.cache`、`/root/.yarn` 或 `/ui/.yarn/cache`（另註：Next.js 15.5.18 內部仍自帶編譯版 `next/dist/compiled/picomatch`，非獨立 npm 解析依賴）。依使用者確認，本次只需完成附圖範圍修補，不進行公司掃描器複掃，NET-03 結案。
+- 臨時測試容器（`codex-net-ui`、`codex-net-agentos`、`codex-net-ui-dev`）已於複驗後停止並移除；既有 `factory-*` 服務未更動，測試映像 `codex-net-agent-ui:clean` 暫留本機供後續檢查或啟動。
+
+
+### 2026-12-14 本機與模擬結果
+
+- Node 22.17.0、Yarn 4.13.0；預備快取後設定 `COREPACK_ENABLE_NETWORK=0`／`YARN_ENABLE_NETWORK=0` 與不可路由的測試 registry，`yarn install --immutable` 通過。這不是乾淨公司內網或容器驗收。
+- 95/95 單元、ESLint、TypeScript、正式 build `NZy_HIyfecfM0PE1nMA7j` 與 Direct 原始碼／產物檢查通過。完整 Prettier 檢查失敗（221 個既有／暫存檔格式差異）。
+- `tests/net-queue-browser.mjs`：正式版 UI、Chromium 與攔截式 3.2.1 fixture；首次 stats 503 判定後 Overview → Operations 無多餘 stats／jobs；Re-check 後空 `counts` 顯示 0，展開 jobs 才發出 jobs 請求。瀏覽器未記錄外部來源。僅涵蓋該情境，非實機或完整矩陣。
+- `tests/net-queue-live-browser.mjs`：本機暫時容器 Agno 3.2.1 原生範例，health 200，Queue stats 503 後 Overview → Operations 僅 1 次 stats、0 次 jobs；375 px 無水平溢出，全部為 GET。未呼叫模型或執行工作流程；容器與 UI 均已停止。未涵蓋有工作或復原等其他實機案例。
+- Compose 開發設定 `config --quiet` 通過；未建置或部署新 UI 映像，也未驗公司鏡像及漏洞掃描。
+
+
+2026-12-14（台灣）｜[能力計畫](agent-ui-capability-plan.md#intranet-deployment-scope) · [接手清單](agent-ui-implementation-log.md#intranet-deployment-handoff) · [API 契約](agentos-api-contract.md#optional-service-api)。**NET-01～05 已完成本機與正式測試映像驗證（詳見上方最終本機驗證）；公司實際鏡像與部署待目標環境驗證。** 表內為完整通過條件。
+
+| 案例 | 操作與通過條件 | 應留證據 |
+| --- | --- | --- |
+| NET-01 | 禁止公網、清除瀏覽器快取，建置並首次開啟 Overview、Chat 與程式碼區。無 Google Fonts 或其他外部字型請求。阻擋本機字型後繁中、英文、數字仍可讀且不截斷。 | 建置日誌、字型來源、1440／375 px 截圖 |
+| NET-02 | 只有核准的內部來源或預備快取可用。乾淨環境核對 Yarn 4.13.0，immutable 安裝後鎖檔無差異。驗證 lint、型別、單測、正式建置、容器啟動及開發 Compose。 | 前端 commit、Yarn 版本、鎖檔差異與建置紀錄 |
+| NET-03 | 依使用者澄清，範圍限附圖的 `picomatch` 各分支與 `flatted`，確認鎖檔與映像內版本及 PR #202 回補行為皆通過；不以公司掃描器複掃作為結案條件。 | 映像 digest、CVE／GHSA、依賴路徑、前後版本及驗證結果 |
+| NET-04 A | 已知 Queue 關閉時走訪 Overview → Operations → System、舊連結、重新整理及輪詢，stats／jobs 均為 0 次請求。未知時首次觸發明確未設定 503，同時讀取合併為 1 次，判定後不再自動請求。 | 去識別化請求次數、能力診斷與三頁截圖，確認無紅色錯誤、假零值或重複通知 |
+| NET-04 B | 啟用 Queue 後 Re-check，驗證空佇列及有工作兩種 200。展開才查 jobs，jobs 403 時保留統計。切換至另一連線並延遲舊回應，確認狀態不互相覆蓋。 | 重查前後畫面與請求順序 |
+| NET-05 | 逐一模擬其他選用來源未設定、一般 503、逾時、401、403、404、有效空資料與整台離線。依契約核對局部重試、連線提示及恢復。單一來源異常時其餘卡片與導覽仍可用。 | 逐來源狀態、操作結果及去識別化網路紀錄 |
+
 ## Provider Verification
 
 2026-12-13（台灣）｜**獨立前端 `agent-ui`（[`e183ebe`](https://github.com/CletusLee/agent-ui/commit/e183ebe5fb68e168ce24ddc8dd10581794952124)，最新正式建置 `xrGfqKVMViGD070xJhy-O`；核心 Provider 隔離驗收於 `huMxHbLlhBr-LUM1vPr6t` 執行後並於 `xrGfqKVMViGD070xJhy-O` 複驗 94/94 單測與全工作區 1440/375 px 選單排版）完成 `PROV-01`～`PROV-10` 之單元、伺服器路由、Direct 隔離建置、Chrome Playwright 隔離驗收，以及實機 Docker Compose（`Agno 3.2.1 原生`、`Agno 3.2.1 Factory`、`Agno 2.9.0 原生` 與 `Langfuse v3`）雙向獨立與實機 A/B 端到端驗收。** [能力計畫](agent-ui-capability-plan.md#provider-scope) · [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [API 契約](agentos-api-contract.md#provider-api)

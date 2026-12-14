@@ -1,5 +1,20 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+## Intranet Deployment Scope
+
+2026-12-14（台灣）｜**NET-01～05 已完成本機實作、有界驗證並提交至獨立前端 [`624f11b`](https://github.com/CletusLee/agent-ui/commit/624f11bfe93311aae562c56dde7f5882e65f3fbf)（基於 `e183ebe`）。** 公司實際鏡像與部署仍需在目標環境驗證。 適用於獨立 Agent UI 與本 POC 的 UI 建置流程。既有 CAP／Provider 驗收未涵蓋本次公司內網情境。[接手清單](agent-ui-implementation-log.md#intranet-deployment-handoff) · [驗收矩陣](agent-ui-verification-evidence.md#intranet-deployment-verification) · [API 判定](agentos-api-contract.md#optional-service-api)
+
+### 內網建置與交付
+
+- [x] **NET-01　本機字型**　移除 `next/font/google`、外部字型 CSS 與預連線。Geist Sans 與 DM Mono 的 400 字重隨前端打包，同源載入，保留 `--font-geist-sans`、`--font-dm-mono`。附圖候選為 `@fontsource/geist-sans`、`@fontsource/dm-mono`，實作前依 [Geist 目錄](https://fontsource.org/fonts/geist)與內部套件庫確認可用套件名、字重及授權。繁中缺字與字型檔失敗時回退至系統中文字型及適當的 sans-serif／monospace。封鎖公網時建置、啟動和首次開頁均須成功。
+- [x] **NET-02　統一套件管理**　獨立前端 `package.json` 指定 `"packageManager": "yarn@4.13.0"`，只維護 `yarn.lock`。開發、驗證、CI、Docker 和 Compose 同步移轉，乾淨環境以 `yarn install --immutable` 重建。原始碼、基底映像、系統套件、Yarn 本體與依賴須能由公司鏡像或預備快取取得，禁止回退公網。範圍限 Agent UI。
+- [x] **NET-03　CVE 修補**　依使用者 2026-12-14 澄清，範圍限附圖中的 `picomatch` 與 `flatted`，不以公司掃描器複掃交付映像作為本階段結案條件。已鎖定 `picomatch` 2.3.2／4.0.7、`flatted` 3.4.2，並對兩個 picomatch 主版本分別回補[上游已合併修正](https://github.com/micromatch/picomatch/pull/202)，不跨主版本覆寫。換行字元與 dotfile 迴歸案例在本機及正式映像內均通過（另註：Next.js 15.5.18 內部仍自帶編譯版 `next/dist/compiled/picomatch`）。
+
+### 選用功能未啟用
+
+- [x] **NET-04　跨頁一致降級**　延伸 CAP-03、05、06、08、09。Overview、Control Plane → Operations、System → Queue 共用同一連線的能力證據。已知未設定時摘要略過該數值並重排，專頁或舊連結顯示「此連線尚未啟用 Durable Queue」與「重新檢查」。不得顯示紅色 503、全域錯誤通知、假零值或無限載入。保留健康狀態、最近執行及其他可用功能。
+- [x] **NET-05　請求與復原**　依[選用服務契約](agentos-api-contract.md#optional-service-api)區分未設定、權限不足、暫時故障與整台離線。逐項檢查 Approvals、Schedules、Knowledge、Metrics、Traces 等選用來源。沿用既有能力狀態與顯示偏好，無須修改 AgentOS 或要求公司開啟未使用的服務。
+
 ## Provider Scope
 
 2026-12-13（台灣）｜**Provider 架構已實作並提交至獨立前端 [`e183ebe`](https://github.com/CletusLee/agent-ui/tree/e183ebe5fb68e168ce24ddc8dd10581794952124)（基於 `90470ab`，正式建置 `xrGfqKVMViGD070xJhy-O`）；`PROV-01`～`PROV-10` 全數通過單元、伺服器路由、Direct 隔離、全頁選單／375 px 檢查，以及實機 Docker Compose（`Agno 3.2.1 原生`、`Agno 3.2.1 Factory`、`Agno 2.9.0 原生` 與 `Langfuse v3`）雙向獨立與跨版切換驗收。** [實作紀錄](agent-ui-implementation-log.md#provider-implementation) · [驗收證據](agent-ui-verification-evidence.md#provider-verification) · [API 契約](agentos-api-contract.md#provider-api)
