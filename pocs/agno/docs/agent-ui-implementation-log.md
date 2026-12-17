@@ -4,6 +4,16 @@
 
 ## Fleet Monitoring & Scale UI Handoff
 
+### 2026-12-17 實作與雙模式驗收 checkpoint
+
+獨立前端 `agent-ui-delivery`（正式建置 `S6-0uqiliRlfsVHPHNm3F`）已完成 **`FLT-01`～`FLT-08`** 實作、單元測試、Direct 無後端與 Managed 實機 PostgreSQL 16 驗收，並補齊 README 與實機截圖：
+
+- **FLT-01（批次授權與後端分頁）**：`src/lib/server/controlPlane/{types,rbac,providers}.ts` 新增 `AuthzProvider.getRuntimePermissionsBatch` 與 `computeRuntimePermissionsBatch` 消除 N+1 查詢；`GET /api/control-plane/v1/runtimes` 支援 `page`、`pageSize`、`sort`（預設 `fault_first`）、`environment`、`teamId`、`health`、`q` 並維持先授權再計算全量 `summary` 與分頁。
+- **FLT-02（多機狀態聚合器）**：新增 `src/lib/server/controlPlane/fleet.ts` 與 `/api/control-plane/v1/fleet/{summary,refresh}`，實作受控併發池（預設 6，上限 10）、單台 5s 逾時、20s TTL 快取與 Single-flight 去重、`(runtimeId, revision, credentialId, opsScopeHash)` 快取隔離、上游 401 隔離、Queue 503 `not_configured` 抑制與每使用者 10s 節流（429）；於 `POST/PATCH/DELETE /runtimes` 與 `/test` 串接快取失效。
+- **FLT-03 / 05（Direct 受控批次檢查與搜尋釘選切換器）**：新增 `src/control/fleetPrefs.ts`（Direct／Managed 按 `userId` 隔離保存釘選上限 5 與最近切換上限 3，登出即清除）與 `src/control/checks.ts` 的 `runControlledBatchChecks`（上限 4 並行、略過缺 Token 連線、支援全部中止）。升級 `ConnectionManager.tsx` 與 `control.css` 的 `Select AgentOS` Popover（頂部固定搜尋框與環境膠囊、Pinned／Recent 分區、限高捲動、底部固定管理連結）。
+- **FLT-04 / 06 / 07（多機看板、分頁、Sticky 詳情與折疊分組）**：沿用既有視覺基底升級 `ManagedFleet.tsx`、`ManagedContext.tsx`、`Connections.tsx` 與 `globals.css`（修正 375 px 頂部工具列換行），提供三視圖（雙欄＋Sticky 詳情／多機總覽表／狀態卡片牆）、異常優先排序、環境／團隊折疊分組、Managed 後端分頁（25／50）與 Direct 超過 20 筆自動分頁，以及選配 30s 前景自動刷新（背景分頁自動暫停）。
+- **FLT-08（驗證與截圖）**：`tsc --noEmit`、`eslint src`（0 錯誤 0 警告）、112/112 單元測試（含 `tests/fleet-scale.test.mjs`）、`next build` + `check-direct-build.mjs`（210 來源檔／199 產物檔）、`tests/fleet-browser-verify.mjs`（Direct 24 台 0 平台請求＋Managed 28 台 1440／375 px 零溢出）與 `tests/fleet-managed-live-e2e.mjs`（實機 PostgreSQL 16 + 26 台登錄 + `/runtimes` 分頁 + `/fleet/summary` 聚合 + `/fleet/refresh` 429 節流，臨時容器已清理）全數通過。截圖存於 `agent-ui-delivery/docs/screenshots/fleet-*.png` 並已更新至 `agent-ui-delivery/README.md`。
+
 ### 2026-12-17 規劃交接
 
 本次僅新增 [FLT-01～08 任務](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope)、[待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification)與 [API 草案](agentos-api-contract.md#fleet-monitoring--scale-ui-api)，尚未修改前端或後端程式碼。接手基準為已完成 `MGD-01～09` 驗收之獨立前端 `agent-ui-delivery`（建置 `v_WrRwvmDrueCHQmlhXKr`）。

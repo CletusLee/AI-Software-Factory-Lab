@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-12-17T14:39:50.876Z",
+  "direct": {
+    "ok": true,
+    "cpRequests": 0,
+    "initialProbes": 0,
+    "overflow375": false
+  },
+  "managed": {
+    "ok": true,
+    "runtimes": 28,
+    "overflow375": false
+  },
+  "screenshots": [
+    "docs/screenshots/fleet-direct-1440.png",
+    "docs/screenshots/fleet-switcher-1440.png",
+    "docs/screenshots/fleet-managed-split-1440.png",
+    "docs/screenshots/fleet-managed-table-1440.png",
+    "docs/screenshots/fleet-managed-375.png"
+  ]
+}

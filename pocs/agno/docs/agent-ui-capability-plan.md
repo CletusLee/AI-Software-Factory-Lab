@@ -2,7 +2,7 @@
 
 ## Fleet Monitoring & Scale UI Scope
 
-2026-12-17（台灣）｜**規劃階段（尚未實作）**｜本階段接續已交付之 `MGD-01～09` 與 `NET-01～05`，目標是讓使用者能**「同時掌握多台 AgentOS 狀態」**，並解決連線數量成長至數十至數百台時的效能、切換與版面混亂問題。[實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification) · [API 契約](agentos-api-contract.md#fleet-monitoring--scale-ui-api)
+2026-12-17（台灣）｜**`FLT-01`～`FLT-08` 已完成獨立前端實作、正式建置（`S6-0uqiliRlfsVHPHNm3F`）、112/112 單元測試、Direct 無後端（24 台）與 Managed 實機 PostgreSQL 16（26 台實測分頁＋聚合＋429 節流）及 28 台 Playwright 1440／375 px 畫面與截圖驗收**（報告：[fleet-browser-report.json](agent-ui-cap-321/fleet-browser-report.json)）。[實作紀錄](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [驗收證據](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification) · [API 契約](agentos-api-contract.md#fleet-monitoring--scale-ui-api)
 
 ### 設計邊界與不變量
 
@@ -13,23 +13,23 @@
 
 ### 第一階段　後端大容量授權分頁與多機聚合引擎
 
-- [ ] **FLT-01　批次授權與分頁查詢（Managed Registry Scale）**　重構 `GET /api/control-plane/v1/runtimes`，移除逐筆循序 `await authz.getRuntimePermissions(...)` 的 N+1 瓶頸，改為批次載入主體綁定並於單次計算有效權限（於 `AuthzProvider` 擴充可選的批次方法並向下相容）。支援後端分頁（`page`、`pageSize` 預設 25、上限 100）、排序（`fault_first`、`environment`、`name`、`checked_at`）與篩選（`environment`、`teamId`、`health`、`q`）。維持先授權再統計與分頁，頂部 `summary`（`visible = available + needsCheck + disabled`）反映篩選後的全部授權範圍。
-- [ ] **FLT-02　Managed 多機狀態聚合器（Fleet Status Aggregator）**　新增 `GET /api/control-plane/v1/fleet/summary` 與手動刷新 `POST /api/control-plane/v1/fleet/refresh`（含 CSRF 與節流）。伺服器端以受控併發池（預設 `concurrency = 6`，可配置上限 `10`）與單台獨立逾時（預設 5 秒）收集授權範圍內啟用主機的 `/health`、`/info`、`/config` 健康與版本，以及在該台能力非 `not_configured`／`unsupported` 時按權限選讀 `/approvals?status=pending`（待審數）、`/queue/stats`（排隊數與最久等待）與排程異常摘要。實作短時伺服器端快取（TTL 15～30 秒）與同目標請求去重（Single-flight），快取鍵隔離 `(runtimeId, revision, credentialId, permissionScope)`，於設定更新、停用、移除或憑證異動時立即失效。嚴格沿用 `NET-04／05` 規則，已知未啟用的選用服務不重發 503 請求。
-- [ ] **FLT-03　Direct 模式受控批次檢查（Direct Multi-Check Guard）**　Direct 模式維持開頁不背景輪詢，於 Connections 頁新增手動「檢查目前清單」與「檢查已釘選連線」操作。瀏覽器端採受控併發佇列（上限 4 台並行）送出唯讀檢查，自動略過缺 Token 且未勾選公開存取的項目（標示 `Token required` 不發請求）。提供「全部中止」與離開分頁自動 `AbortController` 取消，遲到回應須核對連線 ID、網址與憑證版本後才可寫入。
+- [x] **FLT-01　批次授權與分頁查詢（Managed Registry Scale）**　重構 `GET /api/control-plane/v1/runtimes`，移除逐筆循序 `await authz.getRuntimePermissions(...)` 的 N+1 瓶頸，改為批次載入主體綁定並於單次計算有效權限（於 `AuthzProvider` 擴充可選的批次方法並向下相容）。支援後端分頁（`page`、`pageSize` 預設 25、上限 100）、排序（`fault_first`、`environment`、`name`、`checked_at`）與篩選（`environment`、`teamId`、`health`、`q`）。維持先授權再統計與分頁，頂部 `summary`（`visible = available + needsCheck + disabled`）反映篩選後的全部授權範圍。
+- [x] **FLT-02　Managed 多機狀態聚合器（Fleet Status Aggregator）**　新增 `GET /api/control-plane/v1/fleet/summary` 與手動刷新 `POST /api/control-plane/v1/fleet/refresh`（含 CSRF 與節流）。伺服器端以受控併發池（預設 `concurrency = 6`，可配置上限 `10`）與單台獨立逾時（預設 5 秒）收集授權範圍內啟用主機的 `/health`、`/info`、`/config` 健康與版本，以及在該台能力非 `not_configured`／`unsupported` 時按權限選讀 `/approvals?status=pending`（待審數）、`/queue/stats`（排隊數與最久等待）與排程異常摘要。實作短時伺服器端快取（TTL 15～30 秒）與同目標請求去重（Single-flight），快取鍵隔離 `(runtimeId, revision, credentialId, permissionScope)`，於設定更新、停用、移除或憑證異動時立即失效。嚴格沿用 `NET-04／05` 規則，已知未啟用的選用服務不重發 503 請求。
+- [x] **FLT-03　Direct 模式受控批次檢查（Direct Multi-Check Guard）**　Direct 模式維持開頁不背景輪詢，於 Connections 頁新增手動「檢查目前清單」與「檢查已釘選連線」操作。瀏覽器端採受控併發佇列（上限 4 台並行）送出唯讀檢查，自動略過缺 Token 且未勾選公開存取的項目（標示 `Token required` 不發請求）。提供「全部中止」與離開分頁自動 `AbortController` 取消，遲到回應須核對連線 ID、網址與憑證版本後才可寫入。
 
 ### 第二階段　多機狀態總覽看板
 
-- [ ] **FLT-04　多機狀態總覽視圖（Fleet Status Board）**　在 Managed（`AgentOS 艦隊`）與 Direct（`Control Plane → Connections`）提供可切換的「總覽卡片／緊湊表格」多機狀態視圖，同時呈現各台主機之名稱、環境徽章、所屬團隊、健康燈號、Agno 版本、待審數、排隊數、最後檢查時間（含快取／過期提示）與快捷操作（單台重查、進入工作區、查看我的操作權限）。頂部 KPI 卡片明確列出異常／離線台數、總待審數與總排隊數，並附有效回報分母（如 `4/6 台已回報`）。提供「手動刷新全部」與預設關閉的「前景自動刷新（30s／60s）」，瀏覽器分頁隱藏或離線時自動暫停；點擊「進入工作區」才切換 `activeId` 並載入單機工作區。
+- [x] **FLT-04　多機狀態總覽視圖（Fleet Status Board）**　在 Managed（`AgentOS 艦隊`）與 Direct（`Control Plane → Connections`）提供可切換的「總覽卡片／緊湊表格」多機狀態視圖，同時呈現各台主機之名稱、環境徽章、所屬團隊、健康燈號、Agno 版本、待審數、排隊數、最後檢查時間（含快取／過期提示）與快捷操作（單台重查、進入工作區、查看我的操作權限）。頂部 KPI 卡片明確列出異常／離線台數、總待審數與總排隊數，並附有效回報分母（如 `4/6 台已回報`）。提供「手動刷新全部」與預設關閉的「前景自動刷新（30s／60s）」，瀏覽器分頁隱藏或離線時自動暫停；點擊「進入工作區」才切換 `activeId` 並載入單機工作區。
 
 ### 第三階段　大容量清單防亂 UI 升級（4 項核心調整）
 
-- [ ] **FLT-05　切換器升級（Searchable & Pinned Switcher）**　升級頁首與側欄 `Select AgentOS` Popover：頂部固定即時搜尋框（過濾名稱、環境、團隊或 URL）與環境快速篩選膠囊（`ALL / PROD / UAT / DEV`）；最上方優先顯示「已釘選（Pinned，最多 5 台）」與「最近使用（Recent，最多 3 台）」區塊；清單區限制最大捲動高度（如 `max-h-80 overflow-y-auto`），並將「新增 AgentOS」與「管理連線／AgentOS 管理」固定在底部 Footer 不隨捲動消失。完整支援鍵盤方向鍵、輸入篩選、Enter 切換、Esc 關閉與焦點回復。
-- [ ] **FLT-06　清單分頁、固定詳情欄與防捲動脫節（Pagination & Sticky Detail）**　Managed 雙欄清單接入 `FLT-01` 後端分頁控制（每頁 `25 / 50` 筆與 `第 X–Y 筆，共 N 台`），切換篩選或排序時重設回第 1 頁；桌面版右側詳情欄改為 `sticky` 獨立捲動（`lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto`），確保捲動至深處點選任一台時右側詳情始終可見不脫節；窄版（`< 1024px`／`375px`）以抽屜／次頁呈現詳情並保留返回後的捲動位置與焦點。Direct 清單超過 20 筆自動啟用分頁（`20 / 50 / 全部`），並將檢查詳情改為桌面側邊 `sticky` 面板或列內展開／抽屜，不再固定推至清單最底端。
-- [ ] **FLT-07　視覺分層、異常置頂、折疊分組與釘選偏好（Visual Hierarchy & Grouping）**　預設排序改為「異常優先（Fault-first）」：`offline / error / unauthorized / missing_credential` → `unchecked` → `available`（同層依 `PROD → UAT → DEV → LOCAL` 與名稱排序）→ `disabled` 置底。支援切換「純清單」、「依環境折疊分組」與「依團隊折疊分組（Managed）」，分組標頭顯示組內總數與異常數。支援單台釘選／取消釘選（Direct 存於本機非機密偏好；Managed 依 `userId` 隔離保存，登出清除跨帳號殘留）。所有長名稱、團隊與 URL 一律 `truncate` 並補 `title`，徽章寬度對齊，1440 px 與 375 px 零水平溢出。
+- [x] **FLT-05　切換器升級（Searchable & Pinned Switcher）**　升級頁首與側欄 `Select AgentOS` Popover：頂部固定即時搜尋框（過濾名稱、環境、團隊或 URL）與環境快速篩選膠囊（`ALL / PROD / UAT / DEV`）；最上方優先顯示「已釘選（Pinned，最多 5 台）」與「最近使用（Recent，最多 3 台）」區塊；清單區限制最大捲動高度（如 `max-h-80 overflow-y-auto`），並將「新增 AgentOS」與「管理連線／AgentOS 管理」固定在底部 Footer 不隨捲動消失。完整支援鍵盤方向鍵、輸入篩選、Enter 切換、Esc 關閉與焦點回復。
+- [x] **FLT-06　清單分頁、固定詳情欄與防捲動脫節（Pagination & Sticky Detail）**　Managed 雙欄清單接入 `FLT-01` 後端分頁控制（每頁 `25 / 50` 筆與 `第 X–Y 筆，共 N 台`），切換篩選或排序時重設回第 1 頁；桌面版右側詳情欄改為 `sticky` 獨立捲動（`lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto`），確保捲動至深處點選任一台時右側詳情始終可見不脫節；窄版（`< 1024px`／`375px`）以抽屜／次頁呈現詳情並保留返回後的捲動位置與焦點。Direct 清單超過 20 筆自動啟用分頁（`20 / 50 / 全部`），並將檢查詳情改為桌面側邊 `sticky` 面板或列內展開／抽屜，不再固定推至清單最底端。
+- [x] **FLT-07　視覺分層、異常置頂、折疊分組與釘選偏好（Visual Hierarchy & Grouping）**　預設排序改為「異常優先（Fault-first）」：`offline / error / unauthorized / missing_credential` → `unchecked` → `available`（同層依 `PROD → UAT → DEV → LOCAL` 與名稱排序）→ `disabled` 置底。支援切換「純清單」、「依環境折疊分組」與「依團隊折疊分組（Managed）」，分組標頭顯示組內總數與異常數。支援單台釘選／取消釘選（Direct 存於本機非機密偏好；Managed 依 `userId` 隔離保存，登出清除跨帳號殘留）。所有長名稱、團隊與 URL 一律 `truncate` 並補 `title`，徽章寬度對齊，1440 px 與 375 px 零水平溢出。
 
 ### 第四階段　壓測、故障隔離與回歸驗收
 
-- [ ] **FLT-08　大容量清單與多機聚合回歸（Scale, Fault & Accessibility Verification）**　以 **50 台（標準規模）與 200 台（壓力規模）** 驗證 `GET /runtimes` 批次授權效能與分頁統計不變量、切換器搜尋與固定 Footer、雙欄 `sticky` 詳情、分頁與折疊分組。另以實機雙版本 AgentOS（`3.2.1` + `2.9.0`）混合離線、逾時、缺憑證、上游 401 與 Queue 503 節點驗證 `GET /fleet/summary` 併發上限、局部故障隔離、跨角色快取隔離與 Direct 零後端請求回歸（含 1440 px／375 px 無障礙與鍵盤檢查）。
+- [x] **FLT-08　大容量清單與多機聚合回歸（Scale, Fault & Accessibility Verification）**　以 **50 台（標準規模）與 200 台（壓力規模）** 驗證 `GET /runtimes` 批次授權效能與分頁統計不變量、切換器搜尋與固定 Footer、雙欄 `sticky` 詳情、分頁與折疊分組。另以實機雙版本 AgentOS（`3.2.1` + `2.9.0`）混合離線、逾時、缺憑證、上游 401 與 Queue 503 節點驗證 `GET /fleet/summary` 併發上限、局部故障隔離、跨角色快取隔離與 Direct 零後端請求回歸（含 1440 px／375 px 無障礙與鍵盤檢查）。
 
 ## Managed Control Plane Scope
 

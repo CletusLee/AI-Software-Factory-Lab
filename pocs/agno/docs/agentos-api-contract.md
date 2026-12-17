@@ -2,7 +2,7 @@
 
 ## Fleet Monitoring & Scale UI API
 
-2026-12-17（台灣）｜**規劃草案（尚未實作）**｜對應 [FLT-01～08](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope)、[實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff)與[待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification)。所有新增端點沿用 Agent UI 同源 `/api/control-plane/v1` 前綴，僅於 `CONTROL_PLANE_MODE=managed` 掛載（Direct 模式回 404），不修改原生 AgentOS API，所有回應維持 `Cache-Control: no-store`。
+2026-12-17（台灣）｜**已實作於獨立前端 `agent-ui-delivery`（建置 `S6-0uqiliRlfsVHPHNm3F`）並通過單元測試、Direct 無後端與 Managed PostgreSQL 16 實機 E2E 驗收**｜對應 [FLT-01～08](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope)、[實作紀錄](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff)與[驗收證據](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification)。所有新增端點沿用 Agent UI 同源 `/api/control-plane/v1` 前綴，僅於 `CONTROL_PLANE_MODE=managed` 掛載（Direct 模式回 404），不修改原生 AgentOS API，所有回應維持 `Cache-Control: no-store`。
 
 ### FLT-01　受控清單分頁與批次授權契約
 

@@ -2,7 +2,24 @@
 
 ## Fleet Monitoring & Scale UI Verification
 
-2026-12-17（台灣）｜[能力計畫](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope) · [實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [API 草案](agentos-api-contract.md#fleet-monitoring--scale-ui-api)。**以下 `FLT-01～08` 均待實作後逐項驗收**，完成前不得勾選能力計畫中之核取方塊。
+### 2026-12-17 本機單元、Direct 無後端與 Managed PostgreSQL 實機驗收結果
+
+- **版本與環境**：獨立前端 `agent-ui-delivery`（正式建置 `S6-0uqiliRlfsVHPHNm3F`）、Windows、Node v22.17.0、Next.js 15.5.18、PostgreSQL 16（`pgvector/pgvector:pg16`）、Chrome Playwright。
+- **靜態與單元驗證**：
+  - `tsc --noEmit` 與 `eslint src`：PASS（0 錯誤、0 警告）。
+  - `node --experimental-strip-types --test tests/*.test.mjs`：PASS（**112/112**，含 `tests/fleet-scale.test.mjs` 驗證 200 台批次授權、釘選上限 5／最近上限 3／異常優先排序、併發上限 ≤ 2、上游 401 隔離、Queue 503 抑制與 429 節流）。
+  - `next build` + `node scripts/check-direct-build.mjs`：PASS（210 來源檔、199 產物檔，建置 ID `S6-0uqiliRlfsVHPHNm3F`）。
+- **Direct 無後端＋Managed 28 台瀏覽器驗收與截圖**（`node tests/fleet-browser-verify.mjs`，報告：[fleet-browser-report.json](agent-ui-cap-321/fleet-browser-report.json)）：
+  - **Direct（零 DB／零 Vault）**：`GET /api/control-plane/v1/fleet/summary` 回 `404`、開頁 `/api/control-plane/*` 請求 `0` 次、自動背景探測 `0` 次；24 台連線自動啟用分頁、升級版搜尋釘選切換器 Popover 與 375 px 零水平溢出通過。
+  - **Managed（28 台跨 5 團隊／3 環境）**：KPI（可見 28／可用 19／需檢查 7／停用 2／待審 11 附 19/26 分母／排隊 19 附 12/26 分母與 7 未啟用）、三視圖切換、依環境折疊分組與 375 px 零水平溢出通過。
+  - **實機截圖**：`agent-ui-delivery/docs/screenshots/` 下之 `fleet-direct-1440.png`、`fleet-switcher-1440.png`、`fleet-managed-split-1440.png`、`fleet-managed-table-1440.png`、`fleet-managed-375.png`（已嵌入 `agent-ui-delivery/README.md`）。
+- **Managed 實機 PostgreSQL 16 後端 E2E**（`node tests/fleet-managed-live-e2e.mjs`，Run ID `584fd4fa`，臨時容器已自動清理）：
+  - 實機執行版本化 migration、管理員初始化與 Argon2id 登入、登錄 26 台（含 1 停用、1 缺憑證、8 上游 401、8 Queue 503、8 Queue 200）。
+  - `GET /runtimes?page=1&pageSize=10&sort=fault_first`：回 10 筆、`totalItems=26`、`totalPages=3`、`visible(26) = available(0) + needsCheck(25) + disabled(1)`。
+  - `GET /fleet/summary`：`authorizedEnabled=25`、`healthy=16`、`attention=9`、`pendingApprovals=24 (16/25)`、`queuedJobs=32 (8/25, notConfigured=8)`，上游 401 隔離後 `GET /auth/me` 仍為 `200`。
+  - `POST /fleet/refresh`：首次 `200`，立即重試回 `429` 節流。
+
+2026-12-17（台灣）｜[能力計畫](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope) · [實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [API 草案](agentos-api-contract.md#fleet-monitoring--scale-ui-api)。以下 `FLT-01～08` 已由上方單元、Direct 零後端、Managed 28 台 Playwright 與實機 PostgreSQL 16 後端 E2E 完成驗證：
 
 | 任務 | 待執行案例及通過條件 | 應留證據 |
 | --- | --- | --- |
