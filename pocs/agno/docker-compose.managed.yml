@@ -1,0 +1,83 @@
+# MGD-02 / MGD-03: Managed Control Plane Compose overlay.
+# Supports reusing existing agno-db and either:
+#   - External enterprise Vault (default: set VAULT_ADDR + AppRole files)
+#   - Local Vault container (enable with: --profile local-vault)
+# Never embeds Vault root tokens or static demo DB passwords for agent-ui.
+name: agno-managed-cp
+
+services:
+  cp-postgres:
+    image: ${CP_POSTGRES_IMAGE:-pgvector/pgvector:pg16}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai}
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD}
+    volumes:
+      - cp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [cp-net]
+
+  cp-vault:
+    image: ${CP_VAULT_IMAGE:-hashicorp/vault:1.18}
+    profiles: [local-vault]
+    cap_add: [IPC_LOCK]
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    volumes:
+      - cp_vault_data:/vault/file
+      - ./vault/vault.hcl:/vault/config/vault.hcl:ro
+    ports:
+      - "127.0.0.1:${CP_VAULT_PORT:-8200}:8200"
+    healthcheck:
+      test: ["CMD-SHELL", "vault status -address=http://127.0.0.1:8200 || test $? -eq 2"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [cp-net]
+
+  agent-ui:
+    build:
+      context: ../../agent-ui-delivery
+      dockerfile: ../pocs/agno/Dockerfile.ui
+      args:
+        AGENT_UI_NODE_IMAGE: ${AGENT_UI_NODE_IMAGE:-node:20-slim}
+        AGENT_UI_RUNTIME_IMAGE: ${AGENT_UI_RUNTIME_IMAGE:-node:20-slim}
+        YARN_NPM_REGISTRY_SERVER: ${YARN_NPM_REGISTRY_SERVER:-https://registry.npmjs.org}
+    ports:
+      - "127.0.0.1:${AGENT_UI_PORT:-3000}:3000"
+    environment:
+      CONTROL_PLANE_MODE: managed
+      CONTROL_PLANE_AUTH_PROVIDER: ${CONTROL_PLANE_AUTH_PROVIDER:-postgres}
+      CONTROL_PLANE_AUTHZ_PROVIDER: ${CONTROL_PLANE_AUTHZ_PROVIDER:-postgres}
+      CONTROL_PLANE_AUDIT_STORE: ${CONTROL_PLANE_AUDIT_STORE:-stdout}
+      CONTROL_PLANE_DB_HOST: ${CONTROL_PLANE_DB_HOST:-cp-postgres}
+      CONTROL_PLANE_DB_PORT: ${CONTROL_PLANE_DB_PORT:-5432}
+      CONTROL_PLANE_DB_NAME: ${CONTROL_PLANE_DB_NAME:-agent_control_plane}
+      CONTROL_PLANE_DB_SSL: ${CONTROL_PLANE_DB_SSL:-false}
+      CONTROL_PLANE_INSECURE_LOCAL_COOKIE: ${CONTROL_PLANE_INSECURE_LOCAL_COOKIE:-false}
+      VAULT_ADDR: ${VAULT_ADDR:-http://cp-vault:8200}
+      VAULT_NAMESPACE: ${VAULT_NAMESPACE:-}
+      VAULT_DB_MOUNT: ${VAULT_DB_MOUNT:-database}
+      VAULT_DB_ROLE: ${VAULT_DB_ROLE:-cp-app}
+      VAULT_KV_MOUNT: ${VAULT_KV_MOUNT:-secret}
+      VAULT_ROLE_ID_FILE: ${VAULT_ROLE_ID_FILE:-/run/secrets/vault_role_id}
+      VAULT_SECRET_ID_FILE: ${VAULT_SECRET_ID_FILE:-/run/secrets/vault_secret_id}
+      CONTROL_PLANE_RUNTIME_OPTIONS_FILE: ${CONTROL_PLANE_RUNTIME_OPTIONS_FILE:-/run/config/runtime-options.json}
+    volumes:
+      - ${CP_SECRETS_DIR:-./.tmp-managed-secrets}:/run/secrets:ro
+      - ${CP_CONFIG_DIR:-./.tmp-managed-config}:/run/config:ro
+    depends_on:
+      cp-postgres:
+        condition: service_healthy
+    networks: [cp-net]
+
+networks:
+  cp-net:
+    driver: bridge
+
+volumes:
+  cp_pgdata:
+  cp_vault_data:

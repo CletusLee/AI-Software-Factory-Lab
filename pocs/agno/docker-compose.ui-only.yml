@@ -1,0 +1,19 @@
+# MGD-01a: Standalone UI-only Direct quickstart (zero DB, Vault, or AgentOS dependency).
+# Usage:
+#   docker compose -f pocs/agno/docker-compose.ui-only.yml up --build
+name: agent-ui-direct-only
+
+services:
+  agent-ui:
+    build:
+      context: ../../agent-ui-delivery
+      dockerfile: ../pocs/agno/Dockerfile.ui
+      args:
+        AGENT_UI_NODE_IMAGE: ${AGENT_UI_NODE_IMAGE:-node:20-slim}
+        AGENT_UI_RUNTIME_IMAGE: ${AGENT_UI_RUNTIME_IMAGE:-node:20-slim}
+        YARN_NPM_REGISTRY_SERVER: ${YARN_NPM_REGISTRY_SERVER:-https://registry.npmjs.org}
+    ports:
+      - "${AGENT_UI_PORT:-3000}:3000"
+    environment:
+      CONTROL_PLANE_MODE: direct
+    restart: unless-stopped

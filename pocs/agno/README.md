@@ -1,5 +1,15 @@
 # Agno AI Factory local POC
 
+## Managed Control Plane · 2026-12-17
+
+Agent UI (`agent-ui-delivery`, build `WOWcbzbIX5hnYNdxsm6xj`) now supports both **Direct mode** (default, zero DB/Vault dependency) and **Managed Control Plane mode** (`MGD-01`–`MGD-09`, PostgreSQL + HashiCorp Vault dynamic DB leases + 5-role RBAC + Multi-AgentOS proxy).
+
+- **Pure UI Direct quickstart (no DB/Vault/AgentOS)**: `docker compose -f pocs/agno/docker-compose.ui-only.yml up --build`
+- **Managed Control Plane Compose overlay** (supports external Vault or `--profile local-vault`): [docker-compose.managed.yml](docker-compose.managed.yml) · [vault.hcl](vault/vault.hcl)
+- **Migrations & one-time admin bootstrap**: `agent-ui-delivery/scripts/cp-migrate.mjs` and `agent-ui-delivery/scripts/cp-bootstrap-admin.mjs` (runs once on an empty DB; normal restarts require no admin password or static DB password).
+- **Automated verification**: `node pocs/agno/tests/managed-e2e/verify.mjs` ([report](docs/agent-ui-cap-321/managed-e2e-report.json)), plus 109/109 unit tests in `agent-ui-delivery/tests/*.test.mjs`.
+- **Docs & screenshots**: [Capability Plan](docs/agent-ui-capability-plan.md#managed-control-plane-scope) · [Implementation Log](docs/agent-ui-implementation-log.md#managed-control-plane-handoff) · [Verification Evidence](docs/agent-ui-verification-evidence.md#managed-control-plane-verification) · [API Contract](docs/agentos-api-contract.md#managed-control-plane-api) · [Agent UI README & Screenshots](../../agent-ui-delivery/README.md#managed-control-plane-enterprise-mode)
+
 ## Standalone Agent UI · 2026-12-13
 
 The [standalone frontend](https://github.com/CletusLee/agent-ui#quick-start) now includes the **Metadata Provider** architecture at [`e183ebe`](https://github.com/CletusLee/agent-ui/tree/e183ebe5fb68e168ce24ddc8dd10581794952124) (extending the [`9c000b7`](https://github.com/CletusLee/agent-ui/tree/9c000b73267256e3d37e920644821b3d0f560d22) Agno 3.2.1 baseline). Without patching AgentOS or adding `/factory/*` routes, the UI derives Workflow references on the client and lets each connection opt into **Metadata Manifest v1** snapshots (exported from this POC via `python -m integration.export_manifest --output docs/examples/manifest-v1.factory.json`), read-only **Work Items** (local JSON, server URL/file, GitHub/GitLab/Jira), or server-side **Langfuse v3** A/B comparisons via **Control Plane → Connections → Metadata & Provider Sources**. See the [Provider capability plan](docs/agent-ui-capability-plan.md#provider-scope), [Provider verification evidence](docs/agent-ui-verification-evidence.md#provider-verification), and [ephemeral Docker Compose verification](tests/provider-compose/README.md) (`Agno 3.2.1 ↔ 2.9.0`, live Langfuse v3, `I1`–`I5`).

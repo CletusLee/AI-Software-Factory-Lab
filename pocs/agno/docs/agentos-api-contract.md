@@ -1,5 +1,186 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+## Fleet Monitoring & Scale UI API
+
+2026-12-17（台灣）｜**規劃草案（尚未實作）**｜對應 [FLT-01～08](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope)、[實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff)與[待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification)。所有新增端點沿用 Agent UI 同源 `/api/control-plane/v1` 前綴，僅於 `CONTROL_PLANE_MODE=managed` 掛載（Direct 模式回 404），不修改原生 AgentOS API，所有回應維持 `Cache-Control: no-store`。
+
+### FLT-01　受控清單分頁與批次授權契約
+
+擴充既有 `GET /api/control-plane/v1/runtimes`，保持向下相容（未帶分頁參數時預設 `page=1`、`pageSize=25`）：
+
+- **查詢參數**：
+  - `page`（正整數，預設 `1`）、`pageSize`（整數 `1～100`，預設 `25`）
+  - `sort`：`fault_first`（預設）| `environment` | `name` | `checked_at`
+  - `environment`：`DEV` | `UAT` | `PROD`（可選）
+  - `teamId`：團隊 ID（可選）
+  - `health`：`available` | `needs_check` | `offline` | `error` | `unauthorized` | `missing_credential` | `unchecked` | `disabled`（可選）
+  - `q`：名稱或團隊關鍵字（可選）
+- **授權與計算順序**：先由伺服器端批次解析目前使用者的有效權限並過濾不可見主機 → 套用篩選條件 → 計算全量 `summary`（維持 `visible = available + needsCheck + disabled` 不變量）→ 排序 → 裁切當前頁 `items`。
+- **回應結構**：
+  ```json
+  {
+    "summary": { "visible": 52, "available": 44, "needsCheck": 5, "disabled": 3 },
+    "pagination": { "page": 1, "pageSize": 25, "totalItems": 52, "totalPages": 3 },
+    "items": [ /* 同 MGD-06/08a 單筆結構 */ ]
+  }
+  ```
+- **授權介面擴充**：`AuthzProvider` 可選實作 `getRuntimePermissionsBatch(principal, runtimes)` 以一次查詢完成多台授權計算；未實作時由預設層回退至受控批次呼叫，不影響企業自訂 `AuthzProvider` 相容性。
+
+### FLT-02　多機狀態聚合器契約
+
+| 方法與路徑 | 授權與行為 |
+| --- | --- |
+| `GET /api/control-plane/v1/fleet/summary` | 任何已登入使用者皆可呼叫，但僅聚合**目前使用者有權檢視且啟用**的 Runtime。支援 `environment`、`teamId`、`runtimeIds`（最多 50 個 ID，以逗號分隔）篩選。優先回傳未過期之伺服器端快取（TTL 預設 20 秒），缺失或過期項目以受控併發池（預設 `6`，上限 `10`）即時拉取。 |
+| `POST /api/control-plane/v1/fleet/refresh` | 需帶有效 CSRF Token。依請求內指定範圍（`runtimeIds` 上限 50 或環境／團隊篩選）清除該範圍有效快取並強制重查一次。套用每使用者滑動視窗節流（例如每 10 秒最多 1 次全量刷新，超限回 `429` 與 `Retry-After`）。 |
+
+- **單台聚合子項規則**：
+  1. 永遠先執行憑證解析與核准目的地驗證；缺憑證時直接標記 `health: "missing_credential"`，對上游請求數為 `0`。
+  2. 單台獨立逾時預設 `5000 ms`，總請求不得因單台卡死而無期限等待；逾時主機標記 `health: "offline"` 或 `"error"` 與去敏原因 `upstream_timeout`。
+  3. 僅在主機可達且該台已知能力非 `not_configured`／`unsupported` 時，才依目前使用者權限選讀營運計數：
+     - `pendingApprovals`：讀 `GET /approvals?status=pending` 之 `meta.total_count`
+     - `queuedJobs` / `oldestQueuedAgeSeconds`：讀 `GET /queue/stats` 之 `counts.queued` 與 `oldest_queued_age_seconds`（收到 3.2.1 明確未設定 503 時記錄能力為 `not_configured`，後續聚合不再重送）
+  4. **上游 401 隔離**：任一台上游回 401 僅在該筆回傳 `health: "unauthorized"` 與 `reasonCode: "upstream_unauthorized"`，**禁止**撤銷平台 Session 或回傳外層 401。
+- **快取隔離與失效規則**：
+  - 伺服器端快取鍵為 `(runtimeId, revision, credentialId, opsScopeHash)`，同目標進行中的拉取以 Single-flight 合併，避免多人同時開頁引發上游請求風暴。
+  - `PATCH /runtimes/{id}`、`DELETE /runtimes/{id}` 或手動 `POST /runtimes/{id}/test` 完成時，立即使該 `runtimeId` 之聚合快取失效。
+  - 聚合回應僅含去敏摘要欄位，嚴禁包含 Prompt、Run 內容、Tool Payload、憑證、內部 URL 或上游原始錯誤堆疊。
+- **回應結構範例**：
+  ```json
+  {
+    "generatedAt": "2026-12-17T14:00:00.000Z",
+    "totals": {
+      "authorizedEnabled": 12,
+      "reported": 11,
+      "healthy": 9,
+      "attention": 2,
+      "pendingApprovals": { "count": 4, "reportedRuntimes": 10 },
+      "queuedJobs": { "count": 7, "reportedRuntimes": 8 }
+    },
+    "items": [
+      {
+        "runtimeId": "rt-prod-01",
+        "name": "Engineering PROD",
+        "environment": "PROD",
+        "teamId": "team-eng",
+        "teamName": "Engineering",
+        "health": "available",
+        "version": "3.2.1",
+        "checkedAt": "2026-12-17T13:59:55.000Z",
+        "stale": false,
+        "ops": {
+          "approvals": { "status": "available", "pendingCount": 2 },
+          "queue": { "status": "not_configured", "queuedCount": null, "oldestAgeSeconds": null }
+        },
+        "reasonCode": null
+      }
+    ]
+  }
+  ```
+
+### FLT-03、FLT-05～07　前端批次檢查與個人偏好邊界
+
+- **Direct 批次檢查**：瀏覽器端受控併發上限固定為 `4`，單次檢查只針對已填入當頁 Token 或顯式勾選 `anonymous` 的連線發送既有唯讀 GET（`/health`、`/info`、`/config`）。未填 Token 者零請求並標記 `Token required`。任何寫入或模型執行端點一律禁止納入批次檢查。
+- **釘選與最近使用儲存契約**：
+  - Direct 模式存於 `localStorage` 獨立非機密鍵（例如 `agent-ui.cp-prefs.v1`），僅存 `{ pinnedIds: string[] (max 5), recentIds: string[] (max 3), groupBy, sortBy }`，禁止寫入 Token、URL 帳密或敏感資料；清除／移除連線時同步清理無效 ID。
+  - Managed 模式按 `userId` 隔離保存偏好，登出或切換帳號時清除前端記憶體與非本人偏好，並於載入時過濾已失權或已移除的 `runtimeId`。
+- **工作區聚焦不變量**：`FLT-04` 總覽與 `FLT-05` 切換器只負責檢視與選取；切換作用中連線沿用既有 `CP-00.05`／`MGD-08` 規則，清除舊工作區 DB、Session、Run、Trace 與串流收聽，不自動取消遠端執行。
+
+## Managed Control Plane API
+
+2026-12-17（台灣）｜[MGD-01～09](agent-ui-capability-plan.md#managed-control-plane-scope) **已實作於獨立前端 `agent-ui-delivery`（build `v_WrRwvmDrueCHQmlhXKr`）並通過本機單元與實機 Docker E2E 驗收**。[驗收證據](agent-ui-verification-evidence.md#managed-control-plane-verification) · [實作紀錄](agent-ui-implementation-log.md#managed-control-plane-handoff)。下列路徑以 Agent UI 同源 `/api/control-plane/v1` 為前綴，不列入 AgentOS OpenAPI，不要求修改原生 AgentOS。
+
+### MGD-01～03　部署契約
+
+- 部署端選擇 `direct` 或 `managed`。Direct 不呼叫平台 API，平台路徑不掛載或回 404。Managed 只接受伺服器配置的認證與授權模組。公開存活檢查不得揭露連線清單或內部錯誤。
+- PostgreSQL 保存平台狀態與 secret reference。Vault 分離 migration、應用程式 DB 租約及各 Runtime 憑證的存取權限。設定僅包含非秘密定位資訊。短效憑證只在服務端使用，租約到期前更新連線池，撤銷或過期後關閉相關連線，無有效憑證時回 503。不得回退固定密碼。
+- 平台 API 回應設為 `Cache-Control: no-store`。錯誤格式為 `{code, requestId}`。未登入或 Session 失效回 401，已登入但禁止動作回 403，不存在或不可見的資源統一回 404，版本衝突回 409，限速回 429。平台依賴不可用回 503，與上游服務未設定分開判讀。
+
+### Managed credential ownership
+
+遵循[啟動依賴表](agent-ui-capability-plan.md#啟動依賴與交付限制)。第一版 Managed 的 Vault 必備項限於應用程式取得 DB 租約所需的信任與角色。遷移工作另用專屬角色，平時 UI 不得取得遷移權限。
+
+| 位置 | 可保存的內容 | 讀取時機 |
+| --- | --- | --- |
+| 部署設定 | 模式、非秘密的 DB／Vault 位址、核准目的地與參照映射 | 僅驗證所選模式及已啟用的設定。Vault 初始身分另行安全交付。 |
+| PostgreSQL | 本機帳號、Argon2id 加鹽雜湊、外部 issuer 與 subject、Session 摘要、團隊、綁定、Registry、憑證參照 | 外部帳號不保存公司密碼。本機密碼原文不可落盤或記錄。 |
+| Vault Database | 簽發動態 PostgreSQL 登入所需的管理設定，分開 DB 應用與遷移角色 | 依工作負載取得短期租約，勿將動態帳密寫入平台資料表。 |
+| Vault KV（按需） | 已接入的 AgentOS 服務 Token，或已選用整合實際需要的秘密 | 先授權再取用。例子包括 Grafana Token、Git 平台私鑰、Jira Token、Langfuse Secret、OIDC Client Secret、Webhook 簽章金鑰。無相應需求則零設定。 |
+
+未啟用的整合不得連網、查 Vault 或影響 readiness。對選配整合先檢查權限，未設定沿用既有 not_configured 語意，已啟用但暫時故障只回報該功能不可用。稽核預設輸出去敏 JSON 到 stdout。所有角色均無讀取明文秘密的 API，管理員只能選取核准參照。
+
+### MGD-04～05　認證與授權
+
+| 方法與路徑 | PostgreSQL 基礎版本 |
+| --- | --- |
+| POST /auth/login | 接受 username、password。成功輪替 Session ID，設 Secure、HttpOnly、SameSite Cookie，DB 僅存 Session 識別碼摘要與到期資料。失敗回通用 401。 |
+| GET /auth/me | 只傳目前使用者摘要、可用動作及期限。前端顯示權限不取代後端檢查。 |
+| POST /auth/logout | 撤銷伺服器 Session 並清 Cookie，回 204。所有 Cookie 寫入操作需驗證來源並防範 CSRF。 |
+| GET、POST /users；PATCH /users/{id}；POST /users/{id}/reset-password | 僅平台管理員。停用或重設即撤銷既有 Session，禁止停用最後一位可用管理員。 |
+| GET、PUT /role-bindings | 僅平台管理員。綁定使用者或團隊、角色與環境或 Runtime 範圍，更新後下一次請求立即重算權限。 |
+
+企業可各自替換下列兩個服務端介面，預設均使用 PostgreSQL。替換登入時由企業模組提供登入流程與回呼，停用本機登入及本機密碼管理入口。替換授權時停用本機角色寫入。可用替身測試，不預設公司協定。
+
+- `authenticate(request) → principal` 由可信來源驗證身分，以 issuer 與 subject 對應穩定的本機 ID。拒絕直接相信瀏覽器傳入的角色、群組或身分標頭。
+- `authorize(principal, action, resource) → allow | deny` 由後端解析團隊、環境、runtimeId 及目標資源。無綁定拒絕，錯誤或逾時不得放行。檢視者可讀授權摘要，操作員另可測試及執行範圍內獲准操作，平台管理員管理帳號與 Registry。平台管理權不自動授予上游私人 Session 的讀取權。
+- 既有 Proxy、Provider、匯出及串流同樣套用授權。登入、拒絕、角色異動、Runtime 異動和執行產生結構化事件，含時間、actorId、action、resourceId、result、requestId。排除密碼、Cookie、Token、DSN、Vault 路徑與原始內容。
+
+### Managed authorization matrix
+
+MGD-05a 的固定角色只在同一筆有效綁定的範圍內生效。主體可為使用者或企業團隊，企業團隊與 Agno Team 分開管理。綁定同時限制團隊、環境及 Runtime 時須全部符合。不可把 DEV 的執行權套用到另一筆 PROD 的唯讀範圍。每次請求以服務端資料判定，包含清單、詳情、深連結、串流和下載。
+
+| 固定角色 | 平台管理 | 授權範圍內的 Runtime 動作 |
+| --- | --- | --- |
+| Platform Admin | 管理帳號、團隊、綁定、Registry、憑證參照與平台稽核 | 讀摘要、測試連線。執行及取消需另授角色。 |
+| Team Admin | 僅管理指定團隊成員、可委派綁定及團隊稽核 | 讀摘要、測試、執行 Agent／Workflow、取消團隊 Run、管理排程 |
+| Developer | 無 | 讀摘要、測試、執行 Agent／Workflow、取消本人 Run |
+| Operator | 無 | 讀摘要、測試、執行 Agent／Workflow、取消範圍內 Run、管理排程與 Queue |
+| Viewer | 無 | 僅 Runtime、健康、Metrics、Agent Catalog 和 Workflow 的去敏摘要 |
+
+- 本機帳號另提供 POST /auth/change-password（驗證目前密碼）、POST /users/{id}/revoke-sessions（平台管理員強制登出），密碼變更後撤銷舊 Session。PATCH /users/{id} 支援停用及重新啟用。
+- GET、POST /teams 及 PATCH /teams/{id} 管理企業團隊，建立與修改限平台管理員。GET、PUT /teams/{id}/members 及 GET、PUT /teams/{id}/role-bindings 允許平台管理員與該 Team Admin。後者只能在明確委派範圍內管理成員及綁定，不得自授、升權、授予管理角色或藉成員異動取得額外權限。企業接管授權後停用本機授權寫入。
+- 敏感動作預設全拒，須另有相同範圍的明確授權。包括 `agent.instructions.read`、`session.read.own`、`session.read.team`、`session.read.all`、`trace.read`、`trace.payload.read`、`knowledge.read`、`knowledge.write`、`memory.read`、`memory.delete`、`data.export`、`approval.decide`。all 仍受資源範圍限制。摘要須移除 Prompt、私人內容和 Tool Payload。
+- MGD-07a 每台啟用的 Runtime 選 `service_account`（單一 credentialId）或 `per_team`（teamId 對應 credentialId）。依已授權團隊解析，無匹配或多義時拒絕，不回退共用憑證。禁止信任客戶端自報的擁有者。即使平台允許，若上游無法可靠區分本人或團隊，關閉受影響操作。
+
+### MGD-06～09　多 Runtime
+
+| 方法與路徑 | 行為 |
+| --- | --- |
+| GET /runtimes；GET /runtimes/{id} | 僅回授權摘要，包含 id、name、environment、version、health、checkedAt、capabilities、allowedActions、revision。先授權再計數或分頁。 |
+| POST /runtimes；PATCH /runtimes/{id} | 平台管理員指定名稱、環境、團隊、核准的 endpointId、啟用狀態及 MGD-07a 所選模式的憑證參照。由伺服器對應目的地與 Vault 參照。新增回 201，修改需帶預期 revision。 |
+| DELETE /runtimes/{id} | 管理員以預期 revision 移除平台登錄和綁定，回 204，不刪 AgentOS 資料。停用或移除後禁止新操作。 |
+| POST /runtimes/{id}/test | 分別檢查 /health、/info、/config。回傳去敏結果、版本、能力與時間，不能由健康檢查推論模型可用。 |
+| /runtimes/{id}/agentos/{path} | 僅轉送已映射到動作的 method 和 path。限制目的地、查詢及資料範圍，不跟隨重新導向。不轉送瀏覽器 Authorization 或 Cookie。保留 SSE、取消及已授權的上游錯誤語意，以錯誤來源區分平台與上游 401。 |
+
+Managed 禁止從原有通用代理繞過上述檢查。跨 Runtime 快取與回應依使用者、Runtime 及權限範圍隔離。不得把上游原始錯誤、內部 URL 或服務憑證傳至瀏覽器。
+
+### Managed interaction contract
+
+[原型對照任務](agent-ui-capability-plan.md#mgd-原型對照與交付細節)的草案。以下路徑沿用 Agent UI 的 `/api/control-plane/v1` 前綴，不改原生 AgentOS。Direct 不依賴下列端點。原型內的陣列索引、假身分、雜湊路由及模擬結果不得作為身分、授權或執行證據。
+
+#### MGD-01b、03b、04a、05c　模式、服務與稽核
+
+| 介面 | 授權與最小回應 |
+| --- | --- |
+| 登入入口、GET /auth/me | 伺服器依部署選擇本機表單或企業登入入口。未驗證時不列帳號、團隊、服務名稱或失敗依賴。登入後回傳可見導覽動作。平台 401 終止平台 Session 畫面，上游認證失敗只更新該連線。 |
+| GET /services | 限 Platform Admin。回傳認證與授權來源類別、核心依賴與已知選配項的 id、state、checkedAt。未設定為 not_configured，已設定但未檢查為 unknown。只讀已知狀態，不列出 Vault 路徑或探測外部服務。無網頁切換模式、認證或授權來源的寫入端點。 |
+| GET /audit-events?cursor=… | 限平台或團隊管理員。由後端按事件的目標團隊先裁切再分頁。無可歸屬團隊的事件僅平台管理員可見。回傳 state、items、nextCursor。每筆含 timestamp、actorId、action、resourceId、result、requestId。未接查詢來源回 not_configured，已查無紀錄回 ready 與空陣列，來源故障回 503。不得要求瀏覽器直接讀日誌平台。 |
+
+登出或撤銷後不得由上一頁或其他頁籤復原舊資料。企業登入回呼只接受經驗證的站內返回目標，回到原頁前重新核權。核心服務失效時只允許重試已配置的登入方式。僅提供 stdout 時仍須能登入、授權及執行，查詢頁告知去敏事件的輸出方式。
+
+#### MGD-05b、08a　有效權限
+
+- 綁定編輯使用穩定的 subject、teamId、environment、runtimeId 與 role，敏感 action 另列。原型單一 team 欄位只供展示。先檢查有效成員與範圍，再解析角色。指定連線的角色覆寫同一主體與團隊在該範圍的預設角色，選「沿用預設」移除覆寫。不同來源產生矛盾且無明確政策時，拒絕爭議動作並要求管理員消除衝突。不可任選最高角色。
+- 變更成員、範圍或敏感授權時，伺服器檢查委派邊界與預期 revision。衝突回 409，客戶端重新載入再確認。撤銷成員資格後立即排除舊團隊的綁定及敏感權限，其他團隊的有效綁定仍保留。企業授權模組接管時以其決策為準。
+- GET /runtimes/{id} 提供目前使用者的 effectiveRoles、allowedActions、capabilities、enabled、health、checkedAt 及去敏的限制原因。允許查看自己的有效權限不代表可查其他人的綁定。角色授權、上游能力及當下可操作狀態分別呈現。執行端逐次檢查，不採信畫面快照。
+- GET /runtimes 的摘要依同一份授權及篩選條件，在分頁前統計。visible 包含停用，available 只計啟用且可用，needsCheck 只計啟用且未確認可用，disabled 另計。須滿足 `visible = available + needsCheck + disabled`。無授權不得洩露其他部署數量。
+
+#### MGD-06a、07b　登錄與檢查
+
+- GET /runtime-options 只對 Platform Admin 提供核准的 endpointId、credentialId、顯示名稱和可用範圍，讀取部署端對照設定，不列舉 Vault 秘密。新增與編輯須在伺服器驗證目的地、環境、團隊與憑證參照匹配。空清單不阻塞平台啟動。Direct 保留既有本機與遠端 URL 規則。
+- POST /runtimes/{id}/test 回覆 runtimeId、revision、checkedAt、health，以及三個依序呈現的 checks。每項含 step、state 與去敏原因。分別對應 health、info、config，未執行標 skipped，缺資料標 unknown。上游可達且成功讀取 /config 才可標為可用，/info 缺值顯示版本未知。單獨 /health 成功不能算已連線。缺憑證時不送上游請求，標記缺憑證且各步 skipped。上游拒絕、離線與平台 Session 失效分開處理。
+- 未檢查或重新啟用時 checkedAt 為 null。修改目標、環境、團隊或憑證綁定後使舊檢查與能力快取失效。延遲回覆僅可套用至相同主機、revision、授權範圍與最新檢查，不能覆蓋已切換的詳情。
+- 執行確認綁定原 runtimeId、revision 與目標資源。切換、撤權或變更設定後停止送出並要求重新確認。上游已受理才顯示已送出，取得 runId 後連至該主機的 Run。結果不明不自動重送，取消確認、停止接收串流與主動取消 Run 分別處理。
+
 ## Optional Service API
 
 2026-12-14（台灣）｜[NET-04／05 本機實作與驗證](agent-ui-capability-plan.md#intranet-deployment-scope) · [待驗案例](agent-ui-verification-evidence.md#intranet-deployment-verification)。補充既有 Capability-Aware UI 契約，不新增後端路由。

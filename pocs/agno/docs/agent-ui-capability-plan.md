@@ -1,5 +1,90 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+## Fleet Monitoring & Scale UI Scope
+
+2026-12-17（台灣）｜**規劃階段（尚未實作）**｜本階段接續已交付之 `MGD-01～09` 與 `NET-01～05`，目標是讓使用者能**「同時掌握多台 AgentOS 狀態」**，並解決連線數量成長至數十至數百台時的效能、切換與版面混亂問題。[實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification) · [API 契約](agentos-api-contract.md#fleet-monitoring--scale-ui-api)
+
+### 設計邊界與不變量
+
+- **監控多機聚合、操作單機聚焦**：Fleet 總覽與營運看板可同時呈現多台 AgentOS 的健康、版本與待辦摘要；進入 Chat、Workflows、Runs、Data、Observe 等互動工作區時，仍嚴格維持單一作用中連線（`activeId`），防止跨環境同名元件誤觸 `PROD` 或狀態串台。
+- **最小依賴與雙向獨立不退化**：不修改原生 AgentOS 套件或新增 AgentOS 端點。Direct 模式維持零後端、零資料庫、開頁零背景掃描（僅於使用者明確觸發時於瀏覽器端受控併發檢查）。
+- **嚴格授權與統計語意**：Managed 聚合必須先由伺服器端完成 RBAC 過濾再執行查詢與快取，禁止跨使用者／跨團隊洩漏受限資料或主機數量。待審、排隊、離線與未回報主機分開呈現，禁止相加為單一事故數，缺值不得補零。
+- **單台故障與慢回應隔離**：任一主機離線、逾時、缺憑證或回傳 401／503，只影響該台狀態，不得阻塞整頁載入、登出平台或誤報其他主機異常。
+
+### 第一階段　後端大容量授權分頁與多機聚合引擎
+
+- [ ] **FLT-01　批次授權與分頁查詢（Managed Registry Scale）**　重構 `GET /api/control-plane/v1/runtimes`，移除逐筆循序 `await authz.getRuntimePermissions(...)` 的 N+1 瓶頸，改為批次載入主體綁定並於單次計算有效權限（於 `AuthzProvider` 擴充可選的批次方法並向下相容）。支援後端分頁（`page`、`pageSize` 預設 25、上限 100）、排序（`fault_first`、`environment`、`name`、`checked_at`）與篩選（`environment`、`teamId`、`health`、`q`）。維持先授權再統計與分頁，頂部 `summary`（`visible = available + needsCheck + disabled`）反映篩選後的全部授權範圍。
+- [ ] **FLT-02　Managed 多機狀態聚合器（Fleet Status Aggregator）**　新增 `GET /api/control-plane/v1/fleet/summary` 與手動刷新 `POST /api/control-plane/v1/fleet/refresh`（含 CSRF 與節流）。伺服器端以受控併發池（預設 `concurrency = 6`，可配置上限 `10`）與單台獨立逾時（預設 5 秒）收集授權範圍內啟用主機的 `/health`、`/info`、`/config` 健康與版本，以及在該台能力非 `not_configured`／`unsupported` 時按權限選讀 `/approvals?status=pending`（待審數）、`/queue/stats`（排隊數與最久等待）與排程異常摘要。實作短時伺服器端快取（TTL 15～30 秒）與同目標請求去重（Single-flight），快取鍵隔離 `(runtimeId, revision, credentialId, permissionScope)`，於設定更新、停用、移除或憑證異動時立即失效。嚴格沿用 `NET-04／05` 規則，已知未啟用的選用服務不重發 503 請求。
+- [ ] **FLT-03　Direct 模式受控批次檢查（Direct Multi-Check Guard）**　Direct 模式維持開頁不背景輪詢，於 Connections 頁新增手動「檢查目前清單」與「檢查已釘選連線」操作。瀏覽器端採受控併發佇列（上限 4 台並行）送出唯讀檢查，自動略過缺 Token 且未勾選公開存取的項目（標示 `Token required` 不發請求）。提供「全部中止」與離開分頁自動 `AbortController` 取消，遲到回應須核對連線 ID、網址與憑證版本後才可寫入。
+
+### 第二階段　多機狀態總覽看板
+
+- [ ] **FLT-04　多機狀態總覽視圖（Fleet Status Board）**　在 Managed（`AgentOS 艦隊`）與 Direct（`Control Plane → Connections`）提供可切換的「總覽卡片／緊湊表格」多機狀態視圖，同時呈現各台主機之名稱、環境徽章、所屬團隊、健康燈號、Agno 版本、待審數、排隊數、最後檢查時間（含快取／過期提示）與快捷操作（單台重查、進入工作區、查看我的操作權限）。頂部 KPI 卡片明確列出異常／離線台數、總待審數與總排隊數，並附有效回報分母（如 `4/6 台已回報`）。提供「手動刷新全部」與預設關閉的「前景自動刷新（30s／60s）」，瀏覽器分頁隱藏或離線時自動暫停；點擊「進入工作區」才切換 `activeId` 並載入單機工作區。
+
+### 第三階段　大容量清單防亂 UI 升級（4 項核心調整）
+
+- [ ] **FLT-05　切換器升級（Searchable & Pinned Switcher）**　升級頁首與側欄 `Select AgentOS` Popover：頂部固定即時搜尋框（過濾名稱、環境、團隊或 URL）與環境快速篩選膠囊（`ALL / PROD / UAT / DEV`）；最上方優先顯示「已釘選（Pinned，最多 5 台）」與「最近使用（Recent，最多 3 台）」區塊；清單區限制最大捲動高度（如 `max-h-80 overflow-y-auto`），並將「新增 AgentOS」與「管理連線／AgentOS 管理」固定在底部 Footer 不隨捲動消失。完整支援鍵盤方向鍵、輸入篩選、Enter 切換、Esc 關閉與焦點回復。
+- [ ] **FLT-06　清單分頁、固定詳情欄與防捲動脫節（Pagination & Sticky Detail）**　Managed 雙欄清單接入 `FLT-01` 後端分頁控制（每頁 `25 / 50` 筆與 `第 X–Y 筆，共 N 台`），切換篩選或排序時重設回第 1 頁；桌面版右側詳情欄改為 `sticky` 獨立捲動（`lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto`），確保捲動至深處點選任一台時右側詳情始終可見不脫節；窄版（`< 1024px`／`375px`）以抽屜／次頁呈現詳情並保留返回後的捲動位置與焦點。Direct 清單超過 20 筆自動啟用分頁（`20 / 50 / 全部`），並將檢查詳情改為桌面側邊 `sticky` 面板或列內展開／抽屜，不再固定推至清單最底端。
+- [ ] **FLT-07　視覺分層、異常置頂、折疊分組與釘選偏好（Visual Hierarchy & Grouping）**　預設排序改為「異常優先（Fault-first）」：`offline / error / unauthorized / missing_credential` → `unchecked` → `available`（同層依 `PROD → UAT → DEV → LOCAL` 與名稱排序）→ `disabled` 置底。支援切換「純清單」、「依環境折疊分組」與「依團隊折疊分組（Managed）」，分組標頭顯示組內總數與異常數。支援單台釘選／取消釘選（Direct 存於本機非機密偏好；Managed 依 `userId` 隔離保存，登出清除跨帳號殘留）。所有長名稱、團隊與 URL 一律 `truncate` 並補 `title`，徽章寬度對齊，1440 px 與 375 px 零水平溢出。
+
+### 第四階段　壓測、故障隔離與回歸驗收
+
+- [ ] **FLT-08　大容量清單與多機聚合回歸（Scale, Fault & Accessibility Verification）**　以 **50 台（標準規模）與 200 台（壓力規模）** 驗證 `GET /runtimes` 批次授權效能與分頁統計不變量、切換器搜尋與固定 Footer、雙欄 `sticky` 詳情、分頁與折疊分組。另以實機雙版本 AgentOS（`3.2.1` + `2.9.0`）混合離線、逾時、缺憑證、上游 401 與 Queue 503 節點驗證 `GET /fleet/summary` 併發上限、局部故障隔離、跨角色快取隔離與 Direct 零後端請求回歸（含 1440 px／375 px 無障礙與鍵盤檢查）。
+
+## Managed Control Plane Scope
+
+2026-12-17（台灣）｜**MGD-01～09（含所有子項 01a/01b、03a/03b、04a、05a/05b/05c、06a、07a/07b、08a、09a）已完成獨立前端實作、正式建置（`v_WrRwvmDrueCHQmlhXKr`）、109/109 單元測試，以及實機 Docker（PostgreSQL 16 + HashiCorp Vault 1.18 + 原生 Agno 3.2.1／2.9.0 + Chrome Playwright 1440／375 px）E2E 驗收**（報告：[managed-e2e-report.json](agent-ui-cap-321/managed-e2e-report.json)）。公司實際 IdP 與外部企業 Vault 集群待目標環境驗證。[實作紀錄](agent-ui-implementation-log.md#managed-control-plane-handoff) · [驗收證據](agent-ui-verification-evidence.md#managed-control-plane-verification) · [平台契約](agentos-api-contract.md#managed-control-plane-api)
+
+沿用同一個 Agent UI Next.js 應用程式。Direct 仍可由瀏覽器直連原生 AgentOS。選用 Managed 後才啟用平台後端與集中資料。先完成 PostgreSQL 基礎認證和授權，通過隔離驗收後才開放集中管理多個 AgentOS。公司 SSO 協定待確認，不阻塞本機版本。
+
+### 啟動依賴與交付限制
+
+此表適用於 MGD-01～09 的建置、啟動、就緒檢查與快速體驗。下列選配範例不得擴張成必填設定或服務清單。後續實作若新增整合，預設關閉並維持本表驗收。
+
+| 情境 | 最少需要 | 必須可用的功能 |
+| --- | --- | --- |
+| Direct（預設） | 僅 Agent UI 前端，零平台設定 | 無 AgentOS 也可開首頁、管理個人連線及查看未連線提示。無登入牆、無平台 API 依賴。 |
+| Direct 直連 | 前端與一台瀏覽器可達的原生 AgentOS | 使用者自行設定連線，依上游要求提供 Token。保留單機使用及多機切換，不要求第二台或 Factory 擴充。 |
+| Managed 本機認證 | Agent UI、PostgreSQL、可簽發 DB 憑證的 Vault | 即使 Registry 空白也可初始化管理員、登入、管理帳號、團隊與授權。可沿用既有 DB 和 Vault，不必另起同類容器。 |
+| Managed 接入 Runtime | 上列核心加上使用者選定的 AgentOS | 只解析該連線所需的憑證。單台故障不得阻塞登入、管理或其他已授權連線。 |
+
+- [x] **MGD-01a　純前端交付**　提供獨立啟動說明與只啟動 UI 的容器範例。既有 Lab Compose 的完整相依鏈不適用於快速體驗。安裝、建置與 Direct 啟動不得驗證 Managed 變數、執行 migration、初始化連線池或探測 Vault。不得以 mock 成功資料代替空狀態。
+- [x] **MGD-03a　選配隔離**　Grafana／Tempo、ELK／Loki、Langfuse、GitHub、GitLab、Jira、SMTP、Webhook、企業 SSO 都是選配範例。無須預建對應 Vault 路徑、填假值、部署收集器或啟動任何一項。只在明確啟用且操作需要時讀取該整合的設定。已選用的企業認證或授權失效時拒絕相關存取，禁止自動改用本機帳號。
+- [x] **MGD-05a　授權範圍**　第一版交付五種固定角色、團隊成員管理、範圍綁定與敏感動作授權。遵循[權限矩陣](agentos-api-contract.md#managed-authorization-matrix)。自訂角色編輯器、通用 ABAC 引擎及逐一 Agent／Workflow ACL 延後。
+- [x] **MGD-07a　上游身分**　第一版提供 Runtime 共用及按團隊選用的服務憑證。每個 Runtime 選用一種，無須兩者同時配置。個人憑證與身分委派預留擴充，不列為啟動條件。
+
+### 第一階段　部署及憑證
+
+- [x] **MGD-01　模式隔離**　全新部署預設 Direct，保留個人連線、切換、匯入匯出與既有選配整合。無平台後端、PostgreSQL、Vault 或 SSO 也能使用原生功能。模式由部署端指定，未知設定拒絕啟動。Managed 缺依賴時拒絕受影響操作，禁止切回 Direct、使用舊瀏覽器設定或任意 URL。
+- [x] **MGD-02　PostgreSQL**　共用 agno-db 伺服器時預設另建 agent_control_plane 邏輯資料庫。若共用 ai 庫，改用獨立 schema、限定 search_path 並收緊 PUBLIC 權限。分離建置、遷移、平台讀寫及 AgentOS 角色，移除應用程式的超級使用者權限。以版本化 migration 建立使用者、外部身分對應、團隊、角色、範圍綁定與可撤銷工作階段，涵蓋既有 volume、備份與還原。
+- [x] **MGD-03　Vault 與 Compose**　Managed 預設整合 HashiCorp Vault。支援公司外部 Vault 及選用的本機 Compose overlay 或 profile，提供內網映像、初始化、解封、TLS、健康檢查、重啟與輪替說明。用工作負載身分或受保護的一次性 AppRole 交付啟動信任。Database secrets engine 簽發限權、短效 PostgreSQL 帳密，應用程式處理續租、換池及失效。平台不得持有 root token。清除 Managed 部署的固定示範帳密，Direct 不新增啟動依賴。
+
+### 第二階段　PostgreSQL 基礎認證與授權
+
+- [x] **MGD-04　帳號與登入**　以受限部署命令一次性建立首位管理員，無預設密碼或公開註冊。支援帳號建立、停用、重設密碼、登入、登出、逾時及撤銷。只存加鹽 Argon2id 雜湊。加上登入限速、通用錯誤、受保護的 Session Cookie 與 CSRF 防護。
+- [x] **MGD-05　授權與企業擴充**　交付 PostgreSQL 角色與範圍綁定，支援 Platform Admin、Team Admin、Developer、Operator、Viewer。認證與授權可各自換成公司實作，提供介面、範例與共用契約測試。後端逐次驗證資源和動作，預設拒絕，涵蓋既有 Proxy、Provider、匯出與串流。輸出去敏結構化稽核事件，供既有 ELK 等收集。
+
+### 第三階段　集中管理 Multi-AgentOS
+
+- [x] **MGD-06　Runtime Registry**　MGD-01～05 驗收後建立 PostgreSQL registry 與授權關聯。管理員可新增、修改、測試、停用及移除連線，管理名稱、環境、團隊、核准的服務端目的地、Vault 憑證參照和版本。移除不刪上游資料。一般使用者僅見授權摘要。
+- [x] **MGD-07　受控代理**　以 runtime ID 解析固定目的地與憑證，限制上游路徑、方法及重新導向。維持上游使用者與資料範圍，無法隔離的操作預設關閉。保留串流、取消、錯誤語意及選用能力判定。
+- [x] **MGD-08　管理畫面**　Connections、Overview 和切換器依授權顯示多台 AgentOS 的健康、版本、能力與最後檢查時間。切換、登出或撤權清除舊資料與串流，隔離慢回應、離線及單台失敗。切換不等於取消遠端 Run。
+- [x] **MGD-09　交付與回歸**　執行 Direct、Managed 本機認證、替換企業認證或授權、雙 Runtime 與故障演練。回填各項實測證據，分列本機與公司環境尚未驗證的範圍。
+
+### MGD 原型對照與交付細節
+
+2026-12-16（台灣）｜依[離線互動原型](agent-ui-ux-prototype.html)補充。以下子項納入同編號主項的完成條件，[資料契約](agentos-api-contract.md#managed-interaction-contract)與[驗收案例](agent-ui-verification-evidence.md#managed-interaction-verification)同步追蹤。原型提供版面及流程參考，正式產品沿用既有導覽、原生資料和授權規則。
+
+- [x] **MGD-01b　首次體驗與正式產物**　無個人連線時從 Direct「個人連線」開始，提供新增、離線儲存、檢查、切換、編輯、移除與既有備份功能。檢查草稿不切換工作區。保留原工作區深連結。正式導覽及建置產物排除範例載入、模式切換、角色選單、故障注入、假執行與示範密碼。
+- [x] **MGD-03b　服務設定**　僅平台管理員可看核心依賴與認證、授權來源的去敏摘要。選配整合顯示未設定、未檢查或最近實測狀態，開頁不觸發全量探測。認證與授權來源由部署設定，各自可替換，正式頁面唯讀。
+- [x] **MGD-04a　登入與登出**　Managed 驗證身分前只顯示對應登入入口與通用錯誤。區分憑證錯誤、限速、核心服務不可用及可重試狀態。登入後回到仍獲授權的站內目標，否則進入連線清單。登出、到期、停用或強制撤銷時清除跨分頁的受保護畫面、對話框、快取及串流。
+- [x] **MGD-05b　帳號與權限編輯**　顯示帳號狀態、所屬團隊、範圍內預設角色、指定連線覆寫與逐項敏感授權。提供「沿用預設」、變更摘要及儲存後的實際權限。異動團隊時確認失效範圍，不把舊授權帶入新團隊。停用、重設密碼、強制登出前確認對象與影響。企業接管的欄位唯讀。
+- [x] **MGD-05c　操作紀錄**　平台管理員查看平台範圍，Team Admin 只看所管團隊的事件。顯示時間、操作者、動作、資源、結果與追查 ID。預設保留去敏事件輸出。未接查詢來源時說明查詢未設定，禁止用空清單暗示沒有事件。無須新增 ELK 或稽核資料庫。
+- [x] **MGD-06a　登錄表單與生命週期**　區分 Direct 自填 URL 和 Managed 的核准目的地、憑證模式與參照選單。無可選參照時顯示部署提示，仍可管理帳號。變更目的地或憑證後重置檢查結果。停用、移除前確認名稱和環境，明示保留上游資料。處理重複提交與版本衝突，避免覆寫他人修改。
+- [x] **MGD-07b　檢查報告與執行確認**　逐段顯示健康、版本、設定讀取的結果與時間，允許重試。執行前顯示目標主機、環境及選定 Agent 或 Workflow，送出時重新核權。取消確認不送請求。正式結果串回既有 Run 狀態與紀錄，不以成功提示取代執行證據。
+- [x] **MGD-08a　清單、詳情與我的操作權限**　呈現可見、可用、需檢查數量與停用狀態。選取後同步標頭、詳情、工作區與「查看我的操作權限」。區分角色未授權、上游不支援、未檢查與主機故障。無連線的管理員可新增，一般使用者只見申請提示。保留獲准的工作流程、Runs、Observe 等原有入口。
+- [x] **MGD-09a　互動與無障礙**　桌面並列清單與詳情，窄版依序呈現並能返回原選取項。檢查鍵盤順序、焦點回復、狀態文字、載入、錯誤、重試與空狀態。以正式建置及真實授權回應驗收，不以原型截圖結案。
+
 ## Intranet Deployment Scope
 
 2026-12-14（台灣）｜**NET-01～05 已完成本機實作、有界驗證並提交至獨立前端 [`624f11b`](https://github.com/CletusLee/agent-ui/commit/624f11bfe93311aae562c56dde7f5882e65f3fbf)（基於 `e183ebe`）。** 公司實際鏡像與部署仍需在目標環境驗證。 適用於獨立 Agent UI 與本 POC 的 UI 建置流程。既有 CAP／Provider 驗收未涵蓋本次公司內網情境。[接手清單](agent-ui-implementation-log.md#intranet-deployment-handoff) · [驗收矩陣](agent-ui-verification-evidence.md#intranet-deployment-verification) · [API 判定](agentos-api-contract.md#optional-service-api)

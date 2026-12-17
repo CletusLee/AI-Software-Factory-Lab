@@ -1,5 +1,87 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## Fleet Monitoring & Scale UI Verification
+
+2026-12-17（台灣）｜[能力計畫](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope) · [實作交接](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [API 草案](agentos-api-contract.md#fleet-monitoring--scale-ui-api)。**以下 `FLT-01～08` 均待實作後逐項驗收**，完成前不得勾選能力計畫中之核取方塊。
+
+| 任務 | 待執行案例及通過條件 | 應留證據 |
+| --- | --- | --- |
+| FLT-01 | 建立 50 台與 200 台合成 Runtime（跨 3 環境、4 團隊、含停用與權限衝突），分別以 `Platform Admin`、`Team Admin`、`Viewer` 查詢 `GET /runtimes?page=1&pageSize=25&sort=fault_first`。驗證批次授權無 N+1、回傳筆數正確、`summary` 反映全量授權範圍且滿足 `visible = available + needsCheck + disabled`、越權主機零洩漏。 | 單元與整合測試報告、DB 查詢次數對照與去敏回應摘要 |
+| FLT-02 | 混合實機 `Agno 3.2.1`（Queue 未設定 503）、`Agno 2.9.0`、離線節點、慢回應逾時節點（> 5s）、缺憑證節點與上游 401 節點執行 `GET /fleet/summary` 與 `POST /fleet/refresh`。驗證併發上限（≤ 6）、單台故障不阻塞其餘主機、上游 401 不登出平台、已知 Queue 未設定不重複打 503、TTL 內快取命中與設定修改／停用後快取立即失效、跨角色不共享未授權欄位。 | 去敏請求時序與併發統計、快取命中／失效斷言、E2E JSON 報告 |
+| FLT-03 | Direct 模式建立 12 台連線（含 6 台有效、3 台缺 Token、2 台離線、1 台公開），確認首次開頁 0 次請求；手動點擊「檢查目前清單」驗證併發上限 ≤ 4、缺 Token 連線 0 次請求、點「全部中止」與切頁即取消在途請求，且遲到回應不覆寫已修改或已移除的連線。 | 瀏覽器網路請求紀錄、併發上限與取消斷言 |
+| FLT-04 | 驗證 Managed 與 Direct 的多機總覽看板（卡片／表格切換）：頂部 KPI 正確顯示異常台數、總待審數與有效回報分母（如 `2/5 台已回報`），未回報或未啟用服務不補零，待審／排隊／離線不加總。驗證前景自動刷新預設關閉，開啟後切至背景分頁（`visibilityState=hidden`）即停止輪詢；點擊任一台「進入工作區」才切換 `activeId` 且舊工作區狀態完全清空。 | 1440 px／375 px 截圖、輪詢請求次數與切換隔離驗證紀錄 |
+| FLT-05 | 於 50 台連線下開啟頁首與側欄 `Select AgentOS` Popover：驗證頂部搜尋框與環境膠囊固定可見、釘選（上限 5 台）與最近使用（上限 3 台）置頂、清單區獨立捲動不撐破視窗、底部管理連結固定可見。驗證鍵盤 `ArrowDown/Up`、輸入過濾、`Enter` 切換、`Esc` 關閉後焦點回到觸發鈕。 | 50 台 Popover 1440 px／375 px 截圖與鍵盤無障礙測試紀錄 |
+| FLT-06 | 於 50 台與 200 台連線驗證：Managed 左側清單分頁切換（25／50）與篩選重設回第 1 頁；捲動至清單最底端點選最後一筆，確認桌面版右側詳情欄維持 `sticky` 可見不脫節、375 px 抽屜關閉後回復原捲動位置。Direct 模式超過 20 台啟用分頁，點選第 20 筆時檢查詳情立即於側邊／展開區可見，無須捲至頁底。 | 滾動位置與可視區斷言、1440 px／375 px 截圖 |
+| FLT-07 | 驗證預設「異常優先」排序（故障 → 待檢查 → 可用 `PROD/UAT/DEV` → 停用置底）、切換環境折疊分組與團隊折疊分組（標頭顯示總數與異常數）、釘選跨重整保留且 Managed 換帳號登入後不殘留上一位使用者的釘選。驗證超長名稱／URL 均 `truncate` 且 375 px `scrollWidth <= clientWidth`（零水平溢出）。 | 排序／分組／跨帳號釘選隔離測試與 375 px 版面溢出斷言 |
+| FLT-08 | 執行全套靜態檢查（`tsc --noEmit`、`eslint src`、`check-direct-build.mjs --source` 與正式產物）、全套單元測試、200 台壓力規模 Playwright 測試與實機 Docker Managed E2E，確認既有的 `MGD-01～09` 與 `NET-01～05` 無任何回歸，且臨時測試容器全數清理。 | 正式建置 ID、單元／Playwright／Docker E2E 完整去敏報告 |
+
+## Managed Control Plane Verification
+
+### 2026-12-17 本機單元、建置與實機 Docker E2E 驗收結果
+
+- **版本與環境**：獨立前端 `agent-ui-delivery`（基於 `624f11b`）、正式建置 `v_WrRwvmDrueCHQmlhXKr`、Windows、Node v22.17.0、Next.js 15.5.18、PostgreSQL 16（`pgvector/pgvector:pg16`）、HashiCorp Vault 1.18（`hashicorp/vault:1.18` file-backed 非 dev 模式）、原生 Agno `3.2.1`（`cletus/agno-agentos:3.2.1`）與 `2.9.0`（`agno-factory-tempo-agentos:local`）、Chrome Playwright。
+- **靜態與單元驗證**：
+  - `node scripts/check-direct-build.mjs --source`：PASS（206 檔）。
+  - `tsc --noEmit` 與 `eslint src`：PASS（0 錯誤、0 警告）。
+  - `node --experimental-strip-types --test tests/*.test.mjs`：PASS（**109/109**，含 `tests/managed-control-plane.test.mjs` 11 項）。
+  - `next build` + `node scripts/check-direct-build.mjs`：PASS（build `v_WrRwvmDrueCHQmlhXKr`，190 產物檔）。
+  - `docker compose -f pocs/agno/docker-compose.ui-only.yml config --quiet` 與 `docker compose -f pocs/agno/docker-compose.managed.yml --profile local-vault config --quiet`：PASS。
+- **實機 Docker E2E + Playwright 驗證**（`node pocs/agno/tests/managed-e2e/verify.mjs`，報告：[managed-e2e-report.json](agent-ui-cap-321/managed-e2e-report.json)，`cleaned: true`）：
+  - `MGD-01 / 01a / 01b`：**PASS**（Direct 零設定無 DB／Vault／AgentOS 啟動首頁 200、0 次 `/api/control-plane/*` 請求、平台 API 回 404；Managed 模式封鎖 `/api/agentos` 通用代理回 403）。
+  - `MGD-02`：**PASS**（獨立 `agent_control_plane` DB、分離 `cp_migrator`/`cp_app`/`agno_app`、重跑 migration 冪等、`pg_dump` 驗證、`cp_app` 不可執行 DDL 且不可連 `ai` 庫、`agno_app` 不可連控制平面庫）。
+  - `MGD-03 / 03a / 03b`：**PASS**（真實 file-backed Vault 初始化／解封、AppRole 動態 DB 租約且不含 root token、空 Registry + 零 KV 路徑啟動、封存／解封恢復、`/services` 限 Platform Admin 且選配整合均為 `not_configured` 零探測）。
+  - `MGD-04 / 04a`：**PASS**（`cp-bootstrap-admin.mjs` 限執行一次、Argon2id 加鹽雜湊、錯誤登入通用 401 與 429 限速含 `Retry-After`、CSRF 阻擋無 token 寫入、強制登出使舊 Session 立即 401、跨分頁同步登出）。
+  - `MGD-05 / 05a / 05b / 05c`：**PASS**（五角色矩陣、最後管理員停用回 409、Team Admin 委派邊界與防自授／升權 403、12 項敏感動作預設全拒與單連線另授、`/audit-events` 於 stdout 模式回 `not_configured`、企業 Auth／Authz 替身停用本機登入回 403 並驗證簽章斷言映射）。
+  - `MGD-06 / 06a / 07 / 07a / 07b / 08 / 08a`：**PASS**（登錄 4 台連線涵蓋實機 `3.2.1`／`2.9.0`／離線／`per_team`、舊 revision 更新回 409、三段檢查、缺憑證全步略過、受控代理白名單與 Prompt 裁切、Platform Admin 無預設執行權 403、上游 401 回 502 不清除平台登入、Queue 503 透傳、KPI 筆數依角色完全吻合）。
+  - `MGD-09 / 09a`：**PASS**（Chrome Playwright 1440×960 與 375×844 全流程驗證：0 水平溢出、0 頁面錯誤、跨分頁登出同步）。
+- **尚未於公司目標環境驗證項目**：公司實際 SSO IdP 協定、外部企業 Vault 集群與 TLS 憑證鏈、公司自架 CI Runner 與內部映像登錄。
+
+2026-12-16（台灣）｜[能力計畫](agent-ui-capability-plan.md#managed-control-plane-scope) · [API 草案](agentos-api-contract.md#managed-control-plane-api) · [交接](agent-ui-implementation-log.md#managed-control-plane-handoff)。以下矩陣已由上方 2026-12-17 本機單元與實機 Docker E2E 完成驗證（企業真實 IdP／外部 Vault 仍待目標環境複驗）。
+
+| 任務 | 待執行案例及通過條件 |
+| --- | --- |
+| MGD-01 | 不提供平台 DB、Vault、SSO 或平台 API，Direct 仍能連線、切換、串流與讀取歷史。確認無平台請求。Managed 模式缺設定或依賴中斷時不得降級，舊書籤和已儲存的 Direct 設定不能恢復直連。 |
+| MGD-02 | 空庫及既有 volume 各跑 migration、重跑與還原。檢查實際角色無超級使用者權限，平台和 AgentOS 互讀寫對方表均被拒，應用帳號不能執行遷移。確認原有 AgentOS 工作階段仍可使用。 |
+| MGD-03 | 測試選用本機 Vault 與外部 Vault 設定、冷啟動、封存、解封、重啟、續租、換池、撤銷及過期。失效後舊連線不可再用，恢復後重新取得憑證。以測試標記檢查 Git、Compose 展開值、映像、日誌、瀏覽器及匯出均無秘密。 |
+| MGD-04 | 首位管理員只能初始化一次。驗證登入失敗不洩露帳號、限速、雜湊儲存、Cookie、CSRF、登出、到期、重設與停用。舊 Session 必須失效。 |
+| MGD-05 | 匿名、檢視者、操作員、管理員跨團隊及環境逐項呼叫 Registry、Proxy、Provider 和匯出。禁止清單、計數及錯誤洩漏。分別替換認證、授權及兩者，驗證撤權、提供端失效與去敏稽核。通過前不開放集中管理。 |
+| MGD-06 | 管理員新增、測試、修改、停用、移除 A／B，重啟後狀態一致，舊 revision 更新回 409。僅授權 A 的使用者無法列出或操作 B。移除不影響上游資料。 |
+| MGD-07 | 驗證目的地、方法、路徑、重新導向、既有代理及上游資料隔離。用兩位同團隊使用者驗證私人 Session 不互見。上游 401 不清除平台登入，選用服務 503 不誤判整台離線。 |
+| MGD-08 | 原生 3.2.1 與 2.9.0 雙向切換，單台停機、延遲回應、串流中切換、主動取消、登出及撤權。確認狀態不串台，切換不誤送取消。 |
+| MGD-09 | 分列 Direct、Managed 與企業替身測試，記錄前後端版本、映像、部署組合、測試命令、結果與去敏附件。替身通過不能代表公司 SSO 或企業 Vault 已驗收。 |
+
+每項回填執行日期、環境、預期與實際結果、證據位置及未驗項。不得附原始 HAR、連線字串、登入資料或 Vault 初始化材料。
+
+### MGD-09 必跑的最小部署與權限回歸
+
+以下為待驗收案例。各子項隨對應主項驗收，任一失敗不得將主項勾選完成。
+
+| 子項 | 測試條件與預期 |
+| --- | --- |
+| MGD-01a | 清空平台與 Provider 設定，不啟動 AgentOS 或其他服務。獨立建置、啟動前端和單容器快速體驗，開首頁、新增離線連線、重新整理。無登入牆、必填秘密、平台 API 請求或伺服器端探測。再接一台原生 AgentOS 驗證可直連。 |
+| MGD-03a | 僅 UI、PostgreSQL、Vault DB 角色及必要啟動身分，不建 KV 路徑、不接 SSO、無 Runtime。完成初始化、登入、管理團隊及查看空清單。檢查就緒、出站請求與 Vault 紀錄，未啟用整合的探測與查密次數均為零。 |
+| MGD-03a 故障隔離 | 按需接入一個選配來源後模擬故障，另移除 A 的上游憑證。登入與 B 仍可操作，僅相關功能受限。另測已選企業認證中斷後不能切回本機帳號。 |
+| MGD-05a | 驗證五角色及匿名。以同一人 DEV Developer、PROD Viewer、Finance 無綁定交叉測試。驗證本人與他人取消、團隊委派、自授阻擋、敏感動作逐項授權與撤銷、平台管理員無預設執行權、所有人不可讀秘密。本人改密及管理員強制登出後舊 Session 失效。 |
+| MGD-07a | 分別僅設定共用或團隊憑證。無權要求不得查 Vault。缺失、錯配或多義不得改用其他團隊或共用 Token。驗證上游無辨識能力時私人資料不可讀。 |
+
+回填各案例的去敏啟動參數、實際服務清單、網路請求及斷言結果。完整 Lab 全開的測試不能替代最小部署。
+
+### Managed interaction verification
+
+2026-12-16（台灣）｜對應[原型交付細節](agent-ui-capability-plan.md#mgd-原型對照與交付細節)及[互動契約](agentos-api-contract.md#managed-interaction-contract)。**以下均待正式實作驗證**。可用[離線原型](agent-ui-ux-prototype.html)重現操作順序，正式帳號須在隔離測試環境另建，不可內建於交付映像。
+
+| 子項 | 操作與預期 |
+| --- | --- |
+| MGD-01b | 全新瀏覽器從個人連線新增 A，離線儲存後重整。檢查草稿 B 不切離 A。驗證編輯、移除、備份還原、原有五頁及舊書籤。掃描正式產物並走訪入口，確認無示範帳號清單、範例主機、情境切換或模擬成功。 |
+| MGD-03b | 平台管理員開服務頁，未設定及已設定未探測分開顯示，未新增外部請求。Team Admin 及其他角色無入口且不能直接讀 API。分別替換企業認證或授權後，相應本機寫入入口及 API 均失效。 |
+| MGD-04a | 驗證匿名深連結、登入錯誤、限速、登入恢復與已撤權目標。兩頁籤同時開啟，登出、強制登出、停用與逾時後檢查上一頁、彈窗、串流及舊快取。核心失效僅見通用重試，不能選其他登入機制。 |
+| MGD-05b | 建立同一人 DEV Developer、UAT Operator、PROD Viewer。只授 DEV 完整 Prompt，逐台核對「我的操作權限」及 API。測試沿用預設、衝突拒絕、跨團隊調動、撤銷敏感權限和並行編輯。取消停用、重設、強制登出不得送出。 |
+| MGD-05c | 分別驗證無查詢來源、已接但零事件、查詢故障及有事件。平台管理員代 Finance 操作時，Engineering 管理員不可見該事件或其計數。用 requestId 對照去敏輸出，無收集器時主流程仍可用。 |
+| MGD-06a | 未配置目的地時可管理帳號。登錄 A 後改綁憑證，舊結果失效。測試重複點擊、409、取消移除、停用與重新啟用。用舊 revision 回覆檢查，不得覆寫新設定。 |
+| MGD-07b | 逐一驗證健康成功但設定拒絕、版本未知、缺憑證、離線與恢復。核對三步結果及實際請求。執行確認時切換、撤權、取消或更新目標，確認零誤送。正常執行核對目標及 Run ID，逾時不重送。 |
+| MGD-08a | 測試資料含 Engineering 三台（DEV 可用、UAT 離線、PROD 可用）、Finance 一台可用。平台管理員的可見／可用／需檢查為 4／3／1，Engineering 為 3／2／1，Finance 為 1／1／0。停用 UAT 後 Engineering 為 3／2／0，另列停用 1。確認空 Registry 與無授權的提示不洩漏其他主機。 |
+| MGD-09a | 桌面與 375px 各跑首次新增、角色切換登入、選取連線、檢查重試、敏感授權及退出。檢查無整頁水平溢出，鍵盤可完成表單，關閉對話框後焦點返回來源。附去敏畫面、請求斷言及正式產物檢查結果。 |
+
 ## Intranet Deployment Verification
 
 ### 2026-12-14 最終本機驗證

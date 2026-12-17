@@ -1,0 +1,40 @@
+{
+  "runId": "0cf4726f",
+  "timestamp": "2026-12-17T13:14:30.187Z",
+  "buildId": "v_WrRwvmDrueCHQmlhXKr",
+  "checks": {
+    "MGD-02": {
+      "status": "PASS",
+      "detail": "Dedicated agent_control_plane DB, separated roles (cp_migrator/cp_app/agno_app), idempotent migrations, pg_dump verified, cross-DB blocked."
+    },
+    "MGD-01_01a": {
+      "status": "PASS",
+      "detail": "Direct zero-config started without DB/Vault/AgentOS; / returns 200, /api/control-plane/v1/* returns 404."
+    },
+    "MGD-03a_03b_04": {
+      "status": "PASS",
+      "detail": "Managed booted via Vault AppRole dynamic DB lease with empty Registry & zero KV secrets; 1-time bootstrap, 429 rate-limit, CSRF, /services read-only, /audit-events not_configured verified."
+    },
+    "MGD-03": {
+      "status": "PASS",
+      "detail": "Real file-backed Vault init/unseal, dynamic DB lease (no root token in app), seal/unseal recovery verified."
+    },
+    "MGD-05_05a": {
+      "status": "PASS",
+      "detail": "5-role RBAC, Team Admin delegation & self-grant/escalation blocks, last-admin guard, and session revocation verified."
+    },
+    "MGD-06_07_08": {
+      "status": "PASS",
+      "detail": "Multi-Runtime Registry (3.2.1 & 2.9.0), 409 revision guard, 3-step check, per_team & missing_credential isolation, proxy allowlist/redaction/upstream-401 isolation, KPI counts verified."
+    },
+    "MGD-05_enterprise_stub": {
+      "status": "PASS",
+      "detail": "Pluggable Enterprise Auth + Authz stubs verified: local login disabled (403), signed assertion mapped via (issuer, subject), read-only flags reported."
+    },
+    "MGD-09a_browser": {
+      "status": "PASS",
+      "detail": "Playwright 1440px + 375px verified: Direct 0 platform calls, Managed login, Fleet KPIs, Permissions modal, Access/Audit/Services pages, multi-tab logout sync, 0 horizontal overflow, 0 page errors."
+    }
+  },
+  "cleaned": true
+}

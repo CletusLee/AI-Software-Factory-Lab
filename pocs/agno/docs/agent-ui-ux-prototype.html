@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agno Factory · Agent UI 設計預覽（Metrics 與 Traces）</title>
+<title>Agno Factory · Agent UI 設計預覽（Direct / Managed）</title>
 <style>
 :root {
   color-scheme: light;
@@ -619,6 +619,131 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
   .mobile-group { display: block; margin: 2px 0 -2px 8%; font: 11px var(--mono); color: #4f6292; }
   .tabs { gap: 14px; overflow-x: auto; }
 }
+.sidebar{overflow-y:auto}
+.topbar{height:auto;min-height:54px;flex-wrap:wrap;gap:8px}
+.cp{display:grid;gap:20px;padding-top:8px;overflow-wrap:anywhere}
+.cp-head,.cp-line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cp-head p,.cp p,.cp-form p{font-size:13px;color:var(--muted);margin-top:5px}
+.cp-panel{border:1px solid var(--line);border-radius:12px;background:white;min-width:0}
+.cp-line{padding:16px 20px}
+.cp-line+.cp-line{border-top:1px solid var(--line-soft)}
+.cp-line>div{min-width:0}
+.cp .btn{padding:8px 14px}
+.cp-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:clamp(22px,3vw,44px);background:linear-gradient(110deg,#fff 30%,#edf5fd);overflow:hidden}
+.cp-hero h2{font-size:clamp(21px,2vw,29px);line-height:1.35;margin:12px 0 8px}
+.cp-hero p{max-width:410px;font-size:14px;line-height:1.8;margin-bottom:22px}
+.cp-hero svg.map{width:41%;max-width:430px;flex:none}
+.cp-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--teal);background:var(--teal-pale);padding:4px 9px;border-radius:6px}
+.cp-tag.blue{background:var(--blue-pale);color:var(--blue)}
+.cp-tag.warn{background:var(--ochre-pale);color:#92500a}
+.cp-tag.gray{background:var(--slate-pale);color:var(--muted)}
+.cp-form{display:grid;gap:15px;min-width:0;overflow-wrap:anywhere}
+.cp-form label{display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
+.cp-form input,.cp-form select,.cp select,.cp input{width:100%;min-width:0;max-width:100%;height:38px;border:1px solid #c7d3dd;border-radius:6px;background:#fff;padding:6px 10px;font-weight:400;font-size:14px}
+.cp-form input[type=checkbox]{height:16px;width:16px;accent-color:var(--blue)}
+.cp-form .check{display:flex;align-items:center;gap:9px}
+.cp-login{width:min(440px,100%);margin:5vh auto;padding:28px;display:grid;gap:18px}
+.cp-icon{display:grid;place-items:center;background:var(--blue-pale);color:var(--blue);border-radius:9px;width:40px;height:40px;flex:none}
+.cp-icon .ico{width:21px;height:21px}
+.cp-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cp-tiles>.cp-panel{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cp-tiles small{font-size:13px}
+.cp-scope{padding:10px 0;border-top:1px solid var(--line)}
+.cp-scope summary{font-weight:600;margin-bottom:8px}
+.cp-scope .check{margin-top:9px;font-weight:400}
+@media(max-width:760px){.cp-tiles>.cp-panel{padding:10px}}
+.cp-tiles strong{font-size:26px;display:block}
+.cp-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:16px;align-items:start}
+.cp-runtime{display:flex;text-align:left;align-items:center;padding:18px;gap:12px;width:100%;border-top:1px solid var(--line-soft)}
+.cp-runtime:hover,.cp-runtime.selected{background:#f1f6ff}
+.cp-runtime.selected{box-shadow:inset 3px 0 var(--blue)}
+.cp-runtime>span:nth-child(2){flex:1;min-width:0}
+.cp-runtime small{display:block;margin-top:4px}
+.cp-runtime:last-child{border-radius:0 0 11px 11px}
+.cp-error{color:var(--red);font-size:13px}
+.cp-note{padding:12px 15px;border-radius:8px;background:#eff4fa;color:var(--ink-soft);font-size:13px}
+.cp-pane{padding:20px;display:grid;gap:15px;min-width:0}
+.cp .eyebrow{color:var(--blue)}
+.cp-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-tool>*{max-width:100%}
+@media(max-width:1050px){.cp-grid{grid-template-columns:1fr}.cp-hero svg.map{width:34%}}
+@media(max-width:760px){.cp-hero svg.map{display:none}.cp-tiles{gap:6px}.cp-tiles>div{padding:11px}.cp-tiles strong{font-size:21px}.cp-line,.cp-pane,.cp-runtime{padding:14px}.cp-login{margin-top:0;padding:18px}.cp-runtime{flex-wrap:wrap}.cp-runtime .cp-icon{display:none}.cp{gap:14px}.cp-hero{padding:20px}.cp-tool{gap:5px}.cp-head h1{font-size:23px}}
+
+/* ================= FLT-01~07: Fleet Monitoring & Scale UI ================= */
+.flt-switch-wrap{position:relative;display:inline-flex;align-items:center}
+.flt-switch-btn{display:inline-flex;align-items:center;gap:7px;max-width:280px;height:32px;padding:0 10px;border:1px solid #c7d3dd;border-radius:7px;background:#fff;font-size:12.5px;font-weight:600;color:var(--ink)}
+.flt-switch-btn:hover{background:#f2f5f9;border-color:#9fb2c4}
+.flt-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#8b98a8}
+.flt-dot.good{background:#16a34a}.flt-dot.bad{background:#dc2626}.flt-dot.warn{background:#d97706}.flt-dot.info{background:#2563eb}
+.flt-pop{position:fixed;z-index:55;width:min(420px,calc(100vw - 16px));background:#fff;border:1px solid #c7d3dd;border-radius:11px;box-shadow:0 16px 48px rgba(15,32,52,.22);display:flex;flex-direction:column;max-height:min(520px,calc(100dvh - 76px));overflow:hidden}
+.flt-pop-head{padding:10px 12px;border-bottom:1px solid var(--line-soft);background:#f8fafc;display:grid;gap:8px;flex:none}
+.flt-pop-search{display:flex;align-items:center;gap:7px;border:1px solid #c6d2dc;border-radius:6px;background:#fff;padding:0 9px;height:34px}
+.flt-pop-search input{border:0;outline:0;width:100%;font-size:13px;background:transparent;height:100%}
+.flt-pop-pills{display:flex;gap:5px;flex-wrap:wrap}
+.flt-pill{padding:2px 8px;border-radius:99px;font:600 11px var(--mono);border:1px solid #d0dbe5;color:var(--ink-soft);background:#fff}
+.flt-pill.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.flt-pop-list{overflow-y:auto;padding:6px;flex:1;min-height:120px}
+.flt-pop-sec{padding:6px 8px 4px;font:650 10.5px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between}
+.flt-pop-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;border-radius:7px;text-align:left;transition:background .1s}
+.flt-pop-row:hover{background:#f1f6ff}
+.flt-pop-row.active{background:#e8f0ff;box-shadow:inset 3px 0 0 var(--blue)}
+.flt-pop-row .meta{flex:1;min-width:0}
+.flt-pop-row .meta b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flt-pop-row .meta small{display:block;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flt-pop-foot{padding:8px 10px;border-top:1px solid var(--line);background:#f8fafc;display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+
+.flt-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.flt-kpi{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px 16px;display:grid;gap:4px;min-width:0}
+.flt-kpi.alert{border-top:3px solid var(--red);background:#fffbfb}
+.flt-kpi.good{border-top:3px solid var(--teal)}
+.flt-kpi.info{border-top:3px solid var(--blue)}
+.flt-kpi.warn{border-top:3px solid var(--ochre)}
+.flt-kpi strong{font:700 25px/1.15 var(--mono);letter-spacing:-.03em}
+.flt-kpi small{font-size:11.5px;color:var(--muted)}
+
+.flt-toolbar{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 14px;display:grid;gap:10px}
+.flt-toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.flt-toolbar .field-input,.flt-toolbar .select{height:34px;font-size:13px;width:auto}
+
+.flt-split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,1fr);gap:16px;align-items:start}
+.flt-sticky{position:sticky;top:68px;max-height:calc(100dvh - 86px);overflow-y:auto}
+.flt-pin-btn{width:28px;height:28px;border-radius:6px;display:inline-grid;place-items:center;color:#9aa9b8;flex:none;font-size:15px}
+.flt-pin-btn:hover{background:#eef3f8;color:var(--ochre)}
+.flt-pin-btn.pinned{color:#d97706}
+.flt-env{font:650 10.5px var(--mono);padding:2px 6px;border-radius:4px;min-width:44px;text-align:center;display:inline-block;flex:none}
+.flt-env.PROD{background:#fdeceb;color:#9f1c24}.flt-env.UAT{background:#fcf4e7;color:#92500a}.flt-env.DEV{background:#edf2ff;color:#224fc4}.flt-env.LOCAL{background:#ecf1f5;color:#475569}
+
+.flt-runtime-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line-soft);transition:background .1s}
+.flt-runtime-row:hover{background:#f7faff}
+.flt-runtime-row.selected{background:#edf3ff;box-shadow:inset 3px 0 0 var(--blue)}
+.flt-runtime-row.is-fault{background:#fff9f9}
+.flt-runtime-row.is-fault.selected{background:#fdeceb;box-shadow:inset 3px 0 0 var(--red)}
+.flt-runtime-main{flex:1;min-width:0;text-align:left;display:grid;gap:3px}
+.flt-runtime-metrics{display:flex;align-items:center;gap:10px;flex:none;font:550 11.5px var(--mono);color:var(--ink-soft)}
+.flt-metric-pill{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.flt-metric-pill.has-val{background:#fef3c7;border-color:#f5d08a;color:#92400e}
+
+.flt-group{border-top:1px solid var(--line)}
+.flt-group:first-child{border-top:0}
+.flt-group>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#f6f8fb;font-size:12.5px;font-weight:650;color:var(--ink)}
+.flt-group>summary::-webkit-details-marker{display:none}
+.flt-group>summary::before{content:"▾";color:var(--muted);margin-right:4px}
+.flt-group:not([open])>summary::before{content:"▸"}
+
+.flt-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line-soft);background:#fafcfd;font-size:12px;color:var(--muted)}
+.flt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}
+.flt-card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:14px;display:grid;gap:10px;min-width:0;transition:border-color .12s,box-shadow .12s}
+.flt-card:hover{border-color:#9bb4f5;box-shadow:0 4px 14px rgba(20,35,50,.06)}
+.flt-card.is-fault{border-top:3px solid var(--red);background:#fffcfc}
+.flt-card.selected{border-color:var(--blue);box-shadow:0 0 0 2px #c5d6ff}
+.flt-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#f8fafc;border:1px solid var(--line-soft);border-radius:7px;padding:8px}
+.flt-card-grid div{display:grid;gap:1px}
+.flt-card-grid span{font-size:10.5px;color:var(--muted)}
+.flt-card-grid b{font:650 13px var(--mono)}
+
+.flt-progress{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-radius:8px;background:#eef4ff;border:1px solid #bfd3ff;font-size:12.5px;color:#1d3c8f}
+@media(max-width:1050px){.flt-split{grid-template-columns:1fr}.flt-sticky{position:static;max-height:none}.flt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.flt-kpis{grid-template-columns:1fr}.flt-runtime-metrics{display:none}.flt-switch-btn{max-width:185px}}
 </style>
 </head>
 <body>
@@ -633,6 +758,12 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
       <span class="eyebrow">WORKSPACE</span>
       <strong>Local Factory</strong>
     </div>
+    <button class="nav-btn" data-page="connections"><i data-icon="db"></i>個人連線</button>
+    <button class="nav-btn" data-page="login"><i data-icon="agent"></i>登入</button>
+    <button class="nav-btn" data-page="fleet"><i data-icon="db"></i>AgentOS 艦隊</button>
+    <button class="nav-btn" data-page="access"><i data-icon="agent"></i>帳號與權限</button>
+    <button class="nav-btn" data-page="audit"><i data-icon="history"></i>操作紀錄</button>
+    <button class="nav-btn" data-page="services"><i data-icon="layers"></i>服務設定</button>
     <div class="nav-label">Workspaces</div>
     <button class="nav-btn" data-page="workflow"><i data-icon="flow"></i>工作流程</button>
     <button class="nav-btn" data-page="runs"><i data-icon="history"></i>執行紀錄</button>
@@ -655,13 +786,16 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
         <strong id="breadcrumb">Observe</strong>
       </div>
       <div class="row wrap-row">
-        <span class="status-chip">設計預覽 · 範例資料</span>
+        <span id="cpSwitcherSlot"></span>
+        <span id="cpIdentity"></span>
+        <button class="mini-btn" data-cp="scenario">原型情境 ▾</button>
         <button class="mini-btn" data-action="notes"><i data-icon="notes" class="sm"></i>設計註記</button>
       </div>
     </header>
     <div id="view" class="wrap"></div>
   </main>
 </div>
+<div id="fltPopRoot"></div>
 
 <dialog id="dialog" aria-labelledby="dialog-title">
   <div class="card-head">
@@ -2006,7 +2140,260 @@ function renderEvalPage() {
 }
 
 /* ==================== RENDER & EVENTS ==================== */
+
+/* Offline control-plane prototype. No requests, storage or real credentials. */
+const cpPages = {connections:'個人連線', login:'登入', fleet:'AgentOS 管理', access:'帳號與權限', audit:'操作紀錄', services:'服務設定'}
+Object.assign(NAV_TITLES,cpPages)
+const roles=['Platform Admin','Team Admin','Developer','Operator','Viewer']
+const sensitiveActions=['完整 Prompt','本人 Session','團隊 Session','範圍內所有 Session','Trace 摘要','Trace 內容','讀取 Knowledge','寫入 Knowledge','讀取 Memory','刪除 Memory','匯出資料','審批決策']
+const people=[
+  {name:'Alice',role:0,team:'Platform'}, {name:'Bob',role:1,team:'Engineering'},
+  {name:'Cletus',role:2,team:'Engineering',grants:{2:3,3:4}},
+  {name:'David',role:3,team:'Engineering'}, {name:'Mary',role:4,team:'Finance'}
+]
+const personal=[], registry=[], events=[]
+let managed=false, me=null, picked=0, nextId=10, blocked='', enterprise=false, externalPolicy=false
+const profiles=['Factory DEV','Factory UAT','Factory PROD','Finance PROD']
+function samples(){
+  return profiles.map((name,i)=>({id:i+1,name,team:i===3?'Finance':'Engineering',env:name.split(' ')[1],version:i===1?'2.9.0':'3.2.1',link:'受信任端點 '+(i+1),cred:'服務帳號',status:i===1?'離線':'可用',checked:'剛剛'}))
+}
+registry.push(...samples())
+const cpBtn=(act,label,primary=false,id='',disabled=false)=>`<button type="button" class="btn ${primary?'primary':''}" data-cp="${act}" data-id="${id}" ${disabled?'disabled':''}>${label}</button>`
+const tag=(s,t='')=>`<span class="cp-tag ${t}">${esc(s)}</span>`
+const opt=(arr,sel)=>arr.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('')
+const selectField=(key,title,arr,sel)=>`<label>${title}<select name="${key}">${opt(arr,sel)}</select></label>`
+const textField=(key,title,value='',hint='')=>`<label>${title}<input required maxlength="60" name="${key}" value="${esc(value)}" placeholder="${hint}" pattern=".*\\S.*"></label>`
+const cpHead=(s,p,actions='')=>`<div class="cp-head"><div><h1>${s}</h1><p>${p}</p></div><div class="cp-tool">${actions}</div></div>`
+const cpLine=(title,desc='',actions='')=>`<div class="cp-line"><div><b>${title}</b>${desc?`<p>${desc}</p>`:''}</div><div class="cp-tool">${actions}</div></div>`
+const cpPanel=html=>`<section class="cp-panel">${html}</section>`
+const cpIcon=i=>`<span class="cp-icon">${ico(i)}</span>`
+const admin=()=>me?.role===0
+const roleAt=r=>me?.grants?.[r.id]??me?.role
+const visible=()=>managed?registry.filter(r=>admin()||r.team===me?.team):personal
+const activeRuntime=()=>visible().find(r=>r.id===picked)||visible()[0]
+const record=s=>events.unshift({who:me?.name||'系統',team:me?.team,action:s,time:new Date().toLocaleTimeString('zh-TW')})
+const diagram=`<svg class="map" viewBox="0 0 360 180" aria-hidden="true">
+<defs><pattern id="points" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#cfdeed"/></pattern></defs>
+<rect width="360" height="180" fill="url(#points)"/>
+<g fill="none" stroke="#78a3de" stroke-width="2"><path d="M118 90H242" stroke-dasharray="5 4"/><path d="M180 90V52Q180 39 193 39H246M180 90V128Q180 141 193 141H246"/></g>
+<rect x="16" y="51" width="116" height="78" rx="10" fill="#fff" stroke="#adc3df"/>
+<path d="M16 69H132" stroke="#dce5f2"/><g fill="#89a4c5"><circle cx="27" cy="60" r="2"/><circle cx="34" cy="60" r="2"/><circle cx="41" cy="60" r="2"/></g>
+<path d="M54 92l20-10 20 10-20 10zM54 99l20 10 20-10M54 106l20 10 20-10" fill="none" stroke="#224fc4" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="180" cy="90" r="8" fill="#224fc4" stroke="#fff" stroke-width="3"/>
+${[20,71,122].map((y,i)=>`<g transform="translate(236 ${y})"><rect width="104" height="38" rx="8" fill="${i===1?'#183554':'white'}" stroke="#afc5df"/><circle cx="16" cy="19" r="4" fill="${i===1?'#c4f59c':'#7c99bc'}"/><text x="29" y="23" font-size="12" fill="${i===1?'white':'#39516b'}" font-family="monospace">${['DEV','AgentOS','PROD'][i]}</text></g>`).join('')}</svg>`
+
+function cpDirect(){
+  return cpHead('個人連線','Direct · 從瀏覽器直接連接 AgentOS，不需要平台帳號。',cpBtn('new','＋ 新增連線',true))+
+  (!personal.length?`<section class="cp-panel cp-hero"><div><span class="eyebrow">Direct workspace</span><h2>開始使用 Agent UI</h2><p>還沒有 AgentOS？載入兩台範例主機，體驗連線切換與狀態檢查。所有操作都在此頁模擬。</p><div class="cp-tool">${cpBtn('examples','載入範例連線 '+ico('arrow'),true)}${cpBtn('new','手動新增')}</div></div>${diagram}</section>`:cpFleet())+
+  cpPanel(cpLine('團隊如何管理多台 AgentOS？','預覽集中登入、團隊權限與不同環境的操作範圍。',cpBtn('managed','預覽 Managed '+ico('arrow'))))+
+  `<p>離線原型使用記憶體暫存，重新整理即重設。左側工作區與 Observe 提供獨立的設計範例。</p>`
+}
+function cpLogin(){
+  return `<section class="cp-panel cp-login">${cpIcon('layers')}<div><span class="eyebrow">Managed · 登入預覽</span><h1>登入團隊工作區</h1><p>選擇示範身分，體驗不同角色能看到的資源。</p></div>
+  ${blocked?`<div class="cp-note" role="alert">${esc(blocked)} 暫時無法使用。管理功能已鎖定，請待服務恢復。</div>${cpBtn('recover','模擬服務恢復',true)}`:
+  `<div class="cp-form"><label>示範帳號<select id="persona">${people.map((u,i)=>`<option value="${i}" ${u.off?'disabled':''}>${esc(u.name)} · ${roles[u.role]}${u.off?'（停用）':''}</option>`).join('')}</select></label>
+  ${enterprise?'<p>由公司身分提供者驗證。</p>':'<label>示範密碼<input disabled value="••••••••"></label>'}
+  ${cpBtn('login',enterprise?'以公司 SSO 登入（模擬）':'登入示範帳號',true)}
+  <small>${enterprise?'企業 SSO':'PostgreSQL 本機認證'} · ${externalPolicy?'公司授權':'平台 RBAC'}。不收集真實帳密。</small></div>`}
+  <div class="cp-note">試選 Cletus，比較 DEV、UAT 與 PROD 的不同權限。</div></section>`
+}
+function cpFleet(){
+  const list=visible(),r=activeRuntime()
+  const summary=managed?cpHead('AgentOS 管理',`${esc(me.team)} · 僅顯示你可存取的連線`,admin()?cpBtn('new','＋ 登錄 AgentOS',true):'')+
+    `<div class="cp-tiles">${[['可見連線',list.length],['可用',list.filter(x=>x.status==='可用').length],['需要檢查',list.filter(x=>!['可用','停用'].includes(x.status)).length]].map(([s,n])=>cpPanel(`<small>${s}</small><strong>${n}</strong>`)).join('')}</div>`:''
+  if(!r)return summary+cpPanel(cpLine('目前沒有可用的連線',admin()?'先登錄一台 AgentOS，或繼續管理團隊和帳號。':'請向平台管理員申請存取權。'))
+  const role=roleAt(r), canRun=!managed||[1,2,3].includes(role), edit=!managed||admin(),ok=r.status==='可用'
+  return summary+`<div class="cp-grid">${cpPanel(cpLine('連線清單',`${list.length} 台 · 選取以切換工作區`)+list.map(x=>`<button class="cp-runtime ${r===x?'selected':''}" aria-pressed="${x===r}" data-cp="pick" data-id="${x.id}">${cpIcon('db')}<span><b>${esc(x.name)}</b><small>${esc(x.env)} · ${managed?roles[roleAt(x)]:esc(x.link)}</small></span>${tag(x.status,x.status==='可用'?'':x.status==='停用'?'gray':'warn')}${ico('arrow','sm')}</button>`).join(''))}
+  ${cpPanel(`<div class="cp-pane"><div class="cp-head">${tag(r.env,'blue')}<small>目前工作區</small></div><h2>${esc(r.name)}</h2>
+  <div class="cp-line" style="padding:0"><span>AgentOS ${ok?r.version:'—'}</span><small>檢查時間 · ${esc(r.checked||'尚未檢查')}</small></div>
+  ${managed?`<div>${tag(roles[role], 'blue')} ${esc(r.team)}</div>`:''}
+  <div class="cp-note">${!ok? r.status==='停用'?'此連線已停用。':'尚未連上此主機，其他工作區仍可使用。':canRun?'可查看摘要、執行 Agent 與 Workflow。':role===0?'平台管理權限不含執行權。':'僅可查看摘要，無法執行或讀取私人內容。'}</div>
+  <div class="cp-tool">${cpBtn('test','檢查連線',false,r.id,r.status==='停用'||role===4)}${cpBtn('run','執行工作流程',true,r.id,!ok||!canRun)}</div>
+  ${r.tested?cpBtn('report','查看檢查結果',false,r.id):''}
+  ${managed?cpBtn('rights','查看我的操作權限',false,r.id):''}</div>`+(edit?`<div class="cp-line cp-tool">${cpBtn('edit','編輯',false,r.id)}${managed?cpBtn('toggle',r.status==='停用'?'啟用':'停用',false,r.id):''}${cpBtn('remove','移除',false,r.id)}</div>`:''))}</div>`
+}
+
+function cpAdmin(){
+  if(state.page==='audit')return cpHead('操作紀錄','本次預覽的去敏事件 · 最新在前')+cpPanel(events.filter(x=>admin()||x.team===me.team).map(x=>cpLine(esc(x.action),esc(x.who),tag(x.time,'gray'))).join('')||cpLine('尚無事件'))
+  if(state.page==='services')return cpHead('服務設定','模擬部署狀態。未啟用的整合不會影響登入或連線。')+
+    cpPanel(cpLine('PostgreSQL','帳號雜湊、工作階段、團隊與連線參照',tag('已連接'))+cpLine('Vault','短效 DB 憑證 · 按需取得 AgentOS Token',tag('已連接'))+
+    cpLine('認證來源',enterprise?'公司 SSO':'PostgreSQL 本機帳號',cpBtn('auth','切換認證'))+
+    cpLine('授權來源',externalPolicy?'公司授權模組':'PostgreSQL RBAC',cpBtn('policy','切換授權')))+
+    cpPanel(cpLine('選配整合','僅展示範例。未啟用時不查詢 Vault。')+['Grafana / Tempo','ELK / Loki','GitHub / GitLab / Jira','Langfuse'].map(x=>cpLine(x,'',tag('未設定','gray'))).join(''))
+  return cpHead('帳號與權限','團隊決定可見範圍，角色決定可執行的操作。',admin()&&!enterprise?cpBtn('addUser','＋ 新增帳號',true):'')+
+    (externalPolicy?'<div class="cp-note">授權由公司管理，本機角色為唯讀。</div>':'')+
+    cpPanel(people.map((u,i)=>admin()||u.team===me.team?cpLine(esc(u.name)+(u===me?' · 我':''),`${esc(u.team)} · ${roles[u.role]}${u.grants?' · 依環境授權':''}`,tag(u.off?'停用':'啟用',u.off?'gray':'')+cpBtn('user','管理',false,i)):'').join(''))+
+    cpPanel(cpLine('固定角色','所有角色預設無權讀取完整 Prompt、私人 Session、Trace 內容及服務憑證。')+roles.map((role,i)=>cpLine(role,['帳號、團隊、Registry 及憑證參照。執行需另授權。','團隊成員、委派、執行、取消及排程','測試、執行、取消本人的 Run','測試、執行、取消、排程與 Queue','僅可讀取授權範圍內的去敏摘要'][i])).join(''))
+}
+function cpForm(title,fields,save,label='儲存'){
+  showDialog(title,`<form class="cp-form" id="cpForm">${fields}<div class="cp-error" role="alert"></div><div class="cp-tool">${cpBtn('cancel','取消')}<button class="btn primary">${label}</button></div></form>`)
+  $('#cpForm').onsubmit=e=>{
+    e.preventDefault()
+    const data=Object.fromEntries(new FormData(e.target))
+    const err=save(data)
+    if(err){e.target.querySelector('.cp-error').textContent=err;return}
+    $('#dialog').close();render()
+  }
+}
+function editConnection(r){
+  cpForm(r?'編輯連線':managed?'登錄 AgentOS':'新增個人連線',
+    textField('name','顯示名稱',r?.name,'例如 Factory DEV')+selectField('env','環境',managed?['DEV','UAT','PROD']:['LOCAL','DEV','UAT','PROD'],r?.env)+
+    (managed?selectField('team','負責團隊',['Engineering','Finance','Platform'],r?.team)+selectField('link','核准的服務端目的地',profiles.map((_,i)=>'受信任端點 '+(i+1)),r?.link)+selectField('cred','憑證模式',['服務帳號','依團隊'],r?.cred)+
+    '<div class="cp-note" id="cpRef"></div>':
+    textField('link','AgentOS URL',r?.link||'http://127.0.0.1:7777')+selectField('cred','連線驗證',['不使用 Token','使用範例 Token'],r?.cred))+
+    '<small>離線模擬，請勿輸入真實機密。儲存後可檢查連線。</small>',d=>{
+      if(!managed){
+        try{const url=new URL(d.link);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||risky(url,d.env))throw Error()}catch{return '請輸入有效網址。遠端及 PROD 需使用 HTTPS，且網址不得含帳密。'}
+      }
+      const list=managed?registry:personal
+      if(list.some(x=>x!==r&&x.name===d.name))return '此名稱已使用。'
+      const item=r||{id:nextId++,version:'3.2.1'}
+      Object.assign(item,d,{tested:false,status:r?.status==='停用'?'停用':'待檢查',checked:''})
+      if(!r)list.push(item)
+      picked=item.id
+      if(managed)record('儲存連線 · '+item.name)
+      showToast('連線已儲存')
+    })
+  function risky(url,env){return url.protocol==='http:'&&(env==='PROD'||!['localhost','127.0.0.1','[::1]'].includes(url.hostname))}
+  if(managed){
+    const f=$('#cpForm')
+    f.onchange=()=>{$('#cpRef').textContent='Vault 參照 · '+(f.elements.cred.value==='依團隊'?f.elements.team.value:'Service')+' / '+f.elements.link.value+'（原型自動配對）'}
+    f.onchange()
+  }
+}
+function editPerson(u){
+  const assign=!externalPolicy&&(!u||u!==me)&&(admin()||u?.role>=2)
+  const targets=registry.filter(x=>x.team===u?.team)
+  const sensitiveFields=admin()&&assign&&targets.length?`<details class="cp-scope"><summary>敏感權限 · 依連線另授</summary><p>預設全拒。即使獲授，仍須上游支援資料隔離。</p>${targets.map(r=>`<details class="cp-scope"><summary>${esc(r.name)}</summary>${sensitiveActions.map((name,i)=>`<label class="check"><input type="checkbox" name="s${r.id}_${i}" ${u.sensitive?.[r.id]?.includes(i)?'checked':''}>${name}</label>`).join('')}</details>`).join('')}</details>`:''
+  cpForm(u?'管理 '+u.name:'新增本機帳號',
+   (u?`<div>${esc(u.team)} · ${roles[u.role]}</div>`:textField('name','帳號名稱'))+
+   (assign?(admin()?selectField('team','團隊',['Engineering','Finance','Platform'],u?.team):'')+
+   selectField('role','預設角色',admin()?roles:roles.slice(2),roles[u?.role??4])+
+   (targets.length?`<details><summary>指定連線角色</summary><p>變更團隊時清除原有覆寫。</p>${targets.map(r=>selectField('r'+r.id,esc(r.name),['沿用預設',...roles.slice(2)],roles[u.grants?.[r.id]])).join('')}</details>`:''):
+   '<p>此身分的角色不可在此變更。</p>')+sensitiveFields+
+   (u&&admin()&&!enterprise&&u!==me?`<div class="cp-tool">${cpBtn('disable',u.off?'啟用帳號':'停用帳號')}${cpBtn('revoke','強制登出')}${cpBtn('resetPwd','重設密碼')}</div>`:'')+
+   '<small>僅模擬帳號與授權變更，不處理實際密碼。</small>',d=>{
+    if(!assign)return
+    if(!u&&people.some(x=>x.name===d.name))return '帳號名稱重複'
+    const user=u||{name:d.name}
+    if(d.team===user.team||!d.team){
+      user.grants={}
+      if(admin())user.sensitive=Object.fromEntries(targets.map(r=>[r.id,sensitiveActions.map((_,i)=>i).filter(i=>d['s'+r.id+'_'+i])]))
+      targets.forEach(r=>{if(roles.indexOf(d['r'+r.id])>=2)user.grants[r.id]=roles.indexOf(d['r'+r.id])})
+      if(!Object.keys(user.grants).length)delete user.grants
+    }else {delete user.grants;delete user.sensitive}
+    user.team=d.team||me.team;user.role=roles.indexOf(d.role)
+    if(!u)people.push(user)
+    record('更新帳號與綁定 · '+user.name);showToast('已儲存')
+   },assign?'儲存':'完成')
+   $('#cpForm').onclick=e=>{
+     const a=e.target.dataset.cp
+     if(!['disable','revoke','resetPwd'].includes(a))return
+     if(a==='disable')u.off=!u.off
+     record(e.target.textContent+' · '+u.name)
+     $('#dialog').close();render();showToast('已模擬'+e.target.textContent)
+   }
+}
+function endSession(){
+  if(me)record('登出')
+  me=null;picked=0
+  go('login')
+}
+function cpScenario(){
+  showDialog('切換原型情境',`<div class="cp-note">僅供設計驗證。正式環境由部署端指定模式，無法由登入頁切換。</div>
+    ${cpLine('Direct','個人連線，無平台服務',cpBtn('direct','預覽'))}
+    ${cpLine('Managed','保留本次變更，重新選擇身分',cpBtn('managed','登入預覽',true))}
+    ${cpLine('空白 Registry','清空模擬連線，體驗首次登錄',cpBtn('empty','開始'))}
+    ${cpLine('還原範例主機','重新載入四台主機',cpBtn('restore','載入'))}
+    ${cpLine('依賴中斷','暫停 Managed 登入',cpBtn('outage','Vault')+cpBtn('outage','PostgreSQL'))}`)
+}
+
+function cpLayout(){
+  if(!managed&&state.page==='login')managed=true
+  const allowed=managed?(me?['fleet',...(me.role<2?['access','audit']:[]),...(admin()?['services']:[])]:['login']):['connections','workflow','runs','metrics','traces','eval']
+  if(!allowed.includes(state.page))state.page=allowed[0]
+  const isCP=Object.hasOwn(cpPages,state.page)
+  $('.ws strong').textContent=managed?me?.name||'尚未登入':isCP?'個人工作區':'Local Factory'
+  $('.ws .eyebrow').textContent=managed?'Managed':'Direct'
+  $('.side-foot').innerHTML=`<div>${managed?me?roles[me.role]:'Managed':'Direct'} · 離線原型</div>`
+  document.querySelectorAll('.sidebar .nav-label').forEach(x=>x.hidden=managed)
+  document.querySelectorAll('.sidebar [data-page]').forEach(x=>x.hidden=!allowed.includes(x.dataset.page))
+  $('#cpIdentity').innerHTML=managed&&me?cpBtn('logout',esc(me.name)+' · 登出'):tag(managed?'Managed':'Direct','blue')
+  $('[data-action="notes"]').hidden=isCP
+  $('#view').classList.toggle('cp',isCP)
+  return isCP
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cp]')
+  if(!b)return
+  const a=b.dataset.cp,id=Number(b.dataset.id),r=visible().find(x=>x.id===id)
+  if(['disable','revoke','resetPwd'].includes(a))return
+  $('#dialog').close()
+  if(a==='scenario')return cpScenario()
+  if(a==='cancel')return
+  if(a==='direct'){managed=false;me=null;picked=0;return go('connections')}
+  if(['managed','empty','restore','outage'].includes(a)){
+    managed=true;blocked=a==='outage'?b.textContent:''
+    if(a==='empty')registry.length=0
+    if(a==='restore')registry.splice(0,registry.length,...samples())
+    return endSession()
+  }
+  if(a==='recover'){blocked='';return render()}
+  if(a==='login'&&!blocked){
+    me=people[Number($('#persona').value)]
+    if(!me||me.off){me=null;return}
+    record('登入');return go('fleet')
+  }
+  if(a==='logout')return endSession()
+  if(managed&&!me)return
+  if(a==='examples'&&!managed)personal.push(...samples().slice(0,2).map((x,i)=>({...x,link:'http://127.0.0.1:'+(i?8888:7777),cred:'不使用 Token'})))
+  if(a==='new'&&(!managed||admin()))return editConnection()
+  if(a==='addUser'&&admin())return editPerson()
+  if(a==='user'&&me.role<2)return editPerson(people[id])
+  if(['auth','policy'].includes(a)&&admin()){
+    return cpForm('切換公司整合','<p>這是部署設定的模擬。確認後將登出，請使用新來源重新登入。企業模組以相同示範身分及角色模擬。</p>',()=>{
+      if(a==='auth')enterprise=!enterprise;else externalPolicy=!externalPolicy
+      record('切換'+(a==='auth'?'認證':'授權')+'來源');endSession()
+    },'切換並登出')
+  }
+  if(r){
+    const role=roleAt(r)
+    if(a==='pick')picked=id
+    if(!managed||admin()){
+      if(a==='edit')return editConnection(r)
+      if(a==='toggle'){r.tested=false;r.status=r.status==='停用'?'待檢查':'停用';r.checked='';record(b.textContent+' · '+r.name)}
+      if(a==='remove')return cpForm('移除連線',`<p>移除 ${esc(r.name)} 的登錄資料，不會刪除上游 AgentOS。</p>`,()=>{
+        const list=managed?registry:personal
+        list.splice(list.indexOf(r),1)
+        if(managed)record('移除連線 · '+r.name)
+      },'確認移除')
+    }
+    if(a==='rights')return showDialog('我的操作權限',`${esc(r.name)} · ${roles[role]}`+
+      ['讀取摘要','測試連線','執行 Agent／Workflow','取消其他成員的 Run','管理排程','管理 Queue','讀取憑證明文',...sensitiveActions].map((x,i)=>{
+        const yes=i>=7?me.sensitive?.[id]?.includes(i-7):[[0,1,2,3,4],[0,1,2,3],[1,2,3],[1,3],[1,3],[3],[]][i].includes(role)
+        return cpLine(x,'',yes?tag('允許'):tag('未授權','gray'))
+      }).join(''))
+    if(a==='report'){
+      const status=r.status
+      const phases=status==='缺少憑證'?['未執行','未執行','未執行']:status==='離線'?['無法連線','未執行','未執行']:['通過',r.version,status==='可用'?'通過':'權限不足']
+      return showDialog('檢查結果 · '+r.name,tag(status,status==='可用'?'':'warn')+['健康狀態 /health','版本 /info','設定讀取 /config'].map((s,i)=>cpLine(s,'',esc(phases[i]))).join('')+'<small>此檢查不含模型執行或選配服務。</small>')
+    }
+    if(a==='test'&&role!==4&&r.status!=='停用')return cpForm('檢查連線 · '+r.name,
+      selectField('status','模擬上游回應',['可用','離線','未授權',...(managed?['缺少憑證']:[])])+'<p>依序檢查健康狀態、版本及設定讀取，不會執行模型。</p>',d=>{
+        r.tested=true;r.status=d.status;r.checked=new Date().toLocaleTimeString('zh-TW')
+        if(managed)record('檢查 '+r.name+' · '+r.status)
+        showToast('檢查結果 · '+d.status)
+      },'執行模擬檢查')
+    if(a==='run'&&r.status==='可用'&&(!managed||[1,2,3].includes(role)))return cpForm('執行 Software Delivery',`<p>${esc(r.name)} · ${esc(r.env)} · PAY-482</p><div class="cp-note">僅示範啟動工作流程，不會傳送任何請求。</div>`,()=>{
+      if(managed)record('模擬執行 · '+r.name)
+      showToast('已模擬執行 Software Delivery')
+    },'確認模擬執行')
+  }
+  render()
+})
+
 function render() {
+  const control = cpLayout()
   $('#breadcrumb').textContent = NAV_TITLES[state.page] || 'Observe';
   document.querySelectorAll('[data-page]').forEach((btn) => {
     const active = btn.dataset.page === state.page;
@@ -2016,7 +2403,7 @@ function render() {
   const pill = $('#navTracePill');
   if (pill) pill.textContent = String(getFilteredTraces().length);
   const views = { traces: renderTracesPage, metrics: renderMetricsPage, eval: renderEvalPage, workflow: renderWorkflowPage, runs: renderRunsPage };
-  $('#view').innerHTML = (views[state.page] || renderMetricsPage)();
+  $('#view').innerHTML = control ? ({connections:cpDirect,login:cpLogin,fleet:cpFleet}[state.page] || cpAdmin)() : views[state.page]();
 }
 
 function go(page) {
@@ -2026,7 +2413,7 @@ function go(page) {
 }
 function routeFromHash() {
   const raw = location.hash.slice(1).split('?')[0];
-  state.page = Object.hasOwn(NAV_TITLES, raw) ? raw : 'metrics';
+  state.page = Object.hasOwn(NAV_TITLES, raw) ? raw : 'connections';
   render();
 }
 function showDialog(title, html) { $('#dialog-title').textContent = title; $('#dialog-body').innerHTML = html; $('#dialog').showModal(); }

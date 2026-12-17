@@ -2,6 +2,75 @@
 
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
 
+## Fleet Monitoring & Scale UI Handoff
+
+### 2026-12-17 規劃交接
+
+本次僅新增 [FLT-01～08 任務](agent-ui-capability-plan.md#fleet-monitoring--scale-ui-scope)、[待驗矩陣](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification)與 [API 草案](agentos-api-contract.md#fleet-monitoring--scale-ui-api)，尚未修改前端或後端程式碼。接手基準為已完成 `MGD-01～09` 驗收之獨立前端 `agent-ui-delivery`（建置 `v_WrRwvmDrueCHQmlhXKr`）。
+
+| 順序 | 接手工作與現況盤點 | 主要涉及檔案（相對於 `agent-ui-delivery/`） |
+| --- | --- | --- |
+| FLT-01 | 目前 `GET /api/control-plane/v1/runtimes` 未分頁，且於 `for` 迴圈逐列 `await authz.getRuntimePermissions(...)` 造成 N+1 查詢。需改為批次載入權限綁定後計算，並補上 `page`、`pageSize`、`sort`、`health`、`teamId` 參數，維持先授權再計算 `summary` 與分頁。 | `src/app/api/control-plane/v1/runtimes/route.ts`、`src/lib/server/controlPlane/{providers,rbac}.ts` |
+| FLT-02 | 新增伺服器端多機狀態聚合器（`fleet.ts`）與 `GET /fleet/summary`、`POST /fleet/refresh`。使用受控併發池（預設 6，上限 10）、單台逾時（預設 5s）、短時快取（TTL 15～30s）與 Single-flight 去重；依各台已記錄的能力狀態跳過已知 `not_configured`／`unsupported` 的選用服務（如 Queue 503），且上游 401 僅標記該台狀態不可觸發平台登出。 | `src/lib/server/controlPlane/fleet.ts`、`src/app/api/control-plane/v1/fleet/{summary,refresh}/route.ts` |
+| FLT-03 | Direct 模式於瀏覽器端實作受控併發檢查佇列（上限 4 台並行），僅由使用者手動點擊觸發，跳過缺 Token 非公開項目，支援「全部中止」與 `AbortController` 頁面離開取消，確保開頁仍為 0 次背景請求。 | `src/control/checks.ts`、`src/components/control/Connections.tsx` |
+| FLT-04 | 建立多機狀態總覽視圖（卡片／緊湊表格切換），整合異常台數、總待審數（附有效回報分母）、總排隊數與單台快捷入口；新增預設關閉的前景自動刷新開關（`visibilitychange` 隱藏即暫停）。點「進入工作區」才切換 `activeId`，不改變單機工作區隔離架構。 | `src/components/managed/{ManagedFleet,api}.tsx`、`src/components/control/Connections.tsx` |
+| FLT-05 | 目前 `Select AgentOS` Popover（`ConnectionManager.tsx`）一次展開全部連線且無搜尋框，超過 15 台會撐滿視窗並把底部管理按鈕推出畫面。需改為頂部固定搜尋框與環境篩選、最上方顯示釘選（最多 5 台）與最近使用（最多 3 台）、清單區固定 `max-h` 捲動、底部 Footer 固定。 | `src/components/control/ConnectionManager.tsx`、`src/app/control.css` |
+| FLT-06 | 目前 `ManagedFleet.tsx` 左側清單無分頁、右側詳情無 `sticky`，捲動深處點選會與右側詳情脫節；`Connections.tsx` 檢查結果亦固定在清單最底端。需分別補齊分頁（25/50 與 20/50）、桌面右側 `sticky` 獨立捲動詳情，及 375 px 抽屜／詳情返回定位。 | `src/components/managed/ManagedFleet.tsx`、`src/components/control/Connections.tsx`、`src/app/control.css` |
+| FLT-07 | 補齊預設「異常優先（Fault-first）」排序、按環境／團隊折疊分組與單台釘選持久化（Direct 存 `localStorage` 非機密鍵；Managed 按 `userId` 隔離並於登出清除），核對長字串 `truncate` 與 375 px 零溢出。 | `src/control/connections.ts`、`src/components/managed/ManagedFleet.tsx`、`src/components/control/Connections.tsx` |
+| FLT-08 | 補齊 50／200 台規模單元與 Playwright 1440／375 px 測試，及實機雙版本（`3.2.1` + `2.9.0`）混合離線／逾時／401／Queue 503 的聚合 E2E 腳本，維持 `check-direct-build.mjs` 通過。 | `tests/fleet-*.{test.mjs,mjs}`、`pocs/agno/tests/managed-e2e/verify.mjs` |
+
+### 實作注意事項（防踩雷）
+
+- **快取隔離紅線**：`FLT-02` 的伺服器端快取若跨使用者共享，必須以「該台 Runtime 的 `credentialId` + `revision` + 授權能力遮罩」作為快取鍵，不可把有 `approval.decide`／敏感摘要權限的聚合結果直接回傳給無權限的 `Viewer` 或其他團隊成員。
+- **不把多機聚合變相做成跨機混寫**：總覽看板只提供「狀態讀取」、「單台重查」與「切換並進入該台工作區」；任何 Chat、Workflow 執行、Approval 決議或設定修改仍須在確認單一目標 Runtime 後執行。
+- **Direct 零依賴回歸**：`FLT-03 / 05 / 06 / 07` 的 Direct 改動不得匯入任何 `src/lib/server/controlPlane/*` 模組，建置後必跑 `node scripts/check-direct-build.mjs`。
+
+## Managed Control Plane Handoff
+
+### 2026-12-17 實作與本機 Docker E2E 驗收 checkpoint
+
+獨立前端 `agent-ui-delivery`（基於 `624f11b`，正式建置 `v_WrRwvmDrueCHQmlhXKr`）已完成 **MGD-01～09** 及所有子項（`01a/01b`、`03a/03b`、`04a`、`05a/05b/05c`、`06a`、`07a/07b`、`08a`、`09a`）之實作與本機 Docker E2E 驗收（報告：[managed-e2e-report.json](agent-ui-cap-321/managed-e2e-report.json)）：
+
+- **MGD-01 / 01a / 01b（模式隔離與純前端交付）**：`src/app/page.tsx` 改為 Server Component，依 `CONTROL_PLANE_MODE`（預設 `direct`，未知值拒絕啟動且不回退 Direct）分派至 `DirectApp` 或 `ManagedApp`。`direct` 模式下所有 `/api/control-plane/v1/*` 回 404 且零平台請求、零 DB／Vault 初始化；新增純 UI Compose `pocs/agno/docker-compose.ui-only.yml`。`scripts/check-direct-build.mjs` 同步攔截原型示範按鈕與情境字串。
+- **MGD-02（PostgreSQL 與版本化遷移）**：新增 `db/migrations/0001_control_plane_auth.sql`、`0002_runtime_registry.sql` 與 `scripts/cp-migrate.mjs`。分離 `cp_migrator`、`cp_app`、`agno_app` 角色、移除應用超級使用者權限、收緊 `PUBLIC` 權限並驗證 `agent_control_plane` 與 `ai` 跨庫隔離與 `pg_dump`。
+- **MGD-03 / 03a / 03b（HashiCorp Vault 與 Compose）**：新增 `src/lib/server/controlPlane/{config,vault,db}.ts`、`pocs/agno/docker-compose.managed.yml`（支援外部 Vault 或 `--profile local-vault`）與 `pocs/agno/vault/vault.hcl`。透過 AppRole 取得短期動態 DB 租約、自動續租／換池／失效重連（拒絕 root token、禁止回退固定密碼）；KV 僅按需於授權後讀取。`GET /api/control-plane/v1/services` 限 Platform Admin 唯讀查看，開頁不探測外部選配整合。
+- **MGD-04 / 04a（帳號、Argon2id、Session 與 CSRF）**：新增 `src/lib/server/controlPlane/{password,http}.ts`、`scripts/cp-bootstrap-admin.mjs`（限執行一次）與 `/api/control-plane/v1/auth/{login,me,logout,change-password}`、`/users`、`/[id]`、`/reset-password`、`/revoke-sessions`。採 `hash-wasm` 加鹽 Argon2id、登入滑動視窗限速（429）、`HttpOnly`/`SameSite=Lax` Cookie + Double-Submit Hash CSRF、跨分頁登出同步與最後管理員停用防護（409）。
+- **MGD-05 / 05a / 05b / 05c（五角色 RBAC、可替換介面與稽核）**：新增 `src/lib/server/controlPlane/{types,rbac,providers,audit}.ts`、`/teams`、`/teams/[id]/{members,role-bindings}`、`/role-bindings`、`/audit-events`。實作五種固定角色、12 項預設全拒敏感動作、指定連線覆寫／衝突拒絕、Team Admin 委派邊界與防自授／升權；提供可替換的 `AuthProvider`／`AuthzProvider`（內建 `postgres` 與契約測試用 `enterprise_stub`）；稽核預設去敏 JSON 輸出至 stdout，未接查詢表時回 `not_configured`。既有 `/api/agentos` 於 Managed 模式回 403 封鎖，`/api/providers/*` 與 `/api/integrations/status` 套用 Managed 認證與授權。
+- **MGD-06 / 06a / 07 / 07a / 07b / 08 / 08a（Runtime Registry、受控代理與管理畫面）**：新增 `src/lib/server/controlPlane/runtimes.ts`、`/runtime-options`、`/runtimes`、`/runtimes/[id]`、`/runtimes/[id]/test`、`/runtimes/[id]/agentos/[...path]` 及 `src/components/managed/{api,ManagedLogin,ManagedFleet,ManagedAccess,ManagedAudit,ManagedServices,ManagedApp}.tsx`。支援核准目的地／憑證參照、`service_account`／`per_team`、樂觀鎖 `expectedRevision`（409）、三段檢查（`/health`→`/info`→`/config`）、Prompt／Trace 去敏裁切、上游 401 隔離（不清除平台登入）、執行前確認與 1440／375 px 響應式介面。
+- **MGD-09 / 09a（驗證與未驗範圍）**：`tsc --noEmit`、`eslint src`、109/109 Node 單元測試、`next build` + `check-direct-build.mjs`（206 來源檔／190 產物檔）與 `pocs/agno/tests/managed-e2e/verify.mjs` 全數通過；所有臨時容器已自動清理。公司實際 IdP／外部企業 Vault 集群與 TLS 憑證仍待公司環境實測。
+
+### 2026-12-16 規劃交接
+
+本次僅新增 [MGD-01～09 任務](agent-ui-capability-plan.md#managed-control-plane-scope)、[待驗矩陣](agent-ui-verification-evidence.md#managed-control-plane-verification)與 [API 草案](agentos-api-contract.md#managed-control-plane-api)。尚未修改前端、部署、DB 或 Vault。下方 NET、PROV 及雙機切換的完成紀錄只涵蓋當時版本。
+
+| 順序 | 接手工作與現況 |
+| --- | --- |
+| MGD-01～03 | [Compose](../docker-compose.yml) 的 agent-ui 使用獨立前端建置，現有 agno-db 以示範帳號初始化，agentos 也用該帳號連線。先查實際角色與既有 volume，再建立專用權限、輪替舊憑證並更新使用端。只改初始化環境變數無法更新既有帳號。Managed 建議採獨立 Compose overlay，連外部 Vault 時不啟本機 Vault。 |
+| MGD-04～05 | 在獨立前端的 Next.js server 模組建立 PostgreSQL 認證與授權。盤點既有 /api/agentos、/api/providers、/api/integrations 與瀏覽器直連入口。完成匿名、越權、撤銷及企業替換測試前，集中管理保持關閉。 |
+| MGD-06～08 | 先補 registry migration 與受控代理，再接 Connections 和 Fleet。沿用原生 AgentOS 與既有能力偵測。瀏覽器舊設定不得自動上傳。 |
+| MGD-09 | 回報獨立前端與本 POC 的 revision、映像、migration 版號、Compose 組合、測試結果及去敏證據。公司 IdP、授權來源與 Vault 登入方式仍待目標環境確認。 |
+
+Vault 是本案選用的服務憑證管理方案。使用者密碼由 PostgreSQL 保存不可逆雜湊。應用程式取得 Vault 身分的材料須獨立交付，不能將常駐 token 寫回 Compose。參考 [Vault PostgreSQL](https://developer.hashicorp.com/vault/docs/secrets/databases/postgresql)、[AppRole](https://developer.hashicorp.com/vault/docs/auth/approle/approle-pattern)、[PostgreSQL Schema 權限](https://www.postgresql.org/docs/current/ddl-schemas.html)與 [OWASP 密碼儲存](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。
+
+### 2026-12-16 接手補充　最小部署優先
+
+- 先讀[啟動依賴表](agent-ui-capability-plan.md#啟動依賴與交付限制)、[憑證分工](agentos-api-contract.md#managed-credential-ownership)與[五角色矩陣](agentos-api-contract.md#managed-authorization-matrix)。MGD-01a、03a、05a、07a 隨主項交付。先前討論的三角色版本已擴充為五角色。服務例子不代表要建立整合、服務容器或必填金鑰。
+- 快速開始第一條路徑保留獨立前端的 yarn dev 與正式建置，另給只執行 UI 的容器方式。不要把既有 POC Compose 的 agent-ui → agentos → agno-db 依賴當作體驗前提。Managed 另列本機 Vault 與沿用公司 Vault 的啟動方式，不重複部署。
+- 將 Direct 零設定、Managed 空 Registry 與選配失效列為獨立回歸。檢查建置時模組載入、環境變數驗證、Compose depends_on 和 healthcheck，避免隱性依賴。本次僅更新規格，尚未執行這些測試。
+
+### 2026-12-16 原型對照交接
+
+[互動原型](agent-ui-ux-prototype.html)已提供離線設計預覽。依[任務補充](agent-ui-capability-plan.md#mgd-原型對照與交付細節)、[互動契約](agentos-api-contract.md#managed-interaction-contract)與[待驗矩陣](agent-ui-verification-evidence.md#managed-interaction-verification)交付。子項跟隨主項，先完成模式隔離、登入及授權，再接 Registry。MGD-05b 在第二階段以隔離測試資源驗證，第三階段用真實 Registry 重跑。
+
+| 原型入口 | 正式實作注意事項 |
+| --- | --- |
+| cpDirect、cpScenario、cpLogin | 只有 HTML 可載入範例、選身分、模擬故障及切換部署。正式版本用部署設定、真實 Session 與既有個人連線儲存機制。 |
+| cpAdmin、editPerson | 原型以單一團隊、記憶體事件與切換按鈕展示結果。正式版使用後端有效綁定、可替換的認證授權來源與去敏事件。單純顯示成功訊息不代表密碼或 Session 已更新。 |
+| cpFleet、editConnection | 原型自動配對的 Vault 標籤、模擬版本、檢查選單及 PAY-482 固定流程只供預覽。接入核准參照、真實三段檢查與既有執行頁，不把測試資料寫入 migration 或啟動設定。 |
+| cpLayout、endSession | 原型為聚焦管理流程而收起 Managed 的既有工作區。正式導覽依權限保留可用頁面，路由、API 與串流各自執行授權。 |
+
+本次只補規格與案例，不改 HTML 或正式程式。原型角色數量、示範名稱與畫面狀態不作為正式環境的預設資料。
+
 ## Intranet Deployment Handoff
 
 ### 2026-12-14 最終本機 checkpoint
