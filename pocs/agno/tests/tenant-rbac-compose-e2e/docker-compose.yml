@@ -1,0 +1,66 @@
+# Disposable local E2E stack for TR-04..08 verification with Keycloak SSO,
+# HashiCorp Vault 1.18, PostgreSQL 16, and two instrumented Runtime upstreams.
+# DO NOT use these dev settings or passwords in any shared/UAT/PROD environment.
+name: agno-tr-keycloak-e2e
+
+services:
+  cp-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agent_control_plane
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${TR_PG_PASSWORD:-tr-local-pg-only}
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  cp-vault:
+    image: hashicorp/vault:1.18
+    cap_add: [IPC_LOCK]
+    command: ["server", "-dev", "-dev-root-token-id=tr-local-vault-root", "-dev-listen-address=0.0.0.0:8200"]
+    ports:
+      - "127.0.0.1:18200:8200"
+    healthcheck:
+      test: ["CMD-SHELL", "vault status -address=http://127.0.0.1:8200"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${TR_KC_ADMIN_PASSWORD:-tr-local-kc-admin}
+    volumes:
+      - ./realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    ports:
+      - "127.0.0.1:18080:8080"
+
+  upstream-pay:
+    image: node:20-slim
+    command: ["node", "/app/upstream-server.mjs"]
+    environment:
+      UPSTREAM_TENANT: pay
+      PORT: "8080"
+      UPSTREAM_BEARER_TOKEN: ${TR_PAY_TOKEN:-pay-vault-token-local}
+    volumes:
+      - ./upstream-server.mjs:/app/upstream-server.mjs:ro
+    ports:
+      - "127.0.0.1:18081:8080"
+
+  upstream-ins:
+    image: node:20-slim
+    command: ["node", "/app/upstream-server.mjs"]
+    environment:
+      UPSTREAM_TENANT: ins
+      PORT: "8080"
+      UPSTREAM_BEARER_TOKEN: ${TR_INS_TOKEN:-ins-vault-token-local}
+    volumes:
+      - ./upstream-server.mjs:/app/upstream-server.mjs:ro
+    ports:
+      - "127.0.0.1:18082:8080"

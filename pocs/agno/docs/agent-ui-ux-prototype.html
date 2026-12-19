@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agent UI · Control Plane 多機艦隊原型（對齊實際運行畫面）</title>
+<title>Agent UI · 共用能力與 Control Plane 互動原型</title>
 <style>
 :root {
   color-scheme: light;
@@ -465,6 +465,253 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
   .flt-row-metrics { display: none; }
   .tb-switcher { max-width: 170px; }
 }
+.hybrid { display:grid; gap:16px; min-width:0; line-height:1.6; font-size:14px }
+.hybrid h2 { font-size:16px }
+.hybrid small { display:block; color:var(--muted); font-size:12px }
+.hybrid .panel-body { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere }
+.hy-flow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.hy-step { text-align:left; padding:12px; background:var(--surface-alt); border:1px solid var(--line); border-radius:10px }
+.hy-step[aria-pressed=true] { background:var(--blue-pale); border-color:var(--blue) }
+.hy-step b { display:block; margin:6px 0 }
+.hy-state { color:var(--teal); font-weight:600 }
+.hy-state.blocked { color:var(--ochre) }
+@media(max-width:840px) {
+  .hy-flow { grid-template-columns:1fr }
+}
+.rel {container-type:inline-size;overflow:hidden}
+.rel-tools,.rel-pager {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px}
+.rel-tools input {flex:1 1 185px}
+.rel-tools select {max-width:100%}
+.rel-counts {display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:0 16px 10px}
+.rel-counts button {display:flex;align-items:center;gap:6px;color:var(--tone,var(--ink-soft));padding:4px 8px;font-size:12px;border:1px solid transparent;border-radius:6px}
+.rel-counts button[aria-pressed=true],.rel-counts button:hover {background:var(--tint,var(--blue-pale));border-color:currentColor}
+.rel-counts button span {display:inline-block;width:16px;border-top:2px dashed currentColor}
+.rel-counts button.granted span {border-top-style:solid}
+.rel-counts b {font-variant-numeric:tabular-nums}
+.rel-board {display:grid;grid-template-columns:minmax(0,1fr) 10% minmax(0,1.65fr) 10% minmax(0,1fr);align-items:center;padding:20px; background:radial-gradient(#dce4ef .8px,transparent 1px) 0 0/15px 15px,#f6f9fc;border-block:1px solid var(--line)}
+.rel-board.provider {grid-template-columns:minmax(0,1.5fr) 9% minmax(0,1.2fr) 9% minmax(0,1fr)}
+.rel-hub {padding:16px 10px;text-align:center;border-radius:12px;border:1px solid #c1cfe0;background:white;box-shadow:0 3px 10px #1d365014;overflow-wrap:anywhere}
+.rel-hub b {display:block;font-size:16px;margin:6px 0}
+.rel-symbol {display:inline-grid;place-items:center;width:34px;height:34px;margin-bottom:6px;border-radius:10px;background:var(--blue-pale);color:var(--blue)}
+.rel-symbol .ico {height:19px;width:19px}
+.rel-hub.source {background:#19354b;color:white;border-color:#19354b}
+.rel-hub.source small {color:#d4e4ee}
+.source .rel-symbol {background:#305568;color:var(--mint)}
+.rel-list {display:grid;gap:8px;min-width:0}
+.rel-node {border:1px solid #cdd8e4;border-radius:8px;background:white;display:flex;gap:9px;align-items:center;padding:6px 10px;text-align:left;height:58px;min-width:0;font-size:13px}
+.rel-node .rel-symbol {margin:0;width:30px;height:30px;flex:none}
+.rel-node:hover,.rel-node[aria-pressed=true] {border-color:var(--blue);box-shadow:0 0 0 2px #224fc420;background:#f3f7ff}
+.rel-node .name {min-width:0;flex:1}
+.rel-node .name b {display:block}
+.rel-tag {font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap;color:var(--tone);background:var(--tint)}
+.granted {--tone:#087257;--tint:#e0f6ee}
+.pending {--tone:#935307;--tint:#fff1d6}
+.denied {--tone:#a32e39;--tint:#ffeaed}
+.rel-wire {display:block;width:100%;overflow:visible}
+.rel-pager {font-size:12px;color:var(--muted);justify-content:space-between;padding-block:8px}
+.rel-info {padding:14px 16px;border-top:1px solid var(--line);display:grid;gap:10px}
+.rel-policy {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;font-size:13px}
+.rel-policy div {border-left:2px solid var(--line);padding-left:10px}
+.rel-policy b {display:block}
+.rel-table {overflow:auto}
+.rel-table table {width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.rel-table th,.rel-table td {padding:10px;border-block:1px solid var(--line-soft);text-align:left}
+.rel-table th {background:var(--surface-alt)}
+.rel-table button {color:var(--blue);font-weight:600;text-align:left}
+.rel-table tr.chosen {background:var(--blue-pale)}
+@container (max-width:820px) {
+  .rel-board,.rel-board.provider {grid-template-columns:1fr;padding:12px;gap:0}
+  .rel-wire {display:none}
+  .rel-board>*:nth-child(3)::before,.rel-board>*:nth-child(3)::after {content:"↓";display:block;text-align:center;font-size:16px;color:var(--muted)}
+  .rel-board.provider>*:nth-child(3)::before,.rel-board.provider>*:nth-child(3)::after {display:none}
+  .rel-board.provider .rel-list::after {content:"↓";text-align:center}
+  .rel-board.provider .source {margin-top:10px}
+  .rel-hub {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;text-align:left}
+  .rel-hub b {font-size:14px;margin:0}
+  .rel-hub .rel-symbol {margin:0;width:26px;height:26px}
+  .rel-policy {grid-template-columns:1fr 1fr}
+  .rel-tools {padding:10px}
+  .rel-tools input {flex-basis:100%}
+  .rel-node .rel-symbol {display:none}
+  .rel-node {font-size:12px}
+  .rel-table thead {display:none}
+  .rel-table tr {display:grid;grid-template-columns:1fr 1fr;padding:8px;border-top:1px solid var(--line)}
+  .rel-table td {border:0;padding:4px}
+  .rel-table td:before {content:attr(data-col);display:block;color:var(--muted);font-size:11px}
+}
+.hy-nav {display:flex;gap:5px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:10px}
+.hy-nav button {padding:7px 12px;border-radius:7px;color:var(--ink-soft);font-weight:600;font-size:13px}
+.hy-nav button:hover {background:var(--surface-alt)}
+.hy-nav button[aria-pressed=true] {color:var(--blue);background:var(--blue-pale)}
+.hy-person {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hy-person select {font-size:13px;font-weight:600;max-width:100%}
+.hy-actions,.hy-entry {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.hy-actions {background:#f4f7fc;padding:12px 16px;border-block:1px solid var(--line-soft)}
+.hy-actions b {font-size:14px}
+.hy-entry {padding:13px 0;border-top:1px solid var(--line-soft)}
+.hy-entry .copy {flex:1;min-width:min(210px,100%)}
+.hy-ledger {display:grid;gap:12px;min-width:0}
+.hy-ledger .role {padding:4px 9px;background:#edf2ff;color:#244d9d;font-size:12px;border-radius:5px}
+.hy-risk {color:#9e323c}
+.hy-flowbar {display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.hy-flowbar b {color:var(--blue)}
+.hy-form,.hy-change {display:grid;gap:14px;overflow-wrap:anywhere;min-width:0}
+.hy-form label {display:grid;gap:6px;font-weight:600;min-width:0}
+.hy-form input,.hy-form select,.hy-form textarea {width:100%;box-sizing:border-box;font-weight:400;font-size:14px}
+.hy-form textarea {font:inherit;resize:vertical;height:65px;border:1px solid #c7d3dd;border-radius:6px;padding:8px}
+.hy-form small,.hy-change small {font-weight:400;color:var(--muted);font-size:12px}
+.hy-diff {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hy-diff>div {background:#f1f4f8;padding:12px;border-radius:8px;white-space:pre-line;min-width:0}
+.hy-diff>div+div {background:#e5f6ee}
+.hy-diff b {display:block;margin-bottom:6px}
+.hy-diff .remove {background:#fff0ee}
+.hy-confirm {display:flex;align-items:center;gap:8px}
+.hy-confirm input {width:auto}
+.hy-line {padding:10px 12px;border-left:3px solid var(--blue);background:#f0f5ff;border-radius:4px}
+.hy-seal {color:var(--ochre);font-size:12px;font-weight:600}
+.hybrid .btn,.hybrid .mini-btn {min-height:30px}
+@media(max-width:620px){
+  .hy-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hy-nav button {padding:8px 4px}
+  .hy-diff {grid-template-columns:1fr}
+  .hy-actions {padding:10px}
+  .hy-actions .btn,.hy-form .btn,.hy-change .btn {min-height:38px}
+  .hy-form select,.hy-form input {font-size:16px;height:40px}
+  .hybrid .panel-body {padding:12px}
+}
+.rev-hero {display:grid;grid-template-columns:1.3fr 1fr;align-items:start;gap:16px}
+.rev-box {padding:20px;display:grid;gap:14px;min-width:0}
+.rev-box h3 {font-size:15px}
+.rev-current {background:#173349;color:#fff;border-radius:10px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.rev-current small {color:#c8e1ee}
+.rev-current strong {font-size:30px;line-height:1.2;color:var(--mint)}
+.rev-mark {background:#e1f5eb;color:#146245;font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px}
+.rev-mark.wait {background:var(--ochre-pale);color:var(--ochre)}
+.rev-fields {display:grid;gap:6px}
+.rev-fields input {width:100%;min-width:0;font-size:14px;height:38px}
+.rev-fields label {font-weight:600;font-size:13px}
+.rev-item {border-top:1px solid var(--line);padding:12px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rev-item .copy {flex:1;min-width:min(185px,100%);overflow-wrap:anywhere}
+.rev-tab {display:flex;gap:6px;flex-wrap:wrap}
+.rev-tab .mini-btn {font-size:13px}
+.rev-stage {display:grid;gap:8px;padding:10px 0}
+.rev-stage .row {padding:9px;border-radius:8px;background:var(--surface-alt)}
+.rev-stage i {border-radius:50%;font:600 12px/24px var(--font);width:24px;text-align:center;background:var(--blue-pale);color:var(--blue)}
+.rev-stage .done i {background:#e1f5eb;color:#146245}
+.rev-demo {padding:10px 14px;border-radius:8px;background:var(--blue-pale);font-size:13px;color:var(--ink)}
+.rev-demo button {color:var(--blue);font-weight:600}
+@media(max-width:1050px){.rev-hero{grid-template-columns:1fr}.rev-box{padding:14px}.rev-box input{font-size:16px}}
+/* Phase 2 uses the existing Managed shell. Host selectors only apply to local views. */
+#shared[hidden],#appView[hidden],.using-shared #tbSwitcherBtn,.using-shared #connPill,.using-shared .sb-footer{display:none}
+#shared {max-width:1440px;margin:auto;font-size:14px;line-height:1.55}
+.p2-inline,.p2-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.p2-row {justify-content:space-between}
+.p2-head {padding-bottom:16px}
+.p2-inline select{background:white;border:1px solid var(--line);padding:7px;border-radius:7px}
+.p2-context{padding:12px 16px;margin-bottom:16px}
+.p2-entry{padding:12px 16px}
+#appView:not([hidden]) + #shared {margin-top:16px}
+.catalog-head{padding:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.catalog-head h2{font-size:17px}
+.catalog-head .p2-find{width:min(100%,310px)}
+.catalog-item{display:grid;grid-template-columns:minmax(220px,1.4fr) 1fr 120px minmax(115px,auto);gap:14px;align-items:center;border-top:1px solid var(--line-soft);padding:12px 16px}
+.catalog-item small,.p2-choice small{display:block}
+.catalog-item .p2-inline{flex-wrap:nowrap}
+.catalog-item .p2-status{justify-self:start}
+.catalog-item button{justify-self:end}
+.catalog-item:hover{background:var(--surface-alt)}
+.p2-rail h3{font-size:12px;color:var(--muted);padding:10px}
+.p2-output p{white-space:pre-wrap}
+.p2-chat{background:var(--blue-pale);justify-self:end;max-width:90%;padding:10px 14px;border-radius:12px 12px 0 12px;white-space:pre-wrap}
+@media(max-width:1010px){
+ .catalog-item{grid-template-columns:1fr auto;gap:8px}
+ .catalog-item .p2-status{grid-area:1/2;justify-self:end}
+ .catalog-item .p2-inline{gap:6px}
+ .catalog-item .p2-logo{display:none}
+}
+@media(max-width:720px){.using-shared .tb-btn,.using-shared .agent-ui-context{display:none}.using-shared .topbar-right{width:100%;justify-content:space-between}}
+@media(max-width:720px){
+ .cp-tabs{flex-wrap:nowrap;overflow-x:auto;min-width:0}
+ .cp-tabs button{white-space:nowrap;padding-inline:9px;margin:0}
+ .cp-tabs button[aria-current=page]{order:-1}
+ .hybrid .hy-nav button{font-size:12px}
+}
+.p2-head h1 {font-size:26px;letter-spacing:-.6px}
+#shared small,.p2-muted {color:#597086;font-size:13px}
+.p2-tabs {display:flex;gap:5px;padding:4px;background:#e5ecf2;border-radius:10px}
+.p2-tabs button {padding:8px 15px;border-radius:7px;font-weight:600;color:#4a6075}
+.p2-tabs button[aria-pressed=true] {background:white;box-shadow:0 2px 5px #1f35551a;color:#173b78}
+.p2-grid {display:grid;grid-template-columns:325px minmax(0,1fr);gap:20px;align-items:start}
+.p2-card {border:1px solid #d7e1ea;border-radius:15px;background:white;box-shadow:0 3px 8px #19375305;min-width:0;overflow-wrap:anywhere}
+.p2-rail {padding:14px;display:grid;gap:8px}
+.p2-find {display:flex;align-items:center;gap:8px;color:#63798c;padding:8px 12px;border:1px solid var(--line);border-radius:9px}
+.p2-find input {border:0;width:100%;min-width:0;background:transparent}
+.p2-find:focus-within {outline:2px solid #578de7}
+.p2-find input:focus {outline:none}
+.p2-choice {display:flex;gap:11px;align-items:center;padding:13px 10px;border:1px solid transparent;border-radius:10px;width:100%;text-align:left}
+.p2-choice:hover {background:#f3f7fa}
+.p2-choice[aria-pressed=true] {background:#f0f5ff;border-color:#799feb}
+.p2-choice b {display:block;font-size:14px}
+.p2-choice .ico:last-child:not(:first-child){margin-left:auto;color:var(--blue)}
+.p2-logo {display:grid;place-items:center;width:40px;height:40px;border-radius:12px;flex:none;color:var(--hue);background:var(--wash)}
+.p2-logo .ico {width:21px;height:21px}
+.p2-rail .p2-row {padding:4px 7px}
+.p2-title {padding:24px 26px 21px;border-bottom:1px solid var(--line-soft)}
+.p2-title h2 {font-size:22px;line-height:1.3}
+.p2-title p {margin-top:14px;color:#40566a}
+.p2-title .p2-logo {width:50px;height:50px}
+.p2-status {font-size:12px;font-weight:600;color:#116345;background:#def5eb;border-radius:20px;display:inline-flex;align-items:center;padding:4px 10px;gap:6px}
+.p2-status:before {content:'';height:6px;width:6px;border-radius:50%;background:currentColor}
+.p2-status.limited {color:#885609;background:#fff3d9}
+.p2-status.locked {color:#55687e;background:#ebf0f5}
+.p2-body {padding:21px 26px;display:grid;gap:18px}
+.p2-body label,.p2-body h3 {font-size:14px;font-weight:650}
+.p2-body select,#shared textarea {font:inherit;background:white;display:block;width:100%;border:1px solid #c4d2df;padding:10px;border-radius:8px;margin-top:6px;color:var(--ink)}
+#shared textarea {resize:vertical;min-height:80px}
+#shared .btn {border-radius:8px;min-height:38px;font-size:13px}
+#shared .btn.primary {min-height:42px;padding-inline:19px;font-size:14px}
+.p2-scope {background:#f0f7f6;color:#146353;border-radius:9px;font-size:13px;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.p2-scope .ico {width:18px;height:18px}
+.p2-output {padding:18px;border-radius:10px;background:#f5f8fc;display:grid;gap:10px}
+.p2-output ol {margin:0;padding-left:20px}
+.p2-output li {padding:3px}
+.p2-path {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.p2-path span {border:1px solid var(--line);border-radius:7px;padding:9px;background:white;font-size:13px}
+.p2-path span:nth-child(3) {background:#eef4ff;color:#214da8;border-color:#a1bded}
+.p2-foot {padding:18px 0 30px;color:var(--muted);font-size:12px}
+.p2-foot a,.p2-link {color:var(--blue);font-weight:600;text-decoration:none}
+.p2-foot a:hover,.p2-link:hover{text-decoration:underline}
+.p2-log {padding:20px 24px}
+.p2-log .p2-row {padding:15px 0;border-bottom:1px solid var(--line-soft)}
+.p2-log .p2-row:last-child {border:0}
+.p2-log b,.p2-log small{display:block}
+.p2-mobile{display:none}
+@media(max-width:900px){
+ .p2-grid {grid-template-columns:226px minmax(0,1fr);gap:12px}
+ .p2-title,.p2-body {padding:18px}
+ .p2-rail{padding:10px}
+}
+@media(max-width:735px){
+ .p2-head{padding:16px 0 12px}
+ .p2-head h1{font-size:22px}
+ .p2-tabs {width:100%}
+ .p2-tabs button {flex:1;padding:8px 6px;font-size:13px}
+ .p2-grid{grid-template-columns:minmax(0,1fr)}
+ .p2-rail{display:none}
+ .p2-mobile{display:flex;align-items:center;gap:9px;padding:10px 14px}
+ .p2-mobile select{flex:1;min-width:0;background:white;padding:7px;border:1px solid var(--line);border-radius:7px}
+ .p2-title h2 {font-size:18px}
+ .p2-title .p2-logo {width:38px;height:38px}
+ .p2-body .btn.primary{width:100%}
+ .p2-log{padding:12px 14px}
+ .p2-body select,#shared textarea{font-size:16px}
+}
+.fleet-owner{display:grid;gap:6px;background:#f2f6fb;border-radius:8px;padding:12px;margin-top:10px}
+.fleet-owner small{color:var(--muted)}
+.fleet-owner button{padding-top:6px;text-align:left;border-top:1px solid var(--line);font-size:12px;color:var(--blue)}
+.fleet-owner button:hover{text-decoration:underline}
+.catalog-item .p2-link{justify-self:start;font-size:12px}
+@media(max-width:1010px){.catalog-item .p2-link,.catalog-item>small{grid-area:1/2;justify-self:end}}
 </style>
 </head>
 <body>
@@ -567,13 +814,14 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
 
     <div class="agent-ui-content" id="contentScroll">
       <div class="page-wrap" id="appView"></div>
+      <main id="shared" hidden></main>
     </div>
   </div>
 </div>
 
 <div id="popRoot"></div>
 
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="panel-head">
     <h3 id="dlgTitle" style="font-size:15px"></h3>
     <button type="button" class="mini-btn" id="dlgClose">關閉 ×</button>
@@ -584,6 +832,14 @@ dialog::backdrop { background: rgba(20, 35, 50, 0.45); }
 
 <script>
 'use strict';
+if(new URLSearchParams(location.search).has('signedOut')){
+  document.body.innerHTML=`<main style="display:grid;place-items:center;min-height:100dvh">
+    <section class="panel panel-body stack" style="width:min(360px,90vw)">
+      <h2>已登出 Agent UI</h2><p>這是原型示範，重新登入會重設示例資料。</p>
+      <button class="btn primary" type="button">重新登入原型</button>
+    </section></main>`;
+  document.querySelector('button').onclick=()=>location.replace(new URL(location.pathname,location.href).href);
+}else{
 
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -629,12 +885,13 @@ const VIEW_LABELS = {
   control: 'Control Plane'
 };
 
-const ROLES = ['Platform Admin', 'Team Admin', 'Developer', 'Operator', 'Viewer'];
+const ROLES = ['Platform Admin','Tenant Admin','Developer','Operator','Viewer'];
 const USERS = [
-  { id: 'u-alice', name: 'Alice', role: 0, team: 'Platform', label: 'Platform Admin（全平台 48 台）' },
-  { id: 'u-bob', name: 'Bob', role: 1, team: 'Engineering', label: 'Team Admin（僅 Engineering）' },
-  { id: 'u-cletus', name: 'Cletus', role: 2, team: 'Engineering', label: 'Developer（Engineering）' },
-  { id: 'u-mary', name: 'Mary', role: 4, team: 'Finance', label: 'Viewer（僅 Finance 唯讀）' }
+  {id:'u-alice',name:'Alice',platform:true},
+  {id:'u-bob',name:'Bob'},
+  {id:'u-cletus',name:'Cletus'},
+  {id:'u-mary',name:'Mary'},
+  {id:'u-ken',name:'Ken'}
 ];
 
 const FAULT_STATES = ['offline', 'error', 'unauthorized', 'missing_credential'];
@@ -650,16 +907,75 @@ const STATUS_META = {
 const ENV_RANK = { PROD: 0, UAT: 1, DEV: 2, LOCAL: 3 };
 
 /* Rich Realistic Multi-AgentOS Fake Data Generator */
+// All three tenants own deployments. Publication and subscription are per capability.
+const orgs=['支付開發課','保險系統部','技術服務處'];
+
+const peerUnits=t=>orgs.filter(u=>u!==t);
+const builtIns=[
+ ['Knowledge','Impact Analysis','Workflow',orgs[2]],
+ ['Testing','Regression Test','Workflow',orgs[2]],
+ ['Security','Security Assessment','Workflow',orgs[2]],
+ ['Evaluation','Answer Quality','Agent',orgs[2]],
+ ['Operations','Incident Investigation','Workflow',orgs[2]],
+ ['Payment','支付介接檢查','Agent',orgs[0]],
+ ['Insurance','保單規則檢查','Agent',orgs[1]]
+];
+const privateNames=['退款金額檢查','理賠文件檢查','文件索引整理'];
+function publications(env){
+ if(!['PROD','UAT'].includes(env))return [];
+ const rows=builtIns.slice();
+ for(const x of revisionLog.filter(x=>x.op==='Publish'&&x.env===env)){
+  if(!rows.some(r=>r[1]===x.target))rows.push([x.target,x.target,x.kind,x.tenant]);
+ }
+ return rows;
+}
+const publisher=(title,env)=>publications(env).find(r=>r[1]===title)?.[3];
+const publishedTo=(title,env,unit)=>byScope('publication/'+title,env)?.audience?.split('、').includes(unit)??true;
+function baselineGrant(unit,title,env){
+ const i=builtIns.findIndex(row=>row[1]===title);
+ if(i<0||builtIns[i][3]===unit)return false;
+ if(i<3)return blockedStep(unit,env)!==i+1;
+ return env==='UAT'&&((i===5&&unit===orgs[1])||(i===6&&unit===orgs[2]));
+}
+const consumersOf=(name,env,owner)=>peerUnits(owner).filter(t=>hasGrant(t,name,env,baselineGrant(t,name,env)));
+const directUse=(title,env)=>env==='UAT'&&!['Security Assessment','Regression Test','Incident Investigation'].includes(title);
+function privateComponents(owner,env){
+ return [privateNames[orgs.indexOf(owner)]+' · Agent',...(owner===orgs[2]?['Knowledge Update · Workflow']:[])].filter(label=>!publisher(label.split(' · ')[0],env));
+}
+function showSharing(tenant,env,outgoing,title='',consumer=''){
+ if(!tenantChoices().includes(tenant)||!hasEnvironment(tenant,env)||!['UAT','PROD'].includes(env))return;
+ const row=publications(env).find(r=>r[1]===title);
+ scenario={...newScenario(tenant,env),outgoing,category:outgoing&&row?row[0]:'全部',q:outgoing?'':title,selected:outgoing?peerUnits(tenant).indexOf(consumer):null};
+ app.view='control';app.controlTab='hybrid';render();$('#contentScroll').scrollTop=0;
+}
+function hosted(r){
+ if(!r.tenant)return [];
+ const hosts=app.runtimes.filter(h=>h.env===r.env&&h.tenant===r.tenant);
+ return publications(r.env).filter(p=>p[3]===r.tenant).filter((p,i)=>hosts[i%hosts.length]===r);
+}
+function fleetOwnership(r){
+ const n=hosted(r).length;
+ return esc(r.tenant)+(isPlatform()?'':' · '+ROLES[roleAt(r.tenant)])+(n?' · 共用 '+n+' 項':'');
+}
+function ownershipCard(r){
+ const rows=hosted(r);
+ return `<div class="fleet-owner"><div class="row between wrap"><b>${r.tenant}</b><small>所屬租戶</small></div>
+ ${rows.length?'<small>共用能力 → 已授權的使用單位</small>'+rows.map(([,name,kind])=>{
+  if(!isPlatform()&&roleAt(r.tenant)!==1)return `<span>${esc(name)} · ${kind}</span>`;
+  const users=consumersOf(name,r.env,r.tenant);
+  return `<button class="row between wrap" data-act="fleetGrant" data-val="${r.id}" data-service="${esc(name)}"><span>${esc(name)} <small>· ${kind}</small></span><span>${users.join('、')||'尚無使用單位'} →</span></button>`;
+ }).join(''):'<small>僅供本單位使用</small>'}</div>`;
+}
 function buildFleetData(count, mode) {
   const domains = [
-    { prefix: 'Payment-Core', team: 'Finance', agents: ['Fraud-Guard', 'Settlement-Auditor', 'FX-Router'], workflows: ['payment-reconciliation', 'chargeback-triage'], model: 'gpt-4.1', db: 'finance_prod_pg' },
-    { prefix: 'Software-Factory', team: 'Engineering', agents: ['Code-Reviewer', 'Spec-Planner', 'Test-Runner', 'Release-Gate'], workflows: ['software-delivery', 'pr-security-scan'], model: 'claude-3.7-sonnet', db: 'factory_pg16' },
-    { prefix: 'Customer-Copilot', team: 'Support', agents: ['Tier1-Responder', 'Refund-Helper', 'Ticket-Classifier'], workflows: ['escalation-flow', 'sla-recovery'], model: 'gemini-2.5-pro', db: 'support_kb_pg' },
-    { prefix: 'Risk-Scoring', team: 'Finance', agents: ['KYC-Verifier', 'Sanction-Screener'], workflows: ['kyc-onboarding', 'aml-batch'], model: 'gpt-4.1-mini', db: 'risk_pg16' },
-    { prefix: 'Data-Pipeline', team: 'DataOps', agents: ['SQL-Analyst', 'Schema-Watcher', 'Anomaly-Explainer'], workflows: ['nightly-etl-check', 'lineage-audit'], model: 'gemini-2.5-flash', db: 'warehouse_meta' },
-    { prefix: 'Platform-SRE', team: 'Platform', agents: ['Incident-Commander', 'Log-Triager', 'Runbook-Bot'], workflows: ['alert-triage', 'postmortem-draft'], model: 'claude-3.7-sonnet', db: 'sre_ops_pg' },
-    { prefix: 'Docs-RAG', team: 'Engineering', agents: ['Arch-Search', 'API-Helper'], workflows: ['docs-index-sync'], model: 'gemini-2.5-flash', db: 'docs_pgvector' },
-    { prefix: 'Billing-Engine', team: 'Finance', agents: ['Invoice-Checker', 'Tax-Mapper'], workflows: ['monthly-close'], model: 'gpt-4.1', db: 'billing_pg' }
+    { prefix: 'Payment-Core', agents: ['Fraud-Guard', 'Settlement-Auditor', 'FX-Router'], workflows: ['payment-reconciliation', 'chargeback-triage'], model: 'gpt-4.1', db: 'finance_prod_pg' },
+    { prefix: 'Software-Factory', agents: ['Code-Reviewer', 'Spec-Planner', 'Test-Runner', 'Release-Gate'], workflows: ['software-delivery', 'pr-security-scan'], model: 'claude-3.7-sonnet', db: 'factory_pg16' },
+    { prefix: 'Customer-Copilot', agents: ['Tier1-Responder', 'Refund-Helper', 'Ticket-Classifier'], workflows: ['escalation-flow', 'sla-recovery'], model: 'gemini-2.5-pro', db: 'support_kb_pg' },
+    { prefix: 'Risk-Scoring', agents: ['KYC-Verifier', 'Sanction-Screener'], workflows: ['kyc-onboarding', 'aml-batch'], model: 'gpt-4.1-mini', db: 'risk_pg16' },
+    { prefix: 'Data-Pipeline', agents: ['SQL-Analyst', 'Schema-Watcher', 'Anomaly-Explainer'], workflows: ['nightly-etl-check', 'lineage-audit'], model: 'gemini-2.5-flash', db: 'warehouse_meta' },
+    { prefix: 'Platform-SRE', agents: ['Incident-Commander', 'Log-Triager', 'Runbook-Bot'], workflows: ['alert-triage', 'postmortem-draft'], model: 'claude-3.7-sonnet', db: 'sre_ops_pg' },
+    { prefix: 'Docs-RAG', agents: ['Arch-Search', 'API-Helper'], workflows: ['docs-index-sync'], model: 'gemini-2.5-flash', db: 'docs_pgvector' },
+    { prefix: 'Billing-Engine', agents: ['Invoice-Checker', 'Tax-Mapper'], workflows: ['monthly-close'], model: 'gpt-4.1', db: 'billing_pg' }
   ];
   const envs = mode === 'direct' ? ['PROD', 'UAT', 'DEV', 'LOCAL'] : ['PROD', 'UAT', 'DEV'];
   const list = [];
@@ -674,7 +990,7 @@ function buildFleetData(count, mode) {
     if (i === 1 || i === 13 || i === 29) { health = 'offline'; reason = '連線逾時（5000 ms）'; }
     else if (i === 4 || i === 21) { health = 'error'; reason = '上游 /config 回傳 HTTP 502'; }
     else if (i === 7) { health = 'unauthorized'; reason = '上游 401（已隔離，不影響平台登入）'; }
-    else if (i === 11 && mode === 'managed') { health = 'missing_credential'; reason = 'Vault 缺少 per_team 憑證參照'; }
+    else if (i === 11 && mode === 'managed') { health = 'missing_credential'; reason = 'Vault 缺少 per_tenant 憑證參照'; }
     else if (i === 9 || i === 19 || i === 34) { health = 'unchecked'; reason = '尚未執行檢查'; }
     else if (i === 16 || i === 32 || i === 44) { health = 'disabled'; reason = '已由管理員停用'; }
 
@@ -690,12 +1006,13 @@ function buildFleetData(count, mode) {
       id: `rt-${i + 1}`,
       name,
       env,
-      team: d.team,
+
+      tenant: mode==='managed'?orgs[[0,0,1,1,2,2,2,1][i%domains.length]]:null,
       version: i % 5 === 0 ? '2.9.0' : '3.2.1',
       url: mode === 'direct'
         ? `https://${d.prefix.toLowerCase()}-${env.toLowerCase()}-${idx}.corp.internal:7777`
-        : `Managed proxy (Vault · ${i % 3 === 0 ? 'per_team' : 'service_account'})`,
-      credMode: i % 3 === 0 ? 'per_team' : 'service_account',
+        : `Managed proxy (Vault · ${i % 3 === 0 ? 'per_tenant' : 'service_account'})`,
+      credMode: i % 3 === 0 ? 'per_tenant' : 'service_account',
       missingToken: missingTok,
       health,
       reason,
@@ -721,7 +1038,7 @@ const app = {
   mode: 'managed',          // 'managed' | 'direct'
   userIdx: 0,               // Alice (Platform Admin)
   view: 'control',          // 'overview' | 'chat' | 'workflows' | 'runs' | 'agents' | 'tools' | 'data' | 'observability' | 'system' | 'control'
-  controlTab: 'fleet',      // 'fleet' | 'operations' | 'diff' | 'access' | 'audit' | 'services'
+  controlTab: ['#hybrid','#config'].includes(location.hash)?'hybrid':'fleet',
   runtimes: buildFleetData(28, 'managed'),
   activeId: 'rt-1',
   selectedId: 'rt-2',       // Selected in Fleet list (can inspect without switching workspace!)
@@ -730,9 +1047,9 @@ const app = {
 
   // FLT-01~07 controls
   fltView: 'split',         // 'split' | 'table' | 'cards'
-  groupBy: 'none',          // 'none' | 'env' | 'team'
+  groupBy: 'none',          // 'none' | 'env' | 'tenant'
   sortBy: 'fault_first',    // 'fault_first' | 'env' | 'name' | 'checked'
-  q: '', env: '', team: '', health: '',
+  q: '', env: '', org: '', health: '',
   page: 1, pageSize: 12,
   autoRefresh: false, autoTimer: null,
   batchRunning: false, batchDone: 0, batchTotal: 0, batchTimer: null,
@@ -746,8 +1063,8 @@ function currentUser() { return USERS[app.userIdx]; }
 function visibleRuntimes() {
   if (app.mode === 'direct') return app.runtimes;
   const u = currentUser();
-  if (u.role === 0) return app.runtimes;
-  return app.runtimes.filter((r) => r.team === u.team);
+  if(isPlatform())return app.runtimes;
+  return app.runtimes.filter(r=>roleAt(r.tenant)>0&&hasEnvironment(r.tenant,r.env));
 }
 function activeRuntime() {
   const vis = visibleRuntimes();
@@ -778,12 +1095,13 @@ function filteredRuntimes() {
   const q = app.q.trim().toLowerCase();
   return sortList(visibleRuntimes().filter((r) => {
     if (app.env && r.env !== app.env) return false;
-    if (app.mode === 'managed' && app.team && r.team !== app.team) return false;
+
+    if(app.mode==='managed'&&app.org&&r.tenant!==app.org)return false;
     if (app.health === 'fault' && !isFault(r)) return false;
     if (app.health === 'unchecked' && r.health !== 'unchecked') return false;
     if (app.health === 'available' && r.health !== 'available') return false;
     if (app.health === 'disabled' && r.health !== 'disabled') return false;
-    if (q && !`${r.name} ${r.team} ${r.env} ${r.url}`.toLowerCase().includes(q)) return false;
+    if (q && !`${r.name} ${r.tenant||""} ${r.env} ${r.url}`.toLowerCase().includes(q)) return false;
     return true;
   }));
 }
@@ -804,6 +1122,7 @@ function switchActiveRuntime(id, jumpView = null) {
   app.selectedId = id;
   app.recentIds = [id, ...app.recentIds.filter((x) => x !== id)].slice(0, 3);
   app.popOpen = false;
+  if(app.mode==='managed'&&scenario.tenant!==target.tenant)scenario=newScenario(target.tenant,target.env==='PROD'?'PROD':'UAT');
   if (jumpView) app.view = jumpView;
   showToast(`已切換作用中連線：${target.name}（舊工作區狀態已清除）`);
   render();
@@ -823,7 +1142,7 @@ function togglePin(id) {
 
 function startBatch() {
   if (app.batchRunning) return;
-  const targets = filteredRuntimes().filter((r) => r.health !== 'disabled' && !(app.mode === 'direct' && r.missingToken));
+  const targets = filteredRuntimes().filter((r) => canTest(r)&& r.health !== 'disabled' && !(app.mode === 'direct' && r.missingToken));
   if (!targets.length) { showToast('目前範圍沒有可檢查的連線'); return; }
   app.batchRunning = true; app.batchDone = 0; app.batchTotal = targets.length;
   const concurrency = app.mode === 'managed' ? 6 : 4;
@@ -884,7 +1203,7 @@ function renderShell() {
   // Sidebar bottom selector
   $('#sbDot').className = 'dot-sm ' + (act ? STATUS_META[act.health].dot : '');
   $('#sbName').textContent = act ? act.name : 'Select AgentOS';
-  $('#sbSub').textContent = act ? (app.mode === 'managed' ? `Managed · ${act.env} · ${act.team}` : act.url) : 'No active connection';
+  $('#sbSub').textContent = act ? (app.mode === 'managed' ? `Managed · ${act.env} · ${act.tenant}` : act.url) : 'No active connection';
 
   // Topbar
   $('#topTitle').textContent = VIEW_LABELS[app.view] || 'Control Plane';
@@ -899,7 +1218,7 @@ function renderShell() {
     : 'Disconnected';
 
   $('#userSlot').innerHTML = app.mode === 'managed'
-    ? `<span class="user-pill">${esc(currentUser().name)} · ${esc(ROLES[currentUser().role])}</span>`
+    ? `<button type="button" class="user-pill" data-act="askLogout" aria-haspopup="dialog">${esc(currentUser().name)} · ${isPlatform()?'Platform Admin':app.view==='control'&&app.controlTab==='fleet'?(app.org?ROLES[roleAt(app.org)]:'依租戶授權'):roleText()} · 登出</button>`
     : '';
 
   renderPopover();
@@ -919,7 +1238,7 @@ function renderPopover() {
   const q = app.popQ.trim().toLowerCase();
   const matched = sortList(vis.filter((r) =>
     (!app.popEnv || r.env === app.popEnv) &&
-    (!q || `${r.name} ${r.env} ${r.team} ${r.url}`.toLowerCase().includes(q))
+    (!q || `${r.name} ${r.env} ${r.tenant||""} ${r.url}`.toLowerCase().includes(q))
   ));
   const pinned = matched.filter((r) => app.pinnedIds.includes(r.id));
   const recent = matched.filter((r) => !app.pinnedIds.includes(r.id) && app.recentIds.includes(r.id));
@@ -934,7 +1253,7 @@ function renderPopover() {
         <span class="dot-sm ${st.dot}"></span>
         <span style="flex:1;min-width:0">
           <b class="truncate" style="display:block;font-size:12.5px">${esc(r.name)}</b>
-          <small class="truncate" style="display:block;font-size:11px;color:var(--muted)">${app.mode === 'managed' ? esc(r.team) : esc(r.url)} · ${st.label}</small>
+          <small class="truncate" style="display:block;font-size:11px;color:var(--muted)">${app.mode === 'managed' ? fleetOwnership(r) : esc(r.url)} · ${st.label}</small>
         </span>
         <span class="env-badge env-${r.env}">${r.env}</span>
       </button>
@@ -945,7 +1264,7 @@ function renderPopover() {
     <div class="flt-pop-head">
       <div class="flt-pop-search">
         ${ico('search', 'sm')}
-        <input id="popSearchInp" type="search" value="${esc(app.popQ)}" placeholder="搜尋 AgentOS 名稱、團隊或環境…（共 ${vis.length} 台）">
+        <input id="popSearchInp" type="search" value="${esc(app.popQ)}" placeholder="搜尋 AgentOS 名稱、租戶或環境…（共 ${vis.length} 台）">
       </div>
       <div class="row wrap" style="gap:5px">
         ${['', 'PROD', 'UAT', 'DEV', ...(app.mode === 'direct' ? ['LOCAL'] : [])].map((e) =>
@@ -970,6 +1289,659 @@ function renderPopover() {
 }
 
 /* ================= CONTROL PLANE VIEW ================= */
+// Isolated design sandbox. Never resolves or changes the live Fleet selection.
+const consumingUnits=orgs.slice(0,2);
+const platformUnit=orgs[2];
+const tenantChoices=()=>isPlatform()?initialUnits:initialUnits.filter(t=>roleAt(t)>0);
+const blockedStep = (unit,env) => env==='PROD' ? 3 : unit===consumingUnits[1] ? 2 : -1;
+function newScenario(tenant = tenantChoices()[0], env = 'UAT') {
+  return {tenant, env, pane:'access',step:1, timeout:false, category:"全部",mode:'map',large:false,page:0,q:'',status:'',selected:null};
+}
+let scenario = newScenario(orgs[0]);
+if(location.hash==='#config')scenario.pane='settings';
+if(location.hash==='#hybrid')scenario.pane='catalog';
+const accessNames = {granted:'已授權',pending:'待審核',denied:'未授權'};
+const relationTag = state => `<span class="rel-tag ${state}">${accessNames[state]}</span>`;
+function relationWires(rows,selected,reverse=false) {
+  const h=rows.length*66-8;
+  return `<svg class="rel-wire" aria-hidden="true" height="${h}" viewBox="0 0 100 ${h}" preserveAspectRatio="none">
+    ${rows.map((r,i)=>{
+      if(reverse&&!scenario.outgoing&&r.id!==selected)return '';
+      const y=29+i*66, a=reverse?y:h/2, b=reverse?h/2:y;
+      return `<path class="${r.state}" d="M0 ${a} C48 ${a} 52 ${b} 99 ${b}" fill="none" stroke="var(--tone)" stroke-width="${r.id===selected?2.6:1.5}" opacity="${r.id===selected?1:.46}" stroke-dasharray="${r.state==='granted'?'none':'5 4'}"/>
+        <path class="${r.state}" fill="var(--tone)" d="M92 ${b-4} l8 4 -8 4z"/>`;
+    }).join('')}</svg>`;
+}
+
+// Proposed changes live only for this demo session. They never mutate effective grants.
+const proposals=[];
+let editing=null, selectedRelation=null;
+let availableRelations=[];
+const mayManage=()=>isPlatform()||roleAt(scenario.tenant)===1;
+const isPlatform=()=>!!currentUser().platform;
+
+const baselineMembers=t=>t===platformUnit?[['Ivy',1],['Sam',3]]:t===consumingUnits[0]?[['Bob',1],['Cletus',2],['Ken',3]]:t===consumingUnits[1]?[['Angela',1],['Mary',4],['Cletus',4]]:[];
+const workflowOf=r=>directUse(r.title,scenario.env)?'直接或流程呼叫':r.title==='Incident Investigation'?'事件調查':'Software Delivery';
+const buttons=(op,text,style='',val='')=>`<button type="button" class="btn ${style}" data-act="cfg${op}" data-val="${esc(val)}">${text}</button>`;
+// In-memory revision ledger. A refresh resets this standalone prototype.
+let centerTab='review';
+const viewer=()=>currentUser().name;
+const unitKey=tenant=>'tenant/'+tenant;
+const revisionLog=[];
+const initialUnits=[...consumingUnits,platformUnit];
+function registerRevision(x){
+  const previous=revisionLog.find(a=>a.key===x.key && a.env===x.env && a.tenant===x.tenant);
+  const row={...x,version:(previous?.version||0)+1,time:new Date().toLocaleTimeString('zh-TW',{hour12:false}),seq:revisionLog.length+1};
+  revisionLog.unshift(row);
+  return row;
+}
+for(const tenant of initialUnits){
+  for(const [quota,reason,version] of [[12,'建立租戶',10],[16,'擴充測試容量',11],[20,'新增開發小組',12]]){
+    const item=registerRevision({key:unitKey(tenant),tenant,env:'全租戶',name:tenant,quota,reason,label:'租戶設定',by:'Alice',target:tenant,after:tenant+' · 並行上限 '+quota});
+    item.version=version;
+    item.time='範例紀錄';
+  }
+}
+const unitHistory=t=>revisionLog.filter(x=>x.key===unitKey(t) && x.tenant===t);
+const currentUnit=t=>unitHistory(t)[0];
+const unitText=(name,quota)=>name+' · 並行上限 '+quota;
+const inScope=x=>x.tenant===scenario.tenant && (x.env==='全租戶'||x.env===scenario.env);
+const waiting=x=>x.status==='審核中';
+const nextReviewer=x=>x.reviewers[x.approvals.length];
+const inbox=()=>proposals.filter(x=>waiting(x)&&nextReviewer(x)===viewer()&&x.by!==viewer());
+const myChanges=()=>proposals.filter(x=>x.by===viewer());
+const unitPending=()=>proposals.find(x=>waiting(x)&&x.key===unitKey(scenario.tenant));
+const byScope=(key,env)=>revisionLog.find(x=>x.key===key&&x.env===env);
+const reviewersFor=x=>{
+  const consumer=x.unit||x.tenant;
+  const local=memberRows(consumer).find(([name,role])=>role===1&&name!==x.by&&name!==x.person)?.[0]||'Alice';
+  const other=local===x.by?'David':local;
+  const platform=x.by==='Alice'||other==='Alice'?'David':'Alice';
+  const provider=memberRows(publisher(x.title||x.target,x.env)||platformUnit).find(([name,role])=>role===1&&name!==x.by&&name!==other)?.[0]||'David';
+  const chain=x.protectedRole?[platform]:['Subscribe','Modify'].includes(x.op)?[other,provider===x.by?'David':provider]:
+    ['New','Edit','Retire','Restore'].includes(x.op)?[platform]:[other];
+  if(!x.protectedRole&&(x.env==='PROD'||x.environments===fullScope||x.previousScope===fullScope))chain.push(platform);
+  return [...new Set(chain)].filter(n=>n!==x.by);
+};
+function submitTicket(x){
+  const item={...x,id:101+proposals.length,by:viewer(),approvals:[],status:'審核中'};
+  item.reviewers=reviewersFor(item);
+  proposals.unshift(item);
+  return item;
+}
+function versionRow(x){
+  const current=unitHistory(x.tenant)[0];
+  const isUnit=x.key===current?.key;
+  return `<div class="rev-item"><div class="copy"><b>v${x.version}　${esc(isUnit?x.after:x.label+' · '+x.target)}</b>
+    <small>${esc(x.by)} · ${x.time} · ${esc(x.reason)}</small></div>
+    ${isUnit&&x.seq===current.seq?'<span class="rev-mark">目前版本</span>':buttons('Version',isUnit?'比較與回復':'查看差異','',x.seq)}</div>`;
+}
+function tenantSettings(){
+  const t=scenario.tenant, now=currentUnit(t), pending=unitPending(), admin=isPlatform(), edit=admin||mayManage();
+  return `<div class="rev-hero">
+    <section class="panel rev-box">
+      <h2>租戶設定</h2>
+      <div class="rev-current"><div><b>${esc(now.name)}</b><small>生效中 · v${now.version}　租戶分庫</small></div>
+        <div><strong>${now.quota}</strong>　次並行</div></div>
+      ${pending?`<div class="hy-line">有一筆待審變更，現行版本仍有效。 ${pending.by===viewer()||nextReviewer(pending)===viewer()?ticketButton(pending):''}</div>`:''}
+      ${edit&&!pending?`<form class="hy-form" id="unitForm">
+        <div class="rev-fields"><label for="unitName">顯示名稱</label><input class="field-input" id="unitName" name="unit" value="${esc(now.name)}" maxlength="40" required ${admin?'':'readonly'}></div>
+        <div class="rev-fields"><label for="unitQuota">同時執行上限</label><input class="field-input" id="unitQuota" name="quota" type="number" min="1" max="100" required value="${now.quota}">
+        <small>本例核定上限為 30 次。超過時會自動改為送審。</small></div>
+        <div class="rev-fields"><label for="unitReason">變更說明（選填）</label><input class="field-input" id="unitReason" name="reason" maxlength="120" placeholder="例如，增加整合測試容量"></div>
+        <div id="unitError" role="alert" class="hy-risk"></div>
+        <div class="row between wrap"><span id="unitHint" class="rev-mark" aria-live="polite">儲存後立即生效</span><button class="btn primary" id="unitSave" disabled>儲存變更</button></div>
+      </form>`:!edit?'<small>目前角色可檢視設定，調整配額請聯絡管理員。</small>':''}
+      ${admin?`<div class="row between wrap" style="border-top:1px solid var(--line);padding-top:14px">${buttons('New','＋ 新增租戶')}${pending?'':buttons('Retire','移除租戶','danger')}</div>`:''}
+    </section>
+    <section class="panel rev-box">
+      <div class="row between wrap"><h2>版本歷史</h2>${ico('history')}</div>
+      <small>每次儲存都會留下紀錄。回復時會建立新版本，保留原有歷史。</small>
+      <div>${unitHistory(t).slice(0,4).map(versionRow).join('')}</div>
+      ${buttons('History','查看完整歷史')}
+    </section>
+  </div>`;
+}
+function changeCenter(){
+  const lists={review:inbox(),mine:myChanges(),history:revisionLog.filter(x=>inScope(x)&&(mayManage()||x.key===unitKey(scenario.tenant)))};
+  const items=lists[centerTab];
+  return `<section class="panel rev-box">
+    <div class="row between wrap"><h2>變更中心</h2><small>目前身分 · ${viewer()}</small></div>
+    <div class="rev-tab">${[['review','待我審核'],['mine','我的申請'],['history','變更歷史']].map(([k,label])=>`<button class="mini-btn ${centerTab===k?'active':''}" data-act="cfgTab" data-val="${k}" aria-pressed="${centerTab===k}">${label} · ${lists[k].length}</button>`).join('')}</div>
+    <small>${centerTab==='history'?esc(currentUnit(scenario.tenant).name)+' / '+scenario.env+' 及全租戶版本':'列出本人跨環境的申請或待辦，核准前請核對租戶與環境。'}</small>
+    ${centerTab==='history'&&isPlatform()?`<details><summary>進階匯出</summary><div class="row wrap" style="margin-top:10px">${buttons('Yaml','匯出目前租戶設定（YAML）')}<small>從已生效版本產生唯讀副本。</small></div></details>`:''}
+    <div>${items.length?items.map(x=>centerTab==='history'?versionRow(x):`<div class="rev-item">
+      <div class="copy"><b>#${x.id}　${esc(x.label)} · ${esc(x.target)}</b><small>${esc(x.by)} · ${x.env} · ${esc(x.reason)}</small></div>
+      <span class="rev-mark ${waiting(x)?'wait':''}">${waiting(x)?'等候 '+nextReviewer(x):x.status}</span>
+      ${buttons('Show',centerTab==='review'?'審核':'查看進度',centerTab==='review'?'primary':'',x.id)}</div>`).join(''):'<div class="hy-line">目前沒有紀錄。可從「能力授權」或「租戶設定」開始。</div>'}</div>
+  </section>`;
+}
+// Role belongs to a user/tenant pair, never to the account or selected fleet filter.
+function memberRows(tenant=scenario.tenant){
+  const rows=new Map(baselineMembers(tenant));
+  for(const row of revisionLog.filter(x=>x.tenant===tenant&&x.key.startsWith('role/')).reverse()){
+    if(row.op==='Unbind')rows.delete(row.person);
+    else rows.set(row.person,ROLES.indexOf(row.after.split(" · ")[0]));
+  }
+  return [...rows];
+}
+function roleAt(tenant,user=currentUser()){
+  return memberRows(tenant).find(([name])=>name===user.name)?.[1]??-1;
+}
+const effectiveRole=()=>isPlatform()?0:roleAt(scenario.tenant);
+const fullScope='DEV、UAT、PROD';
+function scopeOf(t,name){
+
+  const binding=revisionLog.find(x=>x.tenant===t&&x.key==='role/'+name);
+  return binding?.environments||(['Bob','Angela','Ivy','Ken','Mary'].includes(name)?fullScope:'UAT');
+}
+const hasEnvironment=(t,env)=>isPlatform()||roleAt(t)>0&&scopeOf(t,viewer()).split('、').includes(env);
+const roleText=()=>ROLES[effectiveRole()]||'未授權';
+const canTest=r=>app.mode==='direct'||isPlatform()||[1,2,3].includes(roleAt(r.tenant));
+const canRunHost=r=>app.mode==='direct'||(r&&hasEnvironment(r.tenant,r.env)&&[1,2,3].includes(roleAt(r.tenant)));
+const actorLabel=u=>u.platform?u.name+' · Platform Admin':u.name+' · '+(initialUnits.filter(t=>roleAt(t,u)>0).map(t=>currentUnit(t).name+' / '+ROLES[roleAt(t,u)]).join('、')||'未授權');
+const candidates=()=>[...USERS.filter(u=>!u.platform).map(u=>u.name),'Anita','Leo','Tina'].filter(n=>n!==viewer()&&!memberRows().some(([p])=>p===n));
+
+const visibleRequests=()=>proposals.filter(x=>x.by===viewer()||x.reviewers.includes(viewer()));
+const awaiting=key=>proposals.find(x=>x.key===key&&waiting(x)&&
+  (inScope(x)||(key.startsWith('subscription/')&&x.env===scenario.env))&&
+  (x.by===viewer()||x.reviewers.includes(viewer())));
+const ticketButton=x=>buttons('Show',`#${x.id} · 待審核`,'',x.id);
+const bindingKey=r=>'subscription/'+r.unit+'/'+r.title;
+const hasGrant=(unit,title,env,base)=>{const row=byScope(bindingKey({unit,title}),env);return row?row.op!=='Revoke':base};
+const seed=submitTicket({op:'Subscribe',tenant:consumingUnits[1],unit:consumingUnits[1],title:'Regression Test',env:'UAT',target:'保險系統部 → Regression Test v1',key:'subscription/保險系統部/Regression Test',label:'申請授權',reason:'保單異動流程需要回歸測試',before:'沒有呼叫權',after:'Software Delivery · 僅呼叫 · 並行 5 · 30 秒',quota:5,seconds:30,review:'使用方與提供方分別核准'});
+Object.assign(seed,{by:'Angela',reviewers:['Alice','Ivy']});
+function scopeHeader(s,choice) {
+  const pending=inbox().length;
+  return `<div class="panel"><div class="panel-body">
+    <div class="row between wrap"><h2>租戶與服務</h2>
+      <label class="hy-person"><small>模擬身分</small><select id="hyActor" class="select">${USERS.map((u,i)=>`<option value="${i}" ${i===app.userIdx?'selected':''}>${u.name}</option>`).join('')}</select></label>
+    </div>
+    <div class="row between wrap"><div class="row wrap"><b>租戶</b>${(isPlatform()?initialUnits:tenantChoices()).map(t=>choice('hyTenant',esc(t),esc(currentUnit(t).name),s.tenant===t)).join('')}</div>
+      ${['settings','people'].includes(s.pane)?'<small>全租戶</small>':`<div class="row wrap"><b>環境</b>${['UAT','PROD'].filter(e=>hasEnvironment(s.tenant,e)).map(t=>choice('hyEnv',t,t,s.env===t)).join('')}</div>`}</div>
+    <div class="hy-nav" aria-label="租戶工作區">
+      ${[['catalog','能力目錄'],['access','授權關係'],['people','成員與角色'],['settings','租戶設定'],['changes',`變更中心${pending?' · '+pending+' 待審':''}`]].map(([k,v])=>`<button data-act="hyPane" data-val="${k}" aria-pressed="${s.pane===k}">${v}</button>`).join('')}
+    </div>
+    <small>互動示範 · 設定與審核都在此完成，重新整理會重設資料。</small>
+  </div></div>`;
+}
+function managementPane(){
+  const s=scenario, people=memberRows(), admin=mayManage();
+  const card=content=>`<section class="panel"><div class="panel-body hy-ledger">${content}</div></section>`;
+  if(s.pane==='people')return card(`
+    <div class="row between wrap"><h2>${esc(currentUnit(s.tenant).name)} · 成員與角色</h2>${admin&&candidates().length?buttons('Member','＋ 新增成員','primary'):''}</div>
+    <div class="hy-line">每位成員在本租戶只有一個角色。切換租戶後，權限依該租戶重新判斷。<br><small>成員異動適用整個租戶，環境與資源限制仍生效。共用能力需另外授權。</small></div>
+      <div class="row wrap"><b>我 · ${currentUser().name}</b><span class="role">${roleText()}</span>
+    <small>${isPlatform()?'可管理設定，未另授執行角色。':admin?'可提案調整本租戶的一般角色，不能自授權。':effectiveRole()===4?'只可查看授權範圍內的摘要。':'可執行已授權流程，無本範圍的管理權。'}</small></div>
+    ${admin?people.map(([name,role],i)=>{
+      const req=awaiting('role/'+name);
+      return `<div class="hy-entry"><div class="copy"><b>${name}</b>　<span class="role">${ROLES[role]}</span><small>適用環境 · ${scopeOf(s.tenant,name)}</small>
+        <small>${['管理平台','管理本租戶與執行流程','執行流程、取消本人 Run','執行流程、管理排程與佇列','只讀摘要'][role]}</small></div>
+        ${req?ticketButton(req):role===1&&!isPlatform()?'<small>管理角色受保護</small>':`<div class="row wrap">${buttons('Role','修改角色','',i)}${buttons('Unbind','移除成員','danger',i)}</div>`}</div>`;
+    }).join(''):'<small>其他成員的角色僅限獲委派的管理員查看。</small>'}
+    <small>新增成員會從現有帳號選取。移除後只撤銷本租戶權限，保留帳號與其他租戶的角色。</small>`);
+  return s.pane==='settings'?tenantSettings():changeCenter();
+}
+function relationActions(r) {
+  const req=awaiting(bindingKey(r)), provider=scenario.outgoing;
+  const available=mayManage() && r.state!=='pending';
+  const ops=req?ticketButton(req):!available?'':r.state==='granted'?
+    (provider?'':buttons('Modify','修改授權','primary'))+buttons('Revoke','撤銷授權','danger'):
+    provider?'':buttons('Subscribe','＋ 申請授權','primary');
+  const help=r.state==='pending'?'等待審核，尚未取得呼叫權。':!mayManage()?'請聯絡本單位管理員提出變更。':provider?'由使用方提出訂閱，提供方可申請撤銷。':req?'待審期間維持原權限。':'跨單位變更需在平台內審核。';
+  return `<div class="hy-actions"><div><b>${r.unit} → ${r.title}</b><small>${help}</small></div><div class="row wrap">${ops}</div></div>`;
+}
+function openProposal(op,val) {
+  const s=scenario, r=selectedRelation;
+  const input=(name,label,value,type='text',limits='maxlength="40"')=>`<label>${label}<input class="field-input" required name="${name}" value="${esc(value)}" type="${type}" ${limits}></label>`;
+  const pick=(name,label,items,value)=>`<label>${label}<select name="${name}" class="select">${items.map(t=>`<option ${t===value?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  const x={author:currentUser().id,tenant:s.tenant,env:s.env,op,remove:['Retire','Revoke','Unbind'].includes(op)};
+  let fields='';
+  if(['Publish','Visibility','Unpublish'].includes(op)){
+    if(!mayManage()||!orgs.includes(s.tenant))return;
+    const peers=peerUnits(s.tenant);
+    x.label={Publish:'發布共用能力',Visibility:'修改可見範圍',Unpublish:'下架共用能力'}[op];
+    x.target=op==='Publish'?'本單位自建能力':$('#hyCategory').selectedOptions[0].textContent;
+    x.before=op==='Publish'?'僅限本單位':'目錄可見 · '+(byScope('publication/'+x.target,s.env)?.audience||peers.join('、'));
+    x.review='提供方管理員，另核對使用方相依';
+    x.remove=op==='Unpublish';
+    if(op==='Publish')fields=pick('component','選取本單位能力',privateComponents(s.tenant,s.env));
+    fields+=x.remove?input('plan','相依流程的移轉計畫','','text','maxlength="160"'):
+      pick('audience','哪些單位可以在目錄看到？',[...peers,peers.join('、'),...(op==='Publish'?[]:['僅限本單位'])]);
+    fields+='<small>可見範圍不授予呼叫權。若影響既有訂閱，須先處理相依流程才可套用。</small>';
+  }else if(['New','Edit','Retire'].includes(op)){
+    if(!isPlatform())return;
+    const newUnit=op==='New';
+    x.label={New:'新增租戶',Edit:'編輯租戶',Retire:'移除租戶'}[op];
+    x.env='全租戶';
+    if(newUnit)x.tenant='平台';
+    x.target=newUnit?'建立獨立單位':s.tenant;
+    x.before=newUnit?'尚未建立':s.tenant+' · 並行上限 20';
+    x.review='獨立平台管理員';
+    if(op==='Retire'){
+      fields=`<div class="note-box warn">此租戶仍有服務相依。先申請停用及移轉，完成依賴檢查前禁止刪除。保留上游資料。</div>${input('plan','移轉與資料保留計畫','','text','maxlength="160"')}`;
+    }else fields=input('unit','租戶名稱',newUnit?'':s.tenant)
+      +(newUnit?input('org','組織單位代碼','','text','pattern="[A-Za-z0-9_\\-]{2,32}"'):'')
+      +input('quota','同時執行上限',20,'number','min="1" max="100"')
+      +'<small>各環境依租戶分庫。新租戶初始不授予成員角色或服務訂閱。</small>';
+  }else if(['Member','Role','Unbind'].includes(op)){
+    if(!mayManage())return;
+    x.env='全租戶';
+    const [name,role]=op==='Member'?[]:memberRows()[Number(val)]||[];
+    if(op!=='Member' && (!name||(role===1&&!isPlatform())||currentUser().name===name))return;
+    x.label={Member:'新增成員',Role:'修改角色',Unbind:'移除成員'}[op];
+    x.target=scenario.tenant;
+    x.previousScope=name?scopeOf(s.tenant,name):'';
+    x.before=op==='Member'?'尚未綁定':ROLES[role]+' · '+x.previousScope;
+    x.review='其他獲委派的管理員';
+    fields=op==='Member'?pick('person','選擇現有帳號',candidates()):`<div>成員 · <b>${name}</b>　目前角色 · ${ROLES[role]}</div>`;
+    x.person=name;
+    if(op!=='Unbind')fields+=pick('role','指定角色',ROLES.slice(isPlatform()?1:2),op==='Member'?'Viewer':ROLES[role])+'<small id="roleHint"></small>'+pick('environments','適用環境',['UAT',fullScope],x.previousScope||'UAT');
+  }else{
+    if(!mayManage()||!r||r.state==='pending'||(s.outgoing && op!=='Revoke'))return;
+    if((op==='Subscribe')!==(r.state==='denied'))return;
+    x.label={Subscribe:'申請授權',Modify:'修改授權',Revoke:'撤銷授權'}[op];
+    x.target=r.unit+' → '+r.title+' v1';
+    x.key=bindingKey(r);
+    x.unit=r.unit;x.title=r.title;
+    x.before=r.state==='denied'?'沒有呼叫權':workflowOf(r)+` · 僅呼叫 · 並行 ${r.quota} · ${r.seconds} 秒`;
+    x.review=op==='Revoke'?'撤銷方獨立審核':'使用方與提供方分別核准';
+    fields=`<div class="hy-line">${r.owner} 提供 · ${r.kind}<br>${directUse(r.title,s.env)?"可直接或透過流程使用":"限 "+workflowOf(r)+" 使用"}，資料歸 ${r.unit}，不含原始 Run 讀權。</div>`;
+    if(op!=='Revoke')fields+=input('quota','同時呼叫上限',r.quota,'number','min="1" max="20"')+input('seconds','逾時秒數',r.seconds,'number','min="1" max="300"');
+  }
+  if(x.env==='PROD')x.review+='，另需平台審核';
+  editing=x;
+  showDialog(x.label,`<form class="hy-form" id="cfgForm">
+    <div><small>${op==='New'?'平台':s.tenant} / ${x.env} · ${currentUser().name} 提案</small><h3>${x.target}</h3></div>
+    ${fields}
+    ${x.remove?'<div class="note-box warn">這是移除申請，送審後仍維持現況。緊急封鎖需另行處理。</div>':''}
+    <label>變更原因<textarea name="reason" required maxlength="200" placeholder="請說明用途或影響範圍"></textarea></label>
+    <div role="alert" class="hy-risk" id="cfgError"></div>
+    <div class="row between wrap"><small>1 / 2　填寫申請</small><button class="btn primary">預覽變更 →</button></div>
+  </form><div id="cfgPreview" hidden></div>`);
+  updateRoleHint();
+}
+function updateRoleHint(){
+  const hint=$('#roleHint');
+  if(hint){
+    const admin=$('#cfgForm select[name=role]').value===ROLES[1],scope=$('#cfgForm select[name=environments]');
+    if(admin)scope.value=fullScope;
+    scope.disabled=admin;
+  }
+  if(hint)hint.textContent={'Tenant Admin':'可管理本租戶與執行流程，需另一位平台管理員核准。',Developer:'能執行流程及取消自己的 Run。',Operator:'能執行、取消範圍內 Run、管理排程與佇列。',Viewer:'僅能查看去敏摘要，無法執行。'}[$('#cfgForm select[name=role]').value];
+}
+function changeDetail(x){
+  return `<div class="hy-change">
+    <div><small>${x.tenant} / ${x.env}</small><h3>${esc(x.target)}</h3></div>
+    <div class="hy-diff"><div><b>${x.status==='已生效'?'變更前':'目前生效'}</b>${esc(x.before)}</div><div class="${x.remove?'remove':''}"><b>${x.status==='已生效'?'變更後':'申請內容'}</b>${esc(x.after)}</div></div>
+    <div>原因 · ${esc(x.reason)}</div>
+    ${x.review?`<div class="hy-line">${x.review}<br><small>${x.status||'完成審核後由平台套用，無需另開其他系統。'}</small></div>`:''}
+  </div>`;
+}
+function previewProposal(form){
+  const x=editing, v=Object.fromEntries([...new FormData(form)].map(([k,t])=>[k,t.trim()]));
+  const fail=msg=>$('#cfgError').textContent=msg;
+  if(Object.values(v).some(value=>!value))return fail('請填入完整內容，不能只輸入空白。');
+  if(v.unit&&[...consumingUnits,platformUnit].includes(v.unit)&&(x.op==='New'||v.unit!==x.tenant))return fail('此租戶名稱已使用。');
+  if(['Publish','Visibility','Unpublish'].includes(x.op)){
+    if(v.component)x.target=v.component.split(' · ')[0];
+    x.key='publication/'+x.target;
+    x.after=x.remove?'申請下架 · '+v.plan:'目錄可見 · '+v.audience;
+  }else if(['New','Edit','Retire'].includes(x.op)){
+    x.key='tenant/'+(x.op==='New'?v.unit:x.tenant);
+    x.after=x.op==='Retire'?'分階段停用、移除 · '+v.plan:v.unit+' · 並行上限 '+v.quota+(v.org?' · '+v.org:'');
+    if(x.op==='New')x.target=v.unit;
+  }else if(v.person||x.person){
+    const person=v.person||x.person;
+    x.key='role/'+person;
+    x.target=scenario.tenant+' · '+person;
+    x.environments=v.role===ROLES[1]?fullScope:v.environments;
+    x.after=v.role?v.role+' · '+x.environments:'移除成員，保留帳號';
+  }else x.after=x.remove?'取消此流程的呼叫權':workflowOf(selectedRelation)+' · 僅呼叫 · 並行 '+v.quota+' · '+v.seconds+' 秒';
+  if(x.before===x.after)return fail('設定尚未改變，請先修改欄位。');
+  if(awaiting(x.key)||proposals.some(p=>waiting(p)&&p.key===x.key&&p.env===x.env&&p.tenant===x.tenant))return fail('已有相同對象的申請，請先到「變更中心」查看。');
+  if(['Member','Role','Unbind'].includes(x.op)){
+    const name=v.person||x.person;
+    x.protectedRole=false;
+    x.review='其他獲委派的管理員';
+    if(x.environments===fullScope||x.previousScope===fullScope)x.review+='，另需平台審核';
+    const old=memberRows().find(([n])=>n===name)?.[1];
+    if(!mayManage()||name===viewer()||(x.op==='Member'&&!candidates().includes(name)))return fail('不可自行授權或重複加入成員。');
+    if(x.op!=='Unbind'&&!ROLES.slice(isPlatform()?1:2).includes(v.role))return fail('角色不在可委派範圍。');
+    if(old===1&&v.role!==ROLES[1]&&memberRows().filter(([,role])=>role===1).length===1)return fail('請先指定另一位租戶管理員。');
+    if(old===1||v.role===ROLES[1]){x.protectedRole=true;x.review='另一位平台管理員核准'}
+  }
+  if(v.person)x.person=v.person;
+  if(v.unit){if(/[<>&"']/.test(v.unit)||initialUnits.some(t=>currentUnit(t).name===v.unit||t===v.unit))return fail('請使用未被占用的單位名稱，勿使用特殊符號。');x.name=v.unit;x.org=v.org;}
+  if(v.quota)x.quota=Number(v.quota);
+  if(v.seconds)x.seconds=Number(v.seconds);
+  if(v.audience)x.audience=v.audience;
+  if(v.component)x.kind=v.component.split(' · ')[1];
+  x.reason=v.reason;
+  form.hidden=true;form.style.display='none';
+  const preview=$('#cfgPreview');
+  preview.hidden=false;
+  preview.innerHTML=`<div class="hy-change"><small>2 / 2　確認差異</small>${changeDetail(x)}
+    <div class="row between wrap">${buttons('Back','← 返回修改')}${buttons('Submit','送出模擬申請','primary')}</div></div>`;
+  $('#dlg').scrollTop=0;
+  preview.querySelector('button').focus();
+}
+function unitDraft(){
+  const t=scenario.tenant, now=currentUnit(t), f=$('#unitForm');
+  const name=f.unit.value.trim(),quota=Number(f.quota.value);
+  return {op:'Edit',tenant:t,env:'全租戶',key:unitKey(t),target:t,label:'編輯租戶',before:now.after,after:unitText(name,quota),name,quota,by:viewer(),reason:f.reason.value.trim()||'調整租戶設定',review:'平台管理員'};
+}
+function updateUnitForm(){
+  const x=unitDraft(), high=x.quota>30;
+  $('#unitSave').textContent=high?'預覽申請':'儲存變更';
+  $('#unitSave').disabled=x.before===x.after||!x.name;
+  $('#unitHint').classList.toggle('wait',high);
+  $('#unitHint').textContent=high?'超出額度 · 須平台核准':'儲存後立即生效';
+  $('#unitError').textContent='';
+}
+function saveUnit(x){
+  if(!mayManage()||unitPending()||x.tenant!==scenario.tenant)return;
+  if(x.quota>30){
+    editing=x;
+    showDialog('確認超額申請',changeDetail(x)+`<div class="row between wrap">${buttons('Done','返回修改') }${buttons('Submit','送出申請','primary')}</div>`);
+    return;
+  }
+  const result=registerRevision(x);
+  $('#dlg').close();render();
+  showToast('已儲存並生效 · v'+result.version);
+}
+function compareVersion(row){
+  if(!row||!inScope(row))return;
+  if(row.key!==unitKey(row.tenant)){
+    showDialog('變更紀錄 · v'+row.version,changeDetail(row)+buttons('Done','完成'));
+    return;
+  }
+  const now=currentUnit(row.tenant);
+  editing={op:'Restore',tenant:row.tenant,env:'全租戶',key:row.key,target:row.tenant,name:row.name,quota:row.quota,
+    label:'回復租戶設定',by:viewer(),before:now.after,after:row.after,reason:'從 v'+row.version+' 回復',review:row.quota>30?'平台管理員':''};
+  showDialog('比較版本 · v'+now.version+' → v'+row.version,changeDetail(editing)+`<small>回復將建立 v${now.version+1}，目前與過去的紀錄都會保留。</small>
+    <div class="row between wrap">${buttons('Done','取消')}${mayManage()&&!unitPending()&&row.after!==now.after?buttons('Restore',row.quota>30?'申請回復':'回復並建立新版本','primary'):''}</div>`);
+}
+function applyReviewed(x){
+  if(x.key.startsWith('role/')){
+    const members=memberRows(x.tenant);
+    const old=members.find(([person])=>person===x.person);
+    const before=old?ROLES[old[1]]+' · '+scopeOf(x.tenant,x.person):'尚未綁定';
+    if(x.before!==before||x.person===x.by||
+       (old?.[1]===1&&members.filter(([,role])=>role===1).length===1&&!x.after.startsWith(ROLES[1]))){
+      x.status='設定已變更，請重新提案';return;
+    }
+  }
+  x.status='已生效';
+  if(x.op==='New'){
+    initialUnits.push(x.name);
+    x.key=unitKey(x.name);x.tenant=x.name;
+  }
+  if(['Retire','Unpublish'].includes(x.op)){
+    x.status='已核准 · 待移轉';return;
+  }
+  if(x.op==='Visibility'&&peerUnits(x.tenant).some((unit,i)=>{
+
+    return !x.audience.includes(unit)&&hasGrant(unit,x.target,x.env,baselineGrant(unit,x.target,x.env));
+  })){x.status='已核准 · 待移轉';return;}
+  const row=registerRevision(x);
+  x.version=row.version;
+  if(x.op==='Subscribe'&&scenario.status==='denied')Object.assign(scenario,{page:0,status:'',selected:null});
+}
+function showTicket(x,asReviewer=false){
+  const next=nextReviewer(x), mine=x.by===viewer(), active=waiting(x);
+  const reviewing=active&&(asReviewer||next===viewer());
+  const demo=reviewing&&next!==viewer();
+  const chain=x.reviewers.map((person,i)=>`<div class="row between wrap ${i<x.approvals.length?'done':''}">
+    <div class="row"><i>${i<x.approvals.length?'✓':i+1}</i><b>${person}</b><small>${['Subscribe','Modify'].includes(x.op)&&i<2?(i?'提供方':'使用方'):'審核人'}</small></div>
+    <small>${i<x.approvals.length?'已核准':active?i===x.approvals.length?'待審核':'下一關':x.status}</small></div>`).join('');
+  showDialog(`#${x.id} · ${x.label} · ${x.status}`,`
+    ${demo?`<div class="rev-demo">原型演練 · 現在以獨立審核人 <b>${next}</b> 的身分檢視這筆申請。</div>`:''}
+    <small>申請人 · ${esc(x.by)}　${x.env}</small>
+    ${changeDetail(x)}
+    <div class="rev-stage">${chain}</div>
+    ${x.rejectReason?`<div class="note-box warn">退回原因 · ${esc(x.rejectReason)}</div>`:''}
+    ${x.version?`<div class="rev-mark">設定已生效 · v${x.version}</div>`:''}
+    ${reviewing?`<div class="row between wrap">${buttons('Reject','退回','danger',x.id)}${buttons('Approve',next+' 核准','primary',x.id)}</div>`:
+    `<div class="row between wrap">${active&&mine?buttons('Withdraw','撤回申請','danger',x.id):''}${buttons('Done','完成','primary')}</div>
+    ${active?`<div class="rev-demo">想體驗下一步？ <button data-act="cfgSimulate" data-val="${x.id}">模擬 ${next} 審核 →</button></div>`:''}`}`);
+  $('#dlg').scrollTop=0;
+}
+function reviewAction(op,x){
+  if(!x||!waiting(x))return;
+  if(op==='Simulate')return showTicket(x,true);
+  if(op==='Approve'){
+    const reviewer=nextReviewer(x);
+    if(!reviewer||reviewer===x.by)return;
+    x.approvals.push(reviewer);
+    if(!nextReviewer(x))applyReviewed(x);
+    render();showTicket(x);return;
+  }
+  if(op==='Reject'){
+    $('#dlgBody').innerHTML=`<form class="hy-form" id="returnForm" data-ticket="${x.id}"><label>退回原因<input class="field-input" name="why" required maxlength="120" pattern=".*\\S.*"></label><div class="row between">${buttons('Simulate','返回','',x.id)}<button class="btn danger">確認退回</button></div></form>`;
+    return;
+  }
+  if(x.by!==viewer())return;
+  if(op==='Withdraw'){
+    $('#dlgBody').innerHTML=`<p>撤回 #${x.id}？目前生效的設定會保留。</p><div class="row between">${buttons('Show','返回','',x.id)}${buttons('Confirm','確認撤回','danger',x.id)}</div>`;
+  }else if(op==='Confirm'){
+    x.status='已撤回';$('#dlg').close();render();showToast('已撤回申請，原設定不變');
+  }
+}
+document.addEventListener('input',e=>{if(e.target.closest('#unitForm'))updateUnitForm()});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='unitForm'){
+    e.preventDefault();
+    const x=unitDraft();
+    if(initialUnits.some(t=>t!==x.tenant&&currentUnit(t).name===x.name)){$('#unitError').textContent='此顯示名稱已使用';return;}
+    saveUnit(x);
+  }
+  if(e.target.id==='returnForm'){
+    e.preventDefault();
+    const item=proposals.find(x=>x.id===Number(e.target.dataset.ticket));
+    if(!item||!waiting(item))return;
+    item.rejectReason=e.target.why.value.trim();item.status='已退回';render();showTicket(item);
+  }
+});
+function renderCandidates(query='',page=0) {
+  const filtered=availableRelations.filter(r=>[r.group,r.kind,r.title].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
+  const n=filtered.length, per=6;
+  $('#cfgOptions').innerHTML=`<small>${n} 項可探索但未授權的能力</small>
+    ${filtered.slice(page*per,page*per+per).map(r=>{
+      const req=awaiting(bindingKey(r));
+      return `<div class="hy-entry"><div class="copy"><b>${r.title}</b><br><small>${r.kind} · ${r.group} · ${workflowOf(r)}</small></div>
+        ${req?ticketButton(req):buttons('Pick','選擇','',r.id)}</div>`;
+    }).join('')}
+    ${n>per?`<div class="row between">${page?buttons('Next','上一頁','',page-1):'<span></span>'}${page+1} / ${Math.ceil(n/per)}${(page+1)*per<n?buttons('Next','下一頁','',page+1):''}</div>`:''}`;
+}
+function handleConfig(op,val) {
+  if(op==='Yaml' && isPlatform()){
+    const t=scenario.tenant, now=currentUnit(t);
+    const yaml=['# 模擬設定 · v'+now.version,'apiVersion: agent-platform/v1alpha2','kind: Tenant','metadata:',
+      '  id: '+JSON.stringify(t),'spec:','  name: '+JSON.stringify(now.name),'  environments: [UAT, PROD]',
+      '  isolationMode: dedicated_db','  quota:','    maxConcurrentRuns: '+now.quota].join('\n');
+    showDialog('目前生效的設定 · v'+now.version,`<small>唯讀預覽 · 只匯出示範欄位，不含待審變更或密鑰。</small>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#173349;color:#e2f5ee;padding:16px;border-radius:8px">${esc(yaml)}</pre>
+      <div class="row between">${buttons('Done','關閉')}<a class="btn primary" download="tenant-v${now.version}.yaml" href="data:text/yaml;charset=utf-8,${encodeURIComponent(yaml)}">匯出 YAML</a></div>`);
+    return;
+  }
+  if(op==='Next'){renderCandidates($('#cfgSearch').value,Number(val));$('#dlg').scrollTop=0;return;}
+  if(op==='Pick'){
+    const index=availableRelations.findIndex(r=>r.id===Number(val));
+    if(index<0)return;
+    Object.assign(scenario,{page:Math.floor(index/5),category:'全部',status:'denied',selected:Number(val),q:''});
+    render();
+    openProposal('Subscribe');
+    $('#dlg').scrollTop=0;
+    return;
+  }
+  if(op==='Tab'||op==='History'){
+    centerTab=op==='Tab'?val:'history';scenario.pane='changes';render();return;
+  }
+  if(op==='Version')return compareVersion(revisionLog.find(x=>x.seq===Number(val)));
+  if(op==='Restore')return saveUnit(editing);
+  const found=visibleRequests().find(x=>x.id===Number(val));
+  if(op==='Done')return $('#dlg').close();
+  if(op==='Show'&&found)return showTicket(found);
+  if(['Approve','Reject','Simulate','Withdraw','Confirm'].includes(op))return reviewAction(op,found);
+  if(op==='Back'){
+    $('#cfgPreview').hidden=true;$('#cfgForm').hidden=false;$('#cfgForm').style.display='';$('#cfgError').textContent='';$('#dlg').scrollTop=0;return;
+  }
+  if(op==='Submit'){
+    if(!editing||awaiting(editing.key)||!editing.reason)return;
+    const x=submitTicket(editing);
+    editing=null;centerTab='mine';render();showTicket(x);return;
+  }
+  openProposal(op,val);
+}
+document.addEventListener('submit',e=>{
+  if(e.target.id==='cfgForm'){ e.preventDefault();previewProposal(e.target); }
+});
+
+function relationExplorer(services,choice) {
+  const s=scenario,provider=!!s.outgoing;
+  const direction=`<div class="row wrap">${choice('hyDirection','in','我使用的能力',!provider)}${choice('hyDirection','out','我提供的能力',provider)}</div>`;
+  if(!services.length)return `<div class="panel panel-body">${direction}<p>此環境尚無可見的共用能力。</p></div>`;
+  const options=(list,value)=>list.map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('');
+  const categories=['全部',...services.map(item=>item[0])];
+  const groupIndex=Math.max(0,categories.indexOf(s.category)-1);
+  // Generate only the current unit's perspective, never a full tenant x service matrix.
+  const total=provider?(s.large?200:2):(s.large?1000:services.length);
+  const rows=[], counts={granted:0,pending:0,denied:0};
+  availableRelations=[];
+  for(let i=0;i<total;i++){
+    const j=provider?groupIndex:i%services.length;
+    const [group,base,kind,owner]=services[j];
+    const publication=byScope('publication/'+base,s.env);
+    if(!provider&&publication?.audience&&!publication.audience.includes(s.tenant))continue;
+    const unit=provider?(peerUnits(s.tenant)[i]||`應用開發組 ${String(i+1).padStart(3,'0')}`):s.tenant;
+    const title=provider || i<services.length ? base : `${base} · ${String(i+1).padStart(4,'0')}`;
+    const extra=i>=(provider?2:services.length);
+    const key=bindingKey({unit,title}), latest=byScope(key,s.env);
+    const initialGrant=extra?i%4<2:baselineGrant(unit,title,s.env);
+    const state=hasGrant(unit,title,s.env,initialGrant)?'granted':proposals.some(x=>waiting(x)&&x.key===key&&x.env===s.env)?'pending':'denied';
+    const row={id:i,unit,owner,title,kind,group,state,j,extra,quota:latest?.quota||5,seconds:latest?.seconds||30};
+    if(!provider && state==='denied')availableRelations.push(row);
+    if(!provider && s.category!=='全部' && s.category!==group) continue;
+    if(![unit,title,group,kind,owner].join(' ').toLowerCase().includes(s.q.trim().toLowerCase()))continue;
+    counts[state]++;
+    if(s.status && s.status!==state) continue;
+    rows.push(row);
+  }
+  const limit=5, pageCount=Math.max(1,Math.ceil(rows.length/limit));
+  s.page=Math.min(s.page,pageCount-1);
+  const slice=rows.slice(s.page*limit,(s.page+1)*limit);
+  const active=slice.find(r=>r.id===s.selected)||slice[0];
+  selectedRelation=active;
+  const hub=(icon,label,name,sub,cls='')=>`<div class="rel-hub ${cls}"><span class="rel-symbol">${ico(icon)}</span><small>${label}</small><b>${name}</b><small>${sub}</small></div>`;
+  function graph(r) {
+    const list=`<div class="rel-list">${slice.map(row=>`<button class="rel-node" data-act="hySelect" data-val="${row.id}" aria-pressed="${r.id===row.id}">
+      <span class="rel-symbol">${ico(provider?'users':row.kind==='Agent'?'bot':'workflow')}</span>
+      <span class="name"><b class="truncate">${provider?row.unit:row.title}</b><small class="truncate">${provider?'使用單位 · '+s.env:row.kind+' · '+row.owner}</small></span>${relationTag(row.state)}</button>`).join('')}</div>`;
+    return `<div class="rel-board ${provider?'provider':''}">
+      ${provider?list:hub('users','使用單位',s.tenant,s.env+' · 專屬資料')}
+      ${relationWires(slice,r.id,provider)}
+      ${provider?hub(r.kind==='Agent'?'bot':'workflow',r.kind,r.title,r.group+' · v1'):list}
+      ${relationWires(provider?[r]:slice,r.id,true)}
+      ${hub('server','提供單位',r.owner,s.env+' · '+(provider?'本單位':'所選能力'),'source')}
+    </div>`;
+  }
+  function table(r) {
+    const labels=['使用單位','共用能力','類型','服務類別','提供單位','呼叫權限'];
+    return `<div class="rel-table"><table><thead><tr>${labels.map(l=>`<th>${l}</th>`).join('')}</tr></thead>
+      <tbody>${slice.map(row=>`<tr class="${row.id===r.id?'chosen':''}">${[row.unit,row.title,row.kind,row.group,row.owner,relationTag(row.state)].map((v,k)=>`<td data-col="${labels[k]}">${k===(provider?0:1)?`<button data-act="hySelect" data-val="${row.id}" aria-pressed="${row.id===r.id}">${v}</button>`:v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  function permissions(r) {
+    const granted=r.state==='granted', pending=r.state==='pending';
+    const canRun=!provider && granted && [1,2,3].includes(effectiveRole());
+    const direct=directUse(r.title,s.env);
+    const reason=provider?'提供方僅管理發布與授權':effectiveRole()===4?'Viewer 僅可查看目錄':isPlatform()?'平台管理權未含執行權':granted?direct?'單位授權':'限指定流程步驟':'單位尚無有效綁定';
+    const workflow=direct?'直接或流程呼叫':workflowOf(r);
+    return `<div class="rel-info" aria-live="polite">
+      <div class="row between wrap"><div class="row wrap"><b>${r.unit} → ${r.title} · v1</b>${relationTag(r.state)}</div>
+        ${!r.extra && tenantChoices().includes(provider?r.unit:r.owner)?`<button class="mini-btn" data-act="hyPivot" data-val="${provider?r.unit:r.group}">${provider?'查看此單位的能力':'比較使用單位'} ${ico('arrow','sm')}</button>`:''}
+      </div>
+      <div class="rel-policy">
+        <div><small>單位權限 · ${s.env}</small><b>${granted?'僅可呼叫':'不可呼叫'}</b><small>${granted||pending?workflow:'無有效訂閱'}${granted?` · 並行 ${r.quota} / ${r.seconds} 秒`:''}</small></div>
+        <div><small>我的權限 · ${currentUser().name}</small><b>${canRun?direct?'可直接或透過流程呼叫':'可透過流程呼叫':'不可代為執行'}</b><small>${reason}</small></div>
+        <div><small>資料範圍</small><b>${r.unit} 專屬</b><small>不授予原始 Run 讀權</small></div>
+        <div><small>平台訂閱</small><b>${granted?'已生效':pending?'審核中':'未建立'}</b><small>${granted?'雙方核准 · 每次驗權':pending?'核准前禁止呼叫':'須由雙方核准'}</small></div>
+      </div>
+    </div>`;
+  }
+  return `<section class="panel rel" aria-label="共用能力與權限">
+    <div class="rel-tools between">
+      ${direction}
+      <div class="row wrap">${!provider && mayManage()?'<button class="btn primary" data-act="hyFind">＋ 新增授權</button>':''}${choice('hyMode','map','關係圖',s.mode==='map')}${choice('hyMode','table','表格',s.mode==='table')}</div>
+    </div>
+    ${provider && mayManage()?`<div class="rel-tools" style="padding-top:0"><b>${services[groupIndex][1]}</b>${privateComponents(s.tenant,s.env).length?buttons('Publish','＋ 發布能力','primary'):''}
+      ${awaiting('publication/'+services[groupIndex][1])?ticketButton(awaiting('publication/'+services[groupIndex][1])):buttons('Visibility','修改可見範圍')+buttons('Unpublish','下架','danger')}</div>`:''}
+    <div class="rel-tools" style="padding-top:0">
+      <input id="hySearch" type="search" class="field-input" aria-label="搜尋關係" placeholder="${provider?'搜尋使用單位':'搜尋能力或類型'}" value="${esc(s.q)}">
+      <select class="select" id="hyCategory" aria-label="${provider?'共用能力':'服務類別'}">${options(provider?services.map(([c,t])=>[c,t]):categories.map(c=>[c,c==='全部'?'全部類別':c]),provider?services[groupIndex][0]:s.category)}</select>
+      <button class="mini-btn" data-act="hyReset">清除篩選</button>
+    </div>
+    <div class="rel-counts" role="group" aria-label="依呼叫權限篩選">
+      ${Object.entries({'':'全部',...accessNames}).map(([key,label])=>`<button class="${key}" data-act="hyStatus" data-val="${key}" aria-pressed="${s.status===key}">${key?'<span></span>':''}${label} <b>${key?counts[key]:Object.values(counts).reduce((a,b)=>a+b,0)}</b></button>`).join('')}
+    </div>
+    ${active?relationActions(active):''}
+    ${active?(s.mode==='map'?graph(active):table(active)):'<div class="panel-body">沒有符合條件的關係，請調整篩選。</div>'}
+    <div class="rel-pager"><span aria-live="polite">${active?`${s.page*limit+1}–${s.page*limit+slice.length} / `:''}${rows.length} 筆 · ${provider?'選取使用單位':'選取共用能力'}查看權限</span>
+      ${pageCount>1?`<div class="row wrap"><button class="mini-btn" data-act="hyPage" data-val="${s.page-1}" ${!s.page?'disabled':''}>上一頁</button>
+        <form id="hyJump" class="row"><input class="field-input" style="width:62px;height:28px" aria-label="跳至頁碼" type="number" required min="1" max="${pageCount}" value="${s.page+1}"> / ${pageCount}<button class="mini-btn">前往</button></form>
+        <button class="mini-btn" data-act="hyPage" data-val="${s.page+1}" ${s.page+1===pageCount?'disabled':''}>下一頁</button></div>`:''}
+    </div>
+    ${active?permissions(active):''}
+  </section>`;
+}
+function renderHybrid() {
+  const {tenant, env, step, timeout} = scenario;
+  const provider=!!scenario.outgoing;
+  const localAgent = tenant===consumingUnits[0] ? '支付介接檢查' : '保單規則檢查';
+  const steps = [
+    ['Development',localAgent,'Agent','工作項目 → 程式差異'],
+    ['Knowledge','Impact Analysis','Workflow','版本與檔案索引 → 影響清單'],
+    ['Testing','Regression Test','Workflow','建置識別碼 → 測試摘要'],
+    ['Security','Security Assessment','Workflow','成品摘要 → 風險等級']
+  ];
+  const choice = (act,value,label,active) => `<button class="mini-btn ${active?'active':''}" data-act="${act}" data-val="${value}" aria-pressed="${active}">${label}</button>`;
+  const missing = i => i>0&&!hasGrant(tenant,steps[i][1],env,blockedStep(tenant,env)!==i);
+  const denied=steps.findIndex((_,i)=>missing(i));
+  const state = i => missing(i) ? '未授權' : !i ? '本機' : i === 1 && timeout ? '結果未知' : '已授權';
+  const [category,name,kind,io] = steps[step];
+  const services=publications(env).filter(([,title,,owner])=>provider?owner===tenant:owner!==tenant&&publishedTo(title,env,tenant));
+  const header=scopeHeader(scenario,choice);
+  if(scenario.pane==='catalog')return `<section class="hybrid">${header}</section>`;
+  if(scenario.pane!=='access')return `<section class="hybrid">${header}${managementPane()}</section>`;
+  if(initialUnits.indexOf(tenant)>2)return `<section class="hybrid">${header}<div class="panel rev-box"><h2>尚無共用能力</h2>新租戶預設不繼承其他單位的訂閱，待提供方開放目錄後即可申請。</div></section>`;
+  const catalog = relationExplorer(services,choice);
+  return `<section class="hybrid" aria-label="混合部署模擬">
+    ${header}
+    ${catalog}
+    <div class="row wrap"><small>模擬資料量</small>${choice('hySize','normal','標準',!scenario.large)}${choice('hySize','large',provider?'200 個使用單位':'1,000 項能力',scenario.large)}</div>
+    <div class="panel"><div class="panel-body">
+      <h2>本單位自建 · ${tenant}</h2>
+      ${tenant===platformUnit?'Agent · 文件索引整理　／　Workflow · Knowledge Update（內部使用）':`Agent · ${localAgent}　／　Workflow · Software Delivery（內部使用）`}
+    </div></div>
+    ${provider||tenant===platformUnit?'':`<div class="panel"><div class="panel-body">
+      <div class="row between wrap"><h2>Software Delivery</h2><b class="hy-state ${denied>=0 || timeout?'blocked':''}">${denied>=0?'禁止啟動 · 缺少必要授權':timeout?'暫停後續步驟':'預檢通過'}</b></div>
+      <small>${tenant} / ${env} · 本單位負責編排 · 選取步驟查看契約</small>
+      <div class="hy-flow">${steps.map(([group,title],i)=>`<button class="hy-step" data-act="hyStep" data-val="${i}" aria-pressed="${step===i}">
+        <small>0${i+1}　${group}</small><b>${title}</b><span class="hy-state ${missing(i) || i===1 && timeout?'blocked':''}">${state(i)}</span>
+      </button>`).join('')}</div>
+      <div class="note-box ${missing(step) || step===1 && timeout?'warn':''}">
+        <b>${category} · ${kind} / ${name} v1</b>
+        <div>使用單位 · ${tenant}　／　提供單位 · ${step?platformUnit:tenant}</div>
+        <div>資料範圍 · ${tenant} / ${env} 專屬　／　${io}</div>
+        ${missing(step)?'尚未建立此範圍的使用授權。請由租戶管理員與服務負責人確認。':
+          `部署方式 · ${step===1?'共用運算，依租戶分庫':'租戶專用'} · ${step?'僅可呼叫此能力':'同一個 AgentOS'}`}
+      </div>
+      ${step===1 && denied<0 ? `<div class="row wrap"><button class="btn" data-act="hyTimeout">${timeout?'查詢子 Run（模擬）':'模擬遠端逾時'}</button>
+        <small aria-live="polite">${timeout?'父 Run SD-42 / 子 Run IA-17 · 已送達，先查結果，禁止重送':scenario.resolved?'IA-17 已完成 · 可接續測試，未重送':'演練情境 · 已取得子 Run ID 後連線中斷'}</small></div>`:''}
+    </div></div>`}
+  </section>`;
+}
+
 function renderControlPlane() {
   const vis = visibleRuntimes();
   const isMgd = app.mode === 'managed';
@@ -980,17 +1952,19 @@ function renderControlPlane() {
       ${ico('server', 'sm')}<span>${isMgd ? 'AgentOS 管理（多機艦隊）' : 'Connections（多機狀態）'}</span>
       <span class="tab-count">${vis.length}</span>
     </button>
+    ${isMgd ? `<button type="button" aria-current="${app.controlTab==='hybrid'?'page':''}" data-act="cpTab" data-val="hybrid">${ico('network','sm')}<span>租戶與服務</span></button>` : ''}
     <button type="button" aria-current="${app.controlTab === 'operations' ? 'page' : ''}" data-act="cpTab" data-val="operations">
       ${ico('activity', 'sm')}<span>Operations</span>
     </button>
     <button type="button" aria-current="${app.controlTab === 'diff' ? 'page' : ''}" data-act="cpTab" data-val="diff">
       ${ico('diff', 'sm')}<span>Configuration Diff</span>
     </button>
-    ${isMgd && u.role < 2 ? `<button type="button" aria-current="${app.controlTab === 'access' ? 'page' : ''}" data-act="cpTab" data-val="access">${ico('users', 'sm')}<span>帳號與權限</span></button>` : ''}
-    ${isMgd && u.role < 2 ? `<button type="button" aria-current="${app.controlTab === 'audit' ? 'page' : ''}" data-act="cpTab" data-val="audit">${ico('history', 'sm')}<span>操作紀錄</span></button>` : ''}
-    ${isMgd && u.role === 0 ? `<button type="button" aria-current="${app.controlTab === 'services' ? 'page' : ''}" data-act="cpTab" data-val="services">${ico('layers', 'sm')}<span>服務設定</span></button>` : ''}
+    ${isMgd && isPlatform() ? `<button type="button" aria-current="${app.controlTab === 'access' ? 'page' : ''}" data-act="cpTab" data-val="access">${ico('users', 'sm')}<span>帳號與權限</span></button>` : ''}
+    ${isMgd && mayManage() ? `<button type="button" aria-current="${app.controlTab === 'audit' ? 'page' : ''}" data-act="cpTab" data-val="audit">${ico('history', 'sm')}<span>操作紀錄</span></button>` : ''}
+    ${isMgd && isPlatform() ? `<button type="button" aria-current="${app.controlTab === 'services' ? 'page' : ''}" data-act="cpTab" data-val="services">${ico('layers', 'sm')}<span>服務設定</span></button>` : ''}
   </nav>`;
 
+  if (isMgd && app.controlTab === 'hybrid') return tabs + renderHybrid();
   if (app.controlTab === 'fleet') return tabs + renderFleetTab();
   if (app.controlTab === 'operations') return tabs + renderOperationsTab();
   if (app.controlTab === 'diff') return tabs + renderDiffTab();
@@ -1002,12 +1976,13 @@ function renderControlPlane() {
 
 function renderFleetTab() {
   const allVis = visibleRuntimes();
+  const fleetTenants=app.mode==='managed'?tenantChoices():[];
   const list = filteredRuntimes();
   const totalPages = Math.max(1, Math.ceil(list.length / app.pageSize));
   if (app.page > totalPages) app.page = totalPages;
   const start = (app.page - 1) * app.pageSize;
   const pageItems = list.slice(start, start + app.pageSize);
-  const sel = list.find((r) => r.id === app.selectedId) || pageItems[0] || allVis[0];
+  const sel = pageItems.find((r) => r.id === app.selectedId) || pageItems[0];
   if (sel) app.selectedId = sel.id;
 
   const enabled = list.filter((r) => r.health !== 'disabled');
@@ -1023,7 +1998,7 @@ function renderFleetTab() {
   const qSum = qOk.reduce((s, r) => s + (r.queued || 0), 0);
 
   const isMgd = app.mode === 'managed';
-  const teams = [...new Set(allVis.map((r) => r.team))];
+
 
   const head = `<div class="row between wrap">
     <div>
@@ -1066,12 +2041,14 @@ function renderFleetTab() {
   const toolbar = `<div class="flt-toolbar">
     <div class="flt-toolbar-row">
       <div class="row wrap">
-        <input class="field-input" id="fltSearch" type="search" value="${esc(app.q)}" placeholder="搜尋名稱、團隊或 URL…" style="width:210px">
-        <select class="select" id="fltEnv">
+        <input class="field-input" id="fltSearch" type="search" value="${esc(app.q)}" placeholder="搜尋租戶、名稱或 URL…" style="width:210px">
+        ${fleetTenants.length>1?`<select class="select" id="fltOrg" aria-label="所屬租戶"><option value="">全部租戶</option>${fleetTenants.map(t=>`<option value="${esc(t)}" ${app.org===t?'selected':''}>${esc(currentUnit(t).name)}</option>`).join('')}</select>`:fleetTenants.length?`<b>${esc(currentUnit(fleetTenants[0]).name)}</b>`:''}
+        <select class="select" id="fltEnv" aria-label="環境篩選">
           <option value="">全部環境</option>
           ${['PROD', 'UAT', 'DEV', ...(isMgd ? [] : ['LOCAL'])].map((e) => `<option value="${e}" ${app.env === e ? 'selected' : ''}>${e}</option>`).join('')}
         </select>
-        ${isMgd ? `<select class="select" id="fltTeam"><option value="">全部團隊</option>${teams.map((t) => `<option value="${esc(t)}" ${app.team === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+
+
         <select class="select" id="fltHealth">
           <option value="">全部狀態</option>
           <option value="fault" ${app.health === 'fault' ? 'selected' : ''}>僅看異常（${allVis.filter(isFault).length}）</option>
@@ -1083,8 +2060,8 @@ function renderFleetTab() {
       <div class="row wrap">
         ${app.batchRunning
           ? `<button type="button" class="mini-btn danger" data-act="stopBatch">✕ 中止檢查（${app.batchDone}/${app.batchTotal}）</button>`
-          : `<button type="button" class="mini-btn primary" data-act="startBatch">${ico('refresh', 'sm')}<span>${isMgd ? '刷新全部狀態（併發 6）' : '受控批次檢查（併發 4）'}</span></button>`}
-        ${isMgd ? `<button type="button" class="mini-btn ${app.autoRefresh ? 'active' : ''}" data-act="toggleAuto">${ico('clock', 'sm')}<span>前景自動刷新：${app.autoRefresh ? '開 (30s)' : '關'}</span></button>` : ''}
+          : `<button type="button" class="mini-btn primary" ${list.some(canTest)?'':'disabled'} data-act="startBatch">${ico('refresh', 'sm')}<span>${isMgd ? '刷新全部狀態（併發 6）' : '受控批次檢查（併發 4）'}</span></button>`}
+        ${isMgd ? `<button type="button" class="mini-btn ${app.autoRefresh ? 'active' : ''}" ${list.some(canTest)?'':'disabled'} data-act="toggleAuto">${ico('clock', 'sm')}<span>前景自動刷新：${app.autoRefresh ? '開 (30s)' : '關'}</span></button>` : ''}
       </div>
     </div>
     <div class="flt-toolbar-row" style="border-top:1px solid var(--line-soft);padding-top:9px">
@@ -1097,7 +2074,8 @@ function renderFleetTab() {
         <div class="seg" role="group" aria-label="分組">
           <button type="button" class="${app.groupBy === 'none' ? 'active' : ''}" data-act="groupBy" data-val="none">純清單</button>
           <button type="button" class="${app.groupBy === 'env' ? 'active' : ''}" data-act="groupBy" data-val="env">依環境折疊</button>
-          ${isMgd ? `<button type="button" class="${app.groupBy === 'team' ? 'active' : ''}" data-act="groupBy" data-val="team">依團隊折疊</button>` : ''}
+          ${isMgd ? `<button type="button" class="${app.groupBy === 'tenant' ? 'active' : ''}" data-act="groupBy" data-val="tenant">依租戶折疊</button>` : ''}
+
         </div>
       </div>
       <div class="row wrap" style="font-size:12px;color:var(--muted)">
@@ -1132,7 +2110,7 @@ function renderFleetTab() {
 
   const renderGrouped = (items, itemFn, wrapOpen = '', wrapClose = '') => {
     if (app.groupBy === 'none') return wrapOpen + items.map(itemFn).join('') + wrapClose;
-    const keyFn = app.groupBy === 'env' ? (r) => r.env : (r) => r.team;
+    const keyFn = app.groupBy==='tenant'&&isMgd?r=>r.tenant:r=>r.env;
     const map = new Map();
     items.forEach((r) => { const k = keyFn(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
     return [...map.entries()].map(([g, arr]) => {
@@ -1171,7 +2149,7 @@ function renderFleetTab() {
             ${isAct ? `<span class="status-badge info" style="font-size:10px;padding:1px 6px">目前工作區</span>` : ''}
           </div>
           <small class="truncate" style="color:var(--muted);font-size:11.5px" title="${esc(r.url)}">
-            ${isMgd ? `${esc(r.team)} · ${r.agents.length} Agents · ${r.workflows.length} Workflows` : esc(r.url)}${r.checkedAt ? ` · ${r.checkedAt}` : ''}
+            ${isMgd ? `${fleetOwnership(r)} · ${r.agents.length} Agents · ${r.workflows.length} Workflows` : esc(r.url)}${r.checkedAt ? ` · ${r.checkedAt}` : ''}
           </small>
         </button>
         <div class="flt-row-metrics">
@@ -1203,7 +2181,7 @@ function renderFleetTab() {
           const st = STATUS_META[r.health], isP = app.pinnedIds.includes(r.id);
           return `<tr class="${isFault(r) ? 'is-fault' : ''} ${app.activeId === r.id ? 'selected' : ''}">
             <td><button type="button" class="flt-pin-btn ${isP ? 'pinned' : ''}" data-act="pin" data-val="${r.id}">${isP ? '★' : '☆'}</button></td>
-            <td><button type="button" class="link-btn" data-act="switchRt" data-val="${r.id}">${esc(r.name)}</button><br><small class="mono" style="color:var(--muted)">${isMgd ? esc(r.team) : esc(r.url)}</small></td>
+            <td><button type="button" class="link-btn" data-act="switchRt" data-val="${r.id}">${esc(r.name)}</button><br><small class="mono" style="color:var(--muted)">${isMgd ? fleetOwnership(r) : esc(r.url)}</small></td>
             <td><span class="env-badge env-${r.env}">${r.env}</span></td>
             <td><span class="status-badge ${st.cls}">${st.label}</span></td>
             <td class="mono">${r.health === 'available' ? r.version : '—'}</td>
@@ -1212,7 +2190,7 @@ function renderFleetTab() {
             <td class="mono">${r.queueState === 'available' ? (r.queued > 0 ? `<b>${r.queued}</b> <small>(${r.oldestAgeSec}s)</small>` : '0') : r.queueState === 'not_configured' ? '<small style="color:var(--muted)">未啟用</small>' : '—'}</td>
             <td class="mono">${r.checkedAt || '未檢查'}</td>
             <td><div class="row">
-              <button type="button" class="mini-btn" data-act="checkOne" data-val="${r.id}" ${r.health === 'disabled' ? 'disabled' : ''}>重查</button>
+              <button type="button" class="mini-btn" data-act="checkOne" data-val="${r.id}" ${!canTest(r)||r.health === 'disabled' ? 'disabled' : ''}>重查</button>
               <button type="button" class="mini-btn primary" data-act="enterOverview" data-val="${r.id}" ${r.health !== 'available' ? 'disabled' : ''}>進入</button>
             </div></td>
           </tr>`;
@@ -1229,7 +2207,7 @@ function renderFleetTab() {
           <div class="row"><span class="env-badge env-${r.env}">${r.env}</span><button type="button" class="flt-pin-btn ${isP ? 'pinned' : ''}" data-act="pin" data-val="${r.id}">${isP ? '★' : '☆'}</button></div>
         </div>
         <div class="row between" style="font-size:11.5px;color:var(--muted)">
-          <span class="truncate">${isMgd ? `${esc(r.team)} · ${r.model}` : esc(r.url)}</span>
+          <span class="truncate">${isMgd ? `${fleetOwnership(r)} · ${r.model}` : esc(r.url)}</span>
           <span class="status-badge ${st.cls}">${st.label}</span>
         </div>
         <div class="mini-grid-3">
@@ -1240,7 +2218,7 @@ function renderFleetTab() {
         <div class="row between" style="font-size:11px;color:var(--muted)">
           <span class="mono">${r.checkedAt || '尚未檢查'}</span>
           <div class="row">
-            <button type="button" class="mini-btn" data-act="checkOne" data-val="${r.id}" ${r.health === 'disabled' ? 'disabled' : ''}>重查</button>
+            <button type="button" class="mini-btn" data-act="checkOne" data-val="${r.id}" ${!canTest(r)||r.health === 'disabled' ? 'disabled' : ''}>重查</button>
             <button type="button" class="mini-btn primary" data-act="enterOverview" data-val="${r.id}" ${r.health !== 'available' ? 'disabled' : ''}>進入工作區</button>
           </div>
         </div>
@@ -1270,6 +2248,7 @@ function renderStickyDetail(r) {
       <div>
         <h2 style="font-size:17px">${esc(r.name)}</h2>
         <small class="mono" style="color:var(--muted);display:block;margin-top:2px" title="${esc(r.url)}">${esc(r.url)}</small>
+        ${app.mode==='managed'?ownershipCard(r):''}
       </div>
       <div class="mini-grid-3">
         <div><span>Agno 版本</span><b>${ok ? r.version : '—'}</b></div>
@@ -1294,7 +2273,7 @@ function renderStickyDetail(r) {
         <button type="button" class="btn primary" data-act="enterOverview" data-val="${r.id}" ${!ok ? 'disabled' : ''}>
           <span>切換並進入 Overview</span>${ico('arrow', 'sm')}
         </button>
-        <button type="button" class="btn" data-act="checkOne" data-val="${r.id}" ${r.health === 'disabled' ? 'disabled' : ''}>
+        <button type="button" class="btn" data-act="checkOne" data-val="${r.id}" ${!canTest(r)||r.health === 'disabled' ? 'disabled' : ''}>
           ${ico('refresh', 'sm')}<span>單台三段重查</span>
         </button>
       </div>
@@ -1377,15 +2356,15 @@ function renderWorkspaceView() {
       <section class="panel overflow-hide">
         <div class="panel-head"><h2 style="font-size:14px">${esc(VIEW_LABELS[app.view])} · 註冊 Agents（${esc(act.name)}）</h2><span class="mono" style="font-size:11px;color:var(--muted)">${act.model}</span></div>
         <div class="table-wrap"><table class="data-tbl">
-          <thead><tr><th>Agent ID</th><th>Model</th><th>Team</th></tr></thead>
-          <tbody>${act.agents.map((a) => `<tr><td class="mono"><b>${esc(a)}</b></td><td class="mono">${esc(act.model)}</td><td>${esc(act.team)}</td></tr>`).join('')}</tbody>
+          <thead><tr><th>Agent ID</th><th>Model</th><th>所屬租戶</th></tr></thead>
+          <tbody>${act.agents.map((a) => `<tr><td class="mono"><b>${esc(a)}</b></td><td class="mono">${esc(act.model)}</td><td>${esc(act.tenant)}</td></tr>`).join('')}</tbody>
         </table></div>
       </section>
       <section class="panel overflow-hide">
         <div class="panel-head"><h2 style="font-size:14px">註冊 Workflows（${esc(act.name)}）</h2><span class="mono" style="font-size:11px;color:var(--muted)">DB: ${esc(act.db)}</span></div>
         <div class="table-wrap"><table class="data-tbl">
           <thead><tr><th>Workflow ID</th><th>近 24h 失敗</th><th>操作</th></tr></thead>
-          <tbody>${act.workflows.map((w, i) => `<tr><td class="mono"><b>${esc(w)}</b></td><td class="mono">${i === 0 ? act.failedRuns24h : 0}</td><td><button type="button" class="mini-btn" data-act="simRun" data-val="${esc(w)}">模擬執行</button></td></tr>`).join('')}</tbody>
+          <tbody>${act.workflows.map((w, i) => `<tr><td class="mono"><b>${esc(w)}</b></td><td class="mono">${i === 0 ? act.failedRuns24h : 0}</td><td><button type="button" class="mini-btn" data-act="simRun" ${canRunHost(act)?'':'disabled'} data-val="${esc(w)}">模擬執行</button></td></tr>`).join('')}</tbody>
         </table></div>
       </section>
     </div>
@@ -1393,18 +2372,45 @@ function renderWorkspaceView() {
 }
 
 function render() {
+  if(app.mode==='managed'){
+    for(const r of app.runtimes){
+      r.original??={agents:r.agents,workflows:r.workflows};
+      const services=hosted(r);
+      r.agents=[...r.original.agents,...services.filter(row=>row[2]==='Agent').map(row=>row[1])];
+      r.workflows=[...r.original.workflows,...services.filter(row=>row[2]==='Workflow').map(row=>row[1])];
+    }
+  }
+  if(app.mode==='managed'){
+    if(!tenantChoices().length){
+      app.org='';app.popOpen=false;
+      renderShell();$('#shared').hidden=true;$('#shared').replaceChildren();$('#appView').hidden=false;
+      $('#appView').innerHTML='<div class="panel panel-body">目前沒有租戶權限。請聯絡租戶管理員加入成員。</div>';return;
+    }
+    if(!tenantChoices().includes(scenario.tenant))scenario=newScenario();
+    if(!hasEnvironment(scenario.tenant,scenario.env))scenario.env='UAT';
+    if(['access','services'].includes(app.controlTab)&&!isPlatform()||app.controlTab==='audit'&&!mayManage())app.controlTab='fleet';
+  }
+  const tenantPage=app.mode==='managed'&&app.view==='control'&&app.controlTab==='hybrid';
+  const workspace=app.mode==='managed'&&!app.singleHost&&['chat','workflows','agents','runs'].includes(app.view);
+  const directory=tenantPage&&scenario.pane==='catalog';
+  $('.agent-ui-shell').classList.toggle('using-shared',workspace||tenantPage);
+  $('#appView').hidden=workspace;
+  $('#shared').hidden=!(workspace||directory);
   renderShell();
-  $('#appView').innerHTML = app.view === 'control' ? renderControlPlane() : renderWorkspaceView();
+  if(workspace){$('#appView').replaceChildren();sharedWorkspace.draw();return}
+  const entry=app.mode==='managed'&&(app.singleHost||app.view==='overview')?sharedWorkspace.entry():'';
+  $('#appView').innerHTML = app.view === 'control' ? renderControlPlane() : entry+renderWorkspaceView();
+  if(directory)sharedWorkspace.draw();else $('#shared').replaceChildren();
 }
 
 function openScenarioDialog() {
   showDialog('原型情境切換（比對不同規模與角色）', `
     <div class="note-box">本原型完全對齊實際運行中的 <b>Agent UI（深色側欄 + 頂部工具列 + Control Plane 分頁）</b>，內建多組假資料方便比對多台 AgentOS 變化。</div>
-    <div class="dlg-line"><div><b>Managed · 48 台壓力規模</b><br><small style="color:var(--muted)">跨 5 團隊、3 環境，體驗分頁、異常置頂、折疊分組與搜尋切換器</small></div><button type="button" class="btn primary" data-act="preset" data-val="mgd48">載入 48 台</button></div>
+    <div class="dlg-line"><div><b>Managed · 48 台壓力規模</b><br><small style="color:var(--muted)">跨 3 租戶、3 環境，體驗分頁、異常置頂、折疊分組與搜尋切換器</small></div><button type="button" class="btn primary" data-act="preset" data-val="mgd48">載入 48 台</button></div>
     <div class="dlg-line"><div><b>Managed · 28 台標準規模（預設）</b><br><small style="color:var(--muted)">混合離線、錯誤、上游 401、缺憑證與 Queue 未啟用</small></div><button type="button" class="btn" data-act="preset" data-val="mgd28">載入 28 台</button></div>
     <div class="dlg-line"><div><b>Direct · 24 台個人直連模式</b><br><small style="color:var(--muted)">體驗 Direct 模式開頁零請求、手動 4 並行批次檢查與分頁</small></div><button type="button" class="btn" data-act="preset" data-val="dir24">載入 Direct 24 台</button></div>
     <div class="dlg-line"><div><b>Managed · 4 台精簡對照</b><br><small style="color:var(--muted)">對比少台數與多台數的畫面密度差異</small></div><button type="button" class="btn" data-act="preset" data-val="mgd4">載入 4 台</button></div>
-    <div class="dlg-line"><div><b>切換 Managed 登入角色（驗證 RBAC 過濾）</b><br><small style="color:var(--muted)">目前：${esc(currentUser().label)}</small></div>
+    <div class="dlg-line"><div><b>切換 Managed 登入角色（驗證 RBAC 過濾）</b><br><small style="color:var(--muted)">目前：${esc(actorLabel(currentUser()))}</small></div>
       <div class="row wrap">${USERS.map((u, i) => `<button type="button" class="mini-btn ${app.userIdx === i ? 'active' : ''}" data-act="setUser" data-val="${i}">${esc(u.name)}</button>`).join('')}</div>
     </div>
   `);
@@ -1421,6 +2427,61 @@ document.addEventListener('click', (e) => {
   if (btn.id === 'dlgClose') { $('#dlg').close(); return; }
 
   const act = btn.dataset.act, val = btn.dataset.val;
+  if(act==='askLogout'){
+    showDialog('確定要登出嗎？',`<p>將登出 ${esc(viewer())}。尚未儲存的變更會遺失。</p>
+      <div class="row wrap" style="justify-content:flex-end;margin-top:20px">
+        <button type="button" class="btn" data-act="cancelLogout">取消</button>
+        <button type="button" class="btn primary" data-act="confirmLogout">確認登出</button>
+      </div>`);
+    $('[data-act="cancelLogout"]').focus();return;
+  }
+  if(act==='cancelLogout'){$('#dlg').close();return}
+  if(act==='confirmLogout'){
+    stopBatch(false);app.autoRefresh=false;$('#dlg').close();
+    location.replace(new URL('?signedOut=1',location.href).href);
+    return;
+  }
+  if (act.startsWith('cfg') && app.mode==='managed' && (app.controlTab==='hybrid'||!$('#shared').hidden)) {handleConfig(act.slice(3),val);return;}
+  if (act.startsWith('hy') && app.mode==='managed' && app.controlTab==='hybrid') {
+    if (act==='hyPane') {scenario.pane=val;if(val==='changes'&&inbox().length)centerTab='review';}
+    if (act==='hyFind' && mayManage()){
+      showDialog('新增授權 · 選擇共用能力',`<div class="hy-change"><b>${scenario.tenant} / ${scenario.env}</b>
+        <input type="search" class="field-input" id="cfgSearch" aria-label="搜尋可申請的共用能力" placeholder="搜尋能力、類別或類型"><div id="cfgOptions"></div></div>`);
+      renderCandidates();$('#cfgSearch').focus();return;
+    }
+    if (['hyTenant','hyEnv','hySize'].includes(act)) {
+      const unit=act==='hyTenant' && (isPlatform()?initialUnits:tenantChoices()).includes(val)?val:scenario.tenant;
+      const env=act==='hyEnv' && ['UAT','PROD'].includes(val)?val:scenario.env;
+      scenario={...newScenario(unit,env),pane:scenario.pane,mode:scenario.mode,outgoing:scenario.outgoing,large:act==='hySize'?val==='large':scenario.large};
+    }
+    if(act==='hyDirection')return showSharing(scenario.tenant,scenario.env,val==='out');
+    if(act==='hyPivot'&&selectedRelation){
+      const r=selectedRelation;
+      return showSharing(scenario.outgoing?r.unit:r.owner,scenario.env,!scenario.outgoing,r.title,r.unit);
+    }
+    if (act==='hyStatus') Object.assign(scenario,{status:val,page:0,selected:null});
+    if (act==='hyMode') scenario.mode=val;
+    if (act==='hyPage') {scenario.page=Number(val);scenario.selected=null;}
+    if (act==='hySelect') scenario.selected=Number(val);
+    if (act==='hyReset') Object.assign(scenario,{page:0,q:'',status:'',category:'全部',selected:null});
+    if (act==='hyStep') scenario.step=Number(val);
+    if (act==='hyTimeout') {
+      scenario.timeout=!scenario.timeout;
+      scenario.resolved=!scenario.timeout;
+    }
+    render();
+    if (act==='hySelect' && $('.hy-actions').getBoundingClientRect().top<0){
+      $('.hy-actions').scrollIntoView({block:'center'});
+      $('.hy-actions button')?.focus({preventScroll:true});
+    } else if (act==='hyPivot') {
+      const picked=$('[data-act="hySelect"][aria-pressed="true"]');
+      picked?.focus({preventScroll:true});
+      $('.rel')?.scrollIntoView({block:'start'});
+    } else if (act==='hyPage') {
+      $('[data-act="hySelect"]')?.focus({preventScroll:true});
+    } else document.querySelectorAll('[data-act="'+act+'"]').forEach(el=>{if(el.dataset.val===val) el.focus({preventScroll:true});});
+    return;
+  }
   if (act === 'togglePop') {
     const anchor = btn.dataset.anchor || 'tbSwitcherBtn';
     app.popOpen = app.popOpen && app.popAnchor === anchor ? false : true;
@@ -1433,19 +2494,30 @@ document.addEventListener('click', (e) => {
   if (act === 'pin') { togglePin(val); return; }
   if (act === 'switchRt') { switchActiveRuntime(val); return; }
   if (act === 'enterOverview') { switchActiveRuntime(val, 'overview'); return; }
+  if(act==='fleetGrant'){
+    const r=visibleRuntimes().find(item=>item.id===val);
+    if(r)showSharing(r.tenant,r.env,true,btn.dataset.service);
+    return;
+  }
   if (act === 'selectRt') { app.selectedId = val; render(); return; }
-  if (act === 'nav') { app.view = val; app.popOpen = false; render(); return; }
+  if(act==='sharedOpen'){sharedWorkspace.open(val);return}
+  if (act === 'nav') {
+    app.singleHost=false;
+    if(app.mode==='managed'&&['chat','agents','workflows','runs'].includes(val))return sharedWorkspace.open(val);
+    app.view=val;app.popOpen=false;$('#contentScroll').scrollTop=0;render();return;
+  }
   if (act === 'navControl') { app.view = 'control'; app.controlTab = 'fleet'; app.popOpen = false; render(); return; }
-  if (act === 'cpTab') { app.controlTab = val; render(); return; }
+  if (act === 'cpTab') { app.controlTab = val;if(val==='hybrid')scenario.pane='catalog';render();$('#contentScroll').scrollTop=0;return; }
   if (act === 'fltView') { app.fltView = val; render(); return; }
   if (act === 'groupBy') { app.groupBy = val; app.page = 1; render(); return; }
   if (act === 'pagePrev') { app.page = Math.max(1, app.page - 1); render(); return; }
   if (act === 'pageNext') { app.page += 1; render(); return; }
-  if (act === 'clearFilters') { app.q = ''; app.env = ''; app.team = ''; app.health = ''; app.page = 1; render(); return; }
+  if (act === 'clearFilters') { app.q = ''; app.env = ''; app.org=''; app.health = ''; app.page = 1; render(); return; }
   if (act === 'startBatch') { startBatch(); return; }
   if (act === 'stopBatch') { stopBatch(true); render(); return; }
   if (act === 'toggleAuto') { toggleAuto(); return; }
   if (act === 'checkOne') {
+    if(!visibleRuntimes().some(r=>r.id===val&&canTest(r)))return;
     const r = app.runtimes.find((x) => x.id === val);
     if (r) {
       r.checkedAt = new Date().toLocaleTimeString('zh-TW', { hour12: false });
@@ -1456,25 +2528,29 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
-  if (act === 'simRun') { showToast(`已針對 ${activeRuntime()?.name} 模擬送出 ${val}`); return; }
+  if (act === 'simRun') { if(!canRunHost(activeRuntime()))return;showToast(`已針對 ${activeRuntime()?.name} 模擬送出 ${val}`); return; }
   if (act === 'searchHint') { showToast('Global Search（Ctrl+K）會搜尋目前作用中 AgentOS 的元件與檢視'); return; }
   if (act === 'viewsHint') { showToast('My views 會列出已儲存的 Runs / Observe 篩選檢視'); return; }
   if (act === 'openScenario') { openScenarioDialog(); return; }
   if (act === 'setUser') {
-    app.userIdx = Number(val); app.page = 1; app.team = '';
+    stopBatch(false);app.popOpen=false;app.autoRefresh=false;
+    app.userIdx = Number(val); app.page = 1; app.org='';
+    scenario = newScenario();
     const vis = visibleRuntimes();
     if (vis.length) { app.activeId = vis[0].id; app.selectedId = vis[0].id; }
     $('#dlg').close();
-    showToast(`已切換身分：${currentUser().label}`);
+    showToast(`已切換身分：${actorLabel(currentUser())}`);
     render(); return;
   }
   if (act === 'preset') {
+    scenario = newScenario();
     stopBatch(false);
+    if(app.groupBy==='tenant'&&val==='dir24')app.groupBy='none';
     if (val === 'mgd48') { app.mode = 'managed'; app.runtimes = buildFleetData(48, 'managed'); }
     else if (val === 'mgd28') { app.mode = 'managed'; app.runtimes = buildFleetData(28, 'managed'); }
     else if (val === 'mgd4') { app.mode = 'managed'; app.runtimes = buildFleetData(4, 'managed'); }
     else if (val === 'dir24') { app.mode = 'direct'; app.runtimes = buildFleetData(24, 'direct'); }
-    app.view = 'control'; app.controlTab = 'fleet'; app.page = 1; app.q = ''; app.env = ''; app.team = ''; app.health = '';
+    app.view = 'control'; app.controlTab = 'fleet'; app.page = 1; app.q = ''; app.env = ''; app.org=''; app.health = '';
     app.activeId = app.runtimes[0]?.id || ''; app.selectedId = app.runtimes[1]?.id || app.activeId;
     app.pinnedIds = app.runtimes.slice(0, 3).map((x) => x.id);
     $('#dlg').close();
@@ -1483,7 +2559,26 @@ document.addEventListener('click', (e) => {
   }
 });
 
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='hyJump')return;
+  e.preventDefault();
+  scenario.page=e.target.querySelector('input').valueAsNumber-1;
+  scenario.selected=null;
+  render();
+  $('[data-act="hySelect"]')?.focus();
+});
+function filterRelations(el) {
+  const key={hySearch:'q',hyCategory:'category'}[el.id];
+  const pos=el.selectionStart;
+  Object.assign(scenario,{[key]:el.value,page:0,selected:null});
+  render();
+  const field=$('#'+el.id);
+  field.focus({preventScroll:true});
+  if (pos!=null) field.setSelectionRange(pos,pos);
+}
 document.addEventListener('input', (e) => {
+  if(e.target.id==='cfgSearch'){renderCandidates(e.target.value);return;}
+  if (e.target.id==='hySearch' && !e.isComposing) {filterRelations(e.target);return;}
   if (e.target.id === 'popSearchInp') {
     app.popQ = e.target.value; renderPopover();
     const inp = $('#popSearchInp'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
@@ -1494,9 +2589,18 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  if(e.target.id==='hyActor'){
+    stopBatch(false);app.autoRefresh=false;app.userIdx=Number(e.target.value);scenario={...newScenario(),pane:scenario.pane};app.page=1;app.org='';
+    const vis=visibleRuntimes();
+    app.activeId=app.selectedId=vis[0]?.id||'';
+    render();$('#hyActor')?.focus({preventScroll:true});return;
+  }
+  if(e.target.matches('#cfgForm select[name=role]'))updateRoleHint();
+  if (e.target.id==='hyCategory') {filterRelations(e.target);return;}
   const id = e.target.id, v = e.target.value;
   if (id === 'fltEnv') { app.env = v; app.page = 1; render(); }
-  else if (id === 'fltTeam') { app.team = v; app.page = 1; render(); }
+  else if (id === 'fltOrg') { app.org=v;app.page=1;render(); }
+
   else if (id === 'fltHealth') { app.health = v; app.page = 1; render(); }
   else if (id === 'fltSort') { app.sortBy = v; app.page = 1; render(); }
   else if (id === 'fltPageSize') { app.pageSize = Number(v); app.page = 1; render(); }
@@ -1510,7 +2614,264 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Shared UAT workspace uses the same identity, requests and revisions as Control Plane.
+const sharedWorkspace=(()=>{
+const root=$('#shared');
+
+const catalog=[
+ ['impact.v1','Impact Analysis','Workflow','Knowledge','找出這次變更會影響的程式與流程，並列出建議測試。','執行影響分析','#245bd1','#e5efff'],
+ ['security.v1','Security Assessment','Workflow','Security','檢查變更涉及的資料存取與風險。','執行安全檢查','#077762','#ddf6eb'],
+ ['incident.v1','Incident Investigation','Workflow','Operations','分析這次變更可能造成的異常。','開始調查','#89426a','#fdeaf5'],
+ ['regression.v1','Regression Test','Workflow','Testing','在交付流程中驗證變更是否影響既有功能。','開始回歸測試','#8650b3','#f2eaff'],
+ ['quality.v1','Answer Quality','Agent','Evaluation','檢查變更說明是否包含受影響的功能與驗收條件。','評估變更說明','#a46513','#fff1d7']
+].map(([id,name,type,service,desc,action,hue,wash])=>({id,name,type,service,desc,action,hue,wash}));
+const units=[
+ {name:'支付開發課',repo:'payment-api',changes:[['PR #128 · 調整退款金額進位規則','RefundService','退款對帳','小數點後第三位為 5 的部分退款'],['PR #132 · 調整付款重試次數','PaymentRetry','扣款通知','逾時後重送仍只扣款一次']],runs:[]},
+ {name:'保險系統部',repo:'claims-api',changes:[['PR #42 · 調整理賠上限','ClaimLimit','理賠核算','申請金額恰好等於上限'],['PR #46 · 新增保單續約提醒','RenewalNotice','續約通知','已續約保單不重複通知']],runs:[]},
+ {name:platformUnit,repo:'knowledge-api',changes:[['PR #17 · 更新索引','Indexer','索引更新','重建索引']],runs:[]}
+];
+let filter='all';
+let unit=units[0],cap,change=0,flow=false,request=false,result=null,query='',owner='',scope='',detail=null;
+const locals=units.map((u,i)=>[
+ {id:'local.agent',local:true,name:i?'保單規則檢查':'支付介接檢查',type:'Agent',service:'Development',desc:'針對選定的程式變更，詢問介接風險與測試建議。',hue:'#12675b',wash:'#ddf6eb'},
+ {id:'local.delivery',local:true,name:'Software Delivery',type:'Workflow',service:'Development',desc:'依序完成本單位檢查、影響分析、回歸測試與安全檢查。',action:'執行交付流程',hue:'#12675b',wash:'#ddf6eb'}
+]);
+locals[2]=catalog.map(c=>({...c,local:true}));
+locals.forEach((list,i)=>{
+ list.push({id:'local.check',local:true,name:privateNames[i],type:'Agent',service:'Development',desc:'檢查本單位的變更內容與驗收條件。',hue:'#12675b',wash:'#ddf6eb'});
+});
+locals[2].push({id:'local.index',local:true,name:'Knowledge Update',type:'Workflow',service:'Knowledge',desc:'更新文件索引。',hue:'#12675b',wash:'#ddf6eb'});
+const offered=c=>c.local&&publisher(c.name,scenario.env)===unit.name;
+const inFilter=(c,k)=>k==='all'||(k==='out'?offered(c):k==='local'?c.local:!c.local);
+const keyOf=c=>bindingKey({unit:unit.name,title:c.name});
+const pendingOf=c=>proposals.find(x=>x.env===scenario.env&&x.key===keyOf(c)&&waiting(x));
+const canUse=()=>scenario.env==='UAT'&&hasEnvironment(scenario.tenant,scenario.env)&&[1,2,3].includes(effectiveRole());
+const status=c=>{
+ if(c.local)return 'allow';
+
+ const base=baselineGrant(unit.name,c.name,scenario.env);
+ if(!hasGrant(unit.name,c.name,scenario.env,base))return pendingOf(c)?'pending':'locked';
+ return directUse(c.name,scenario.env)?'allow':'flow';
+};
+const externalCache=new Map();
+function external([service,name,type,owner]){
+ const known=catalog.find(c=>c.name===name);
+ if(known)return known;
+ if(!externalCache.has(name))externalCache.set(name,{id:'peer.'+name,service,name,type,owner,desc:'以本單位資料進行檢查，結果僅供本單位查看。',action:'執行流程',hue:'#6b48b5',wash:'#efe9fd'});
+ return externalCache.get(name);
+}
+function visibleCatalog(){
+ const local=locals[units.indexOf(unit)];
+ const other=publications(scenario.env).filter(([,name,,owner])=>owner!==unit.name&&publishedTo(name,scenario.env,unit.name)).map(external);
+ return [...local,...other];
+}
+const items=()=>visibleCatalog().filter(c=>app.view==='workflows'?c.type==='Workflow':['chat','agents'].includes(app.view)?c.type==='Agent':true);
+const myRuns=()=>!canUse()?[]:unit.runs.filter(r=>r.by===viewer()&&r.env===scenario.env);
+const source=c=>c.local?'本單位自建':publisher(c.name,scenario.env);
+const allowedUnits=()=>units.filter(u=>tenantChoices().includes(u.name));
+function sync(){
+ unit=allowedUnits().find(u=>u.name===scenario.tenant);
+ if(!unit)return;
+ const key=unit.name+scenario.env+effectiveRole();
+ if(owner!==viewer()||scope!==key){owner=viewer();scope=key;filter='all';query='';change=0;detail=null;resetSelection()}
+ if(!items().includes(cap)){cap=items()[0];resetSelection()}
+}
+const labels={allow:'可使用',flow:'限指定流程',locked:'未授權',pending:'待審核'};
+const logo=c=>`<span class="p2-logo" style="--hue:${c.hue};--wash:${c.wash}">${ico(c.type==='Agent'?'bot':'workflow')}</span>`;
+const badge=c=>`<span class="p2-status ${status(c)==='allow'?'':status(c)==='locked'?'locked':'limited'}">${status(c)==='allow'&&!canUse()?'單位可用':labels[status(c)]}</span>`;
+const tab=(key,label,on)=>`<button data-p2="${key}" aria-pressed="${on}">${label}</button>`;
+const options=(list,selected)=>list.map((v,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(v)}</option>`).join('');
+const find=`<label class="p2-find">${ico('search')}<input id="p2-query" type="search" placeholder="搜尋名稱、提供單位或用途" aria-label="搜尋能力"></label>`;
+function choices(){
+ const list=items().filter(c=>app.view!=='control'||inFilter(c,filter)).filter(c=>[c.name,c.type,c.service,c.desc,source(c)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ if(!list.length)return '<div class="panel-body">沒有符合的項目，請換個關鍵字。</div>';
+ if(app.view==='control')return list.map(c=>{
+  const out=offered(c),users=out?consumersOf(c.name,scenario.env,unit.name):[];
+  const launch=canUse()&&status(c)==='allow';
+  const action=launch?(c.type==='Agent'?'開始對話':'開啟流程'):c.local?'查看詳情':!canUse()?'查看授權':({pending:'查看進度',locked:'申請使用',flow:'查看流程'})[status(c)];
+  return `<div class="catalog-item"><div class="p2-inline">${logo(c)}<div><b>${c.name}</b><small>${c.type} · ${c.service}</small></div></div><div>${source(c)}</div>${out&&!canUse()?`<small>已發布 · ${users.length} 個單位</small>`:out?`<button class="p2-link" data-p2="out" data-id="${c.id}">已發布 · ${users.length} 個單位 →</button>`:c.local?'<small>內部使用</small>':badge(c)}<button class="btn" data-p2="${out&&!canUse()?'out':'go'}" data-id="${c.id}">${out&&!canUse()?'查看授權':action} ${ico('arrow','sm')}</button></div>`;
+ }).join('');
+ return [true,false].map(local=>{
+  const rows=list.filter(c=>!!c.local===local);
+  return rows.length?`<h3>${local?'本單位':'共用'} · ${rows.length}</h3>`+rows.map(c=>`<button class="p2-choice" aria-pressed="${c===cap}" data-p2="select" data-id="${c.id}">${logo(c)}<span><b>${c.name}</b><small>${source(c)} · ${labels[status(c)]}</small></span></button>`).join(''):'';
+ }).join('');
+}
+const demo=`<button class="btn primary" data-p2="demo">以 Cletus 體驗多租戶</button>`;
+function directory(){
+ if(!unit)return '<div class="panel panel-body">新租戶尚未建立能力。</div>';
+ return `<div class="p2-card"><div class="catalog-head"><div><h2>能力目錄</h2><small>${unit.name} · 「對外提供」列出已發布的自建能力。</small></div>${find}</div>
+ <div class="catalog-head" style="padding-top:0"><div class="row wrap">${[['all','全部'],['local','本單位自建'],['out','對外提供'],['in','來自其他單位']].map(([k,label])=>`<button class="mini-btn ${filter===k?'active':''}" aria-pressed="${filter===k}" data-p2="filter" data-id="${k}">${label} ${items().filter(c=>inFilter(c,k)).length}</button>`).join('')}</div>
+ ${mayManage()&&privateComponents(unit.name,scenario.env).length?buttons('Publish','＋ 發布能力','primary'):''}</div>
+ ${!canUse()?`<div class="p2-row panel-body" style="background:var(--surface-alt)"><small>${scenario.env!=='UAT'?'PROD 僅預覽授權，請切換至 UAT 試用。':isPlatform()?'平台管理權不含執行權。':'目前身分可檢視目錄。'}</small>${scenario.env==='UAT'&&isPlatform()&&unit.name!==platformUnit?demo:''}</div>`:''}
+ <div id="p2-list">${choices()}</div></div>`;
+}
+function access(){
+ const pending=status(cap)==='pending';
+ return `<div class="p2-output"><b>${pending?'已送出申請，尚未生效':unit.name+' 尚未取得使用權'}</b>
+ <div>${unit.name} → ${cap.name} · UAT</div>
+ <small>核准後，本單位有執行權的成員${directUse(cap.name,scenario.env)?'可直接使用或從流程呼叫':'只能從指定流程呼叫'}。授權只涵蓋這一項能力。</small></div>
+ ${pending?`<div class="p2-row"><small>等待 ${unit.name} 與 ${source(cap)} 核准</small>${visibleRequests().includes(pendingOf(cap))?ticketButton(pendingOf(cap)):''}</div>`:
+ request?`<form id="p2-request"><label>申請理由<textarea required maxlength="300" placeholder="例如，交付前需要檢查變更影響"></textarea></label><div class="p2-row"><button type="button" class="btn" data-p2="cancel">取消</button><button class="btn primary">送出申請</button></div></form>`:
+ '<div><button class="btn primary" data-p2="request">申請使用</button></div>'}`;
+}
+const flowName=()=>cap.id==='incident.v1'?'事件調查':'Software Delivery';
+const steps=['impact.v1','regression.v1','security.v1'].map(id=>catalog.find(c=>c.id===id));
+function missingStep(){
+ if(cap.id!=='local.delivery'&&!(flowName()==='Software Delivery'&&(flow||status(cap)==='flow')))return;
+ return steps.find(c=>!visibleCatalog().includes(c)||!['allow','flow'].includes(status(c)));
+}
+function output(r){
+ return `<section class="p2-output" role="status"><div class="p2-row"><b>${r.message?'對話':r.flow?'交付報告':'執行結果'} · ${r.cap.name}</b><span class="p2-status">模擬完成</span></div><small>${unit.name} · ${unit.changes[r.change][0]}</small>${r.message?`<div class="p2-chat">${esc(r.message)}</div>`:''}<ol>${r.lines.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${app.view==='runs'?'':'<div><button class="p2-link" data-p2="runs">查看執行紀錄 →</button></div>'}</section>`;
+}
+function execution(){
+ const restricted=status(cap)==='flow',via=restricted||flow;
+ const input=`<label>程式變更 · ${unit.repo}<select id="p2-change">${options(unit.changes.map(c=>c[0]),change)}</select></label>`;
+ const data=`<div class="p2-scope">${ico('db')}<span>只使用<b> ${unit.name} </b>的資料，結果存回本單位。</span></div>`;
+ if(cap.type==='Agent')return app.view==='agents'?'<div><button class="btn primary" data-p2="chat">開始對話 →</button></div>':
+ `${input}${data}${result?output(result):''}<form id="p2-chat" style="display:grid;gap:12px"><label>傳送給 ${cap.name}<textarea required maxlength="600" placeholder="輸入想詢問的問題">${result?'':'這次修改應該補哪些測試？'}</textarea></label><div class="p2-row"><small>原型使用預設回覆</small><button class="btn primary">傳送 ${ico('arrow')}</button></div></form>`;
+ const delivery=cap.id==='local.delivery';
+ const missing=missingStep();
+ return `${delivery?`<div class="p2-output"><b>交付步驟</b>${steps.map((c,i)=>`<div class="p2-row"><span>${i+1}. ${c.name}</span>${badge(c)}</div>`).join('')}</div>`:restricted?`<div>僅限 <b>${flowName()}</b> 的「${cap.name}」步驟呼叫，無法單獨執行。</div>`:
+ `<div class="p2-row"><h3>使用方式</h3><div class="p2-tabs">${tab('direct','直接執行',!flow)}${tab('flow','從我的流程呼叫',flow)}</div></div>`}
+ ${via?`<div class="p2-output"><b>${unit.name} 的 ${flowName()}</b><div class="p2-path"><span>讀取變更</span>${ico('arrow')}<span>${cap.name}</span>${ico('arrow')}<span>產生交付報告</span></div></div>`:''}
+ ${missing?`<div class="note-box warn">${missing.name} 尚未取得使用權。<button class="p2-link" data-p2="select" data-id="${missing.id}">查看授權進度 →</button></div>`:
+ `${input}${data}<div class="p2-row"><small>${cap.name} · v1 · UAT</small><button class="btn primary" data-p2="run">${via?'執行 '+flowName():cap.action} ${ico('arrow')}</button></div>${result?output(result):''}`}`;
+}
+function run(message=""){
+ if(!canUse()||missingStep()||!visibleCatalog().includes(cap)||!['allow','flow'].includes(status(cap)))return;
+ const [,file,area,test]=unit.changes[change];
+ const lines={
+ 'local.agent':[`請先檢查 ${file}.ts 的輸入條件與${area}的規則。`,`建議測試「${test}」。`],
+ 'local.delivery':[`完成 ${file}.ts 的影響分析。`,`${area}回歸測試通過，安全檢查完成。`],
+ 'impact.v1':[`${file}.ts 的變更會影響${area}。`,`建議補測「${test}」。`],
+ 'security.v1':[`請確認 ${file}.ts 的資料存取權限。`,`檢查${area}是否保留稽核紀錄。`],
+ 'incident.v1':[`優先檢查 ${file}.ts 的錯誤紀錄。`,`比對${area}在部署前後的失敗率。`],
+ 'regression.v1':[`${area}回歸測試通過。`,`已驗證「${test}」。`],
+ 'quality.v1':[`變更標題已說明目的，尚缺${area}的驗收條件。`,`建議加上案例「${test}」。`]
+ }[cap.id]||[`已檢查 ${file}.ts 的變更。`,`建議驗證「${test}」。`];
+ result={message,env:scenario.env,by:viewer(),workflow:flowName(),cap,change,flow:flow||status(cap)==='flow',lines,time:new Date().toLocaleTimeString('zh-TW')};
+ unit.runs.unshift(result);
+}
+function runList(){
+ const runs=myRuns();
+ return `<div class="p2-card p2-log"><h3>我的執行紀錄 · ${runs.length}</h3><small>本單位自建與共用的 Agent 對話、Workflow 執行結果</small>
+ ${runs.map((r,i)=>`<div class="p2-row"><div><b>${r.cap.name} · ${unit.changes[r.change][0]}</b><small>${r.time} · ${source(r.cap)} · ${r.message?'對話':r.flow?r.workflow:'直接執行'} · 模擬完成</small></div><button class="btn" data-p2="open" data-id="${i}">${detail===r?'收合':'查看結果'}</button></div>${detail===r?output(r):''}`).join('')||'<div class="p2-row">這個單位還沒有執行紀錄。<button class="btn" data-p2="catalog">瀏覽能力目錄</button></div>'}</div>`;
+}
+function workspace(){
+ const s=status(cap),list=items();
+ const body=!canUse()?`<div class="p2-output">${scenario.env!=='UAT'?'此原型僅提供 UAT 試用。':isPlatform()?'平台管理權不包含執行權。':'你在此租戶是 Viewer，僅能查看能力摘要。'}<div>${scenario.env!=='UAT'?'<button class="btn" data-p2="uat">切換至 UAT</button>':!isPlatform()||unit.name===platformUnit?'':demo}</div></div>`:s==='allow'||s==='flow'?execution():access();
+ return `<div class="p2-grid"><aside class="p2-rail p2-card">${find}<div id="p2-list">${choices()}</div></aside>
+ <label class="p2-mobile p2-card">選擇 ${cap.type}<select id="p2-cap">${options(list.map(c=>c.name+' · '+source(c)+' · '+labels[status(c)]),list.indexOf(cap))}</select></label>
+ <article class="p2-card"><div class="p2-title"><div class="p2-row"><div class="p2-inline">${logo(cap)}<div><h2>${cap.name}</h2><small>${cap.type} · ${source(cap)} · ${cap.service}</small></div></div>${badge(cap)}</div><p>${cap.desc}</p></div>
+ <div class="p2-body">${body}${cap.local?'':'<div><button class="p2-link" data-p2="manage">查看授權關係 →</button></div>'}</div></article></div>`;
+}
+function draw(){
+ if(app.view!=='control'&&!orgs.includes(scenario.tenant))scenario=newScenario(allowedUnits()[0].name,scenario.env);
+ sync();
+ const allowed=allowedUnits();
+ root.innerHTML=app.view==='control'?directory():`<div class="panel p2-context p2-row"><div class="p2-inline">${allowed.length>1?`<label for="p2-unit">我的單位</label><select id="p2-unit">${options(allowed.map(u=>u.name),allowed.indexOf(unit))}</select>`:`<b>${esc(unit.name)}</b>`}<span class="user-pill">${roleText()}</span><span class="env-badge env-${scenario.env}">${scenario.env}</span></div>
+ <div class="p2-inline"><button class="mini-btn" data-p2="catalog">${ico('layers','sm')} 能力目錄</button><button class="mini-btn" data-p2="host">單機檢視</button></div></div>
+ ${app.view==='runs'?runList():workspace()}
+ <footer class="p2-foot p2-row"><span>互動原型 · 資料、執行與審核皆為模擬，重新整理即重設。</span><button class="p2-link" data-p2="changes">變更中心 →</button></footer>`;
+ if($('#p2-query'))$('#p2-query').value=query;
+}
+function resetSelection(){flow=request=false;result=null}
+root.oninput=e=>{
+ if(e.target.id==='p2-query'){query=e.target.value;$('#p2-list').innerHTML=choices()}
+ if(e.target.tagName==='TEXTAREA')e.target.setCustomValidity(e.target.value.trim()?'':'請填寫內容');
+};
+root.onchange=e=>{
+ const i=Number(e.target.value);
+ if(e.target.id==='p2-unit'){scenario=newScenario(allowedUnits()[i].name,scenario.env);query='';resetSelection();render();return}
+ else if(e.target.id==='p2-cap'){cap=items()[i];resetSelection()}
+ else if(e.target.id==='p2-change'){change=i;result=null}
+ else return;
+ draw();
+};
+root.onsubmit=e=>{
+ e.preventDefault();
+ if(!canUse())return;
+ const reason=e.target.querySelector('textarea').value.trim();
+ if(!reason)return;
+ if(e.target.id==='p2-chat'){run(reason);draw();root.querySelector('[role="status"]')?.scrollIntoView({block:'nearest'});return}
+ if(status(cap)!=='locked')return;
+ const ticket=submitTicket({key:keyOf(cap),op:'Subscribe',label:'申請使用',tenant:unit.name,unit:unit.name,env:'UAT',target:cap.name,before:'未授權',after:unit.name+' → '+cap.name+' · '+(directUse(cap.name,scenario.env)?'直接或流程呼叫':'限指定流程'),reason,quota:5,seconds:30});
+ request=false;draw();showTicket(ticket);
+};
+root.onclick=e=>{
+ const btn=e.target.closest('[data-p2]');if(!btn)return;
+ const {p2,id}=btn.dataset;
+ switch(p2){
+ case 'select':cap=items().find(c=>c.id===id)||cap;resetSelection();break;
+ case 'filter':filter=id;break;
+ case 'out':return showSharing(unit.name,scenario.env,true,items().find(c=>c.id===id).name);
+ case 'go':{
+  const c=items().find(c=>c.id===id);
+  if(!canUse()&&!c.local){cap=c;return open('manage')}
+  open(c.type==='Workflow'?'workflows':'chat',c);
+  if(canUse()&&status(c)==='locked'){request=true;draw();root.querySelector('textarea')?.focus()}
+  return;
+ }
+ case 'direct':case 'flow':flow=p2==='flow';result=null;break;
+ case 'run':run();break;
+ case 'open':detail=detail===myRuns()[id]?null:myRuns()[id];break;
+ case 'request':case 'cancel':request=p2==='request';break;
+ case 'chat':return open('chat',cap);
+ case 'demo':{
+  const view=app.view==='control'?'catalog':app.view;
+  app.userIdx=2;scenario=newScenario(unit.name);app.org='';app.page=1;
+  app.activeId=app.selectedId=activeRuntime()?.id;
+  return open(view,cap);
+ }
+ case 'uat':scenario=newScenario(unit.name);break;
+ default:return open(p2);
+ }
+ draw();
+ if(p2==='request')root.querySelector('textarea').focus();
+ if(p2==='run'||p2==='open')root.querySelector('[role="status"]')?.scrollIntoView({block:'nearest'});
+};
+function open(mode,selected){
+ if(app.mode!=='managed')return;
+ filter='all';
+ app.singleHost=mode==='host';app.popOpen=false;query='';detail=null;resetSelection();
+ if(mode==='host'){
+   const host=visibleRuntimes().find(r=>r.tenant===scenario.tenant&&r.env===scenario.env);
+   if(!host){app.singleHost=false;showToast('本租戶與環境沒有可查看的主機');return}
+   app.activeId=host.id;
+ }
+ if(['manage','catalog','changes'].includes(mode)){
+  app.view='control';app.controlTab='hybrid';
+  scenario={...newScenario(scenario.tenant,scenario.env),pane:mode==='manage'?'access':mode,q:mode==='manage'&&unit?cap?.name||'':''};
+  if(mode==='changes')centerTab='mine';
+ }else if(mode!=='host'){
+  app.view=mode;
+  cap=selected;
+ }
+ render();$('#contentScroll').scrollTop=0;
+}
+function entry(){
+ const single=app.singleHost&&['chat','agents','workflows','runs'].includes(app.view);
+ return `<div class="panel p2-row p2-entry"><div class="p2-inline">${ico('layers')}<b>${single?'單機檢視':'租戶與服務'}</b><span class="p2-muted">${single?'目前只顯示所選 AgentOS 的資料。':'瀏覽本單位與共用的 Agent、Workflow 及授權狀態。'}</span></div><button class="btn" data-act="sharedOpen" data-val="${single?app.view:'catalog'}">${single?'返回單位檢視':'能力目錄'} →</button></div>`;
+}
+return {open,draw,entry};
+})();
+function phaseRoute(){
+ if(app.mode!=='managed')return;
+ if(location.hash==='#shared')sharedWorkspace.open('catalog');
+ else if(location.hash==='#fleet'||!location.hash){app.view='control';app.controlTab='fleet';render()}
+}
+window.addEventListener('hashchange',phaseRoute);
+if(location.hash==='#shared')phaseRoute();
+
+window.addEventListener('hashchange',()=>{
+  if(app.mode!=='managed'||!['#config','#hybrid'].includes(location.hash))return;
+  $('#dlg').close();
+  app.view='control';app.controlTab='hybrid';
+  scenario.pane=location.hash==='#config'?'settings':'catalog';
+  render();
+});
 render();
+}
 </script>
 </body>
 </html>

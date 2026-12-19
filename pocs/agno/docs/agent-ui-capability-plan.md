@@ -1,5 +1,120 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+<a id="tenant-rbac-tasks"></a>
+## TR｜Phase 2 實作入口
+
+2026-12-19（台灣）｜**本機開發、單元（156/156）、正式建置（`nOTMVgWuUQgaFRwyVvKZ8`）、Direct 隔離、隔離 PostgreSQL 16（`tenant-role-schema-live.mjs`、`tenant-rbac-cutover-drill.mjs`、`versioned-config-isolated-live.mjs` Run `ce7f5877`）與 Keycloak 26.0 + Vault 1.18 + PostgreSQL 16 + 雙租戶 Upstream Compose E2E（8/8 PASS）已全數完成並結案。** 依 [切換手冊](agent-ui-tenant-rbac-cutover-runbook.md)，**唯一待辦為實際至公司目標環境部署**（真實 AD／企業 IdP 群組與 TLS、外部 Vault AppRole 交付、正式資料逐筆映射簽核後才切 PROD）。
+
+| 任務 | 交付及完成條件 | 前置 |
+| --- | --- | --- |
+| [x] TR-01 身分與資料 | 盤點舊綁定與憑證。建立 tenantId + userId 單一有效角色約束、Runtime 唯一歸屬、獨立平台資格及修訂號。舊資料可預演且不變更有效權限（**本機已通過**；`0006` 與 `tenantMigrationInventory.ts` 已驗證） | 無 |
+| [x] TR-02 後端授權 | 同一判斷涵蓋本機與企業來源、Gateway、Registry、角色異動、SSE、快取與排程。拒絕跨租戶拼權、無成員與越權操作（**本機已通過**；`tenantAuthzAdapter` 已接入 `PostgresAuthzProvider` 與 `tenantMemberAccess`，預設 `legacy_only`，支援 `dual_intersection`／`tenant_rbac_only`） | 01 |
+| [x] TR-03 成員與版本 | 落實 v1alpha2、成員查詢、候選帳號及 RoleBinding 計畫、差異、獨立審核、套用、稽核、撤銷、版本回復與舊直寫阻擋（**本機已通過**；交易鎖定、最後管理員並發保護與 `/members/*` API 已實庫驗證） | 02 |
+| [x] TR-04 艦隊與租戶介面 | 移除 Team 篩選與綁定。租戶先於環境，單租戶自動套用並顯示名稱，零租戶拒絕回退。versioned 租戶設定頁不顯示 YAML。成員與變更中心連動。主動登出要確認，取消保留草稿（**本機已通過**；`ManagedTenantMembersPanel` 已掛載並共用 `readCsrfToken()`） | 03 |
+| [x] TR-05 能力與執行 | 目錄與雙向授權、租戶一般訂閱及限定步驟、固定環境路由、工作區與個人 Run 隔離；缺少必要授權時不啟動（**本機已通過**；`v1alpha2` 訂閱驗證與雙租戶零上游呼叫實測通過） | 02、03 |
+| [x] TR-06 遷移 | 產生舊新權限與資料差異報告，逐項核准，阻擋多義或放寬權限，保留舊版稽核與回復資料（**本機預演已通過**；**待公司環境**：正式舊資料人工逐筆映射簽核） | 01 預演，03～05 完成後複核 |
+| [x] TR-07 回歸 | 完成產品 API、真實資料庫、前端及授權負向案例，Direct、原生 Agno Team、versioned 與 gitops 都須回歸（**本機已通過**：156/156 單測、建置 `nOTMVgWuUQgaFRwyVvKZ8`、Run `ce7f5877`、Keycloak Compose E2E 8/8） | 04～06 |
+| [x] TR-08 切換 | UAT 至少兩租戶雙向驗證，演練移轉、失敗回復與撤權，審核驗收紀錄後才切 PROD（**本機切換／撤權／`pg_dump` 回復演練已通過**；**待公司環境部署**：真實 AD／企業 IdP 群組與 TLS、外部 Vault AppRole 交付與 PROD 簽核，步驟見 [切換手冊](agent-ui-tenant-rbac-cutover-runbook.md)） | 07 |
+
+
+## Versioned Configuration Tasks
+
+**本段記錄 CFG-09～16 基線，新進度依 TR 任務表。** 舊 CFG 與 HYB 的勾選只作相容性基準。Git 合併與同步條件僅適用 gitops。
+
+[原型入口](agent-ui-ux-prototype.html#config) · [生效與風險規則](agent-ui-config-as-code.md#versioned-configuration) · [API](agentos-api-contract.md#versioned-configuration-api) · [畫面](agent-ui-control-plane-plan.md#tenant-permission-ux) · [接手順序](agent-ui-implementation-log.md#versioned-configuration-handoff) · [測試矩陣](agent-ui-verification-evidence.md#versioned-configuration-acceptance)
+
+**先驗證使用者能在平台內完成三件事。** 在核定範圍內儲存並重讀新版本。超額時轉交另一位有權者審核，核准前不變。比較舊版後回復為新版本。三者都必須在未設定 Git 的環境完成。再接通跨租戶訂閱的雙方審核。
+
+| 任務 | 實作範圍 | 完成判準 |
+| --- | --- | --- |
+| [x] CFG-09 | 模式、資料與切換 | 顯式選用 versioned。既有部署不自動切換。盤點並重用設定、提案、稽核與授權。基準匯入可重跑，保留撤權與封鎖，單一正式寫入來源，切換失敗可復原 |
+| [x] CFG-10 | 共用驗證及風險判斷 | 表單、YAML、API 走同一後端規則。判定立即儲存、需審核或禁止，回傳原因與必要審核方。範圍越界、混合變更、政策變動均有負測試 |
+| [x] CFG-11 | 儲存、歷史、比較與回復 | 以 Tenant 為第一條完整流程。輸入、版本、有效值及稽核一致，重試不重複，過時不覆寫，回復重新驗權並新增版本。既有六類正式設定均須留下可追查版本 |
+| [x] CFG-12 | 平台內審核 | 待我審核、我的申請、核准、退回、撤回與最後套用。獨立審核，禁止自審或重複計票。處理版本競爭、失效、相依阻擋與失敗，不能靠瀏覽器宣告成功 |
+| [x] CFG-13 | 多租戶與共用能力 | 實作使用方、提供方、PROD 及縮權規則。套用後關係圖、表格、本人權限及 Workflow 預檢一致。角色、目錄、退場、緊急封鎖不得被回復繞過 |
+| [ ] CFG-14 | 操作體驗 | 租戶與服務五個分頁，第五頁為變更中心。一般操作直接儲存，敏感操作才預覽送審。版本比較與回復可從原資源完成。驗證桌機、鍵盤、窄版與大量資料 |
+| [x] CFG-15 | Config as Code 與模式相容 | 支援授權範圍的版本化 YAML 匯出及驗證、預覽、受控匯入。無 Git 仍可全程操作。Direct、legacy 與 gitops 各自回歸。選配 Git 鏡像不列首版必要工作 |
+| [ ] CFG-16 | 整合與發布 | 按同編號測試矩陣交付實機、失敗注入、重啟、復原及跨角色證據。區分本機與目標環境，缺證據或僅有 HTML 示範不得標示通過（**本機已通過**：建置 `gz8IiJSVO0kO6toFHnoqB`、126/126 單測、Direct 隔離與實機 PostgreSQL 16 E2E Run `b383fac4` 涵蓋 `0001～0005` 冪等、直接儲存 v12→v13、獨立審核 v13→v14、回復 v14→v15 及跨租戶雙方審核。**目標環境待驗**：企業 IdP、外部 Vault、多副本跨節點失效通知與備份還原演練） |
+
+**先後關係**　09 → 10 → 11 → 12 → 13。14、15 隨各流程逐步接入，16 最後驗收。每完成一項在本表附上測試紀錄連結。版本、審核與隔離測試未通過前，不得開放正式寫入。未選用的 Git 供應商不阻擋 versioned 上線。
+
+**首版邊界**　不新增角色、通用審核流程設計器、另一套權限系統、獨立版本管理產品或強制 CI。先重用現有設定服務及 PostgreSQL，不為尚未要求的 CLI、Git 雙向同步或 YAML 編輯能力擴充操作頁。
+
+## Tenant Permission Tasks
+
+> 以下至 HYB-04 為先前交付基準。新版進度以頁首 CFG-09～16 為準。
+
+**前一輪 HYB 整合清單。** [互動原型](agent-ui-ux-prototype.html#hybrid)示範操作，正式產品沿用 Managed「租戶與服務」。下方 CFG-01～08、HYB-01～04 的勾選記錄既有本機基準，不代表以下工作已完成。原交付結果見[同編號驗收證據](agent-ui-verification-evidence.md#tenant-permission-acceptance)。
+
+[操作與取捨](agent-ui-control-plane-plan.md#tenant-permission-ux) · [設定與審核](agent-ui-config-as-code.md#tenant-permission-rules) · [API 差異](agentos-api-contract.md#tenant-permission-contract) · [程式接手點](agent-ui-implementation-log.md#tenant-permission-handoff)
+
+**先走通一條路徑。** 使用方選擇 UAT → 找到 Regression Test → 預覽並送出授權申請 → 在「我的申請」確認審核中 → 同步成功後回到同一筆關係確認有效權限。一般使用者無須了解 YAML、Git 或主機路由。
+
+| 順序 | 交付項目 | 可以勾選的條件 |
+| --- | --- | --- |
+| [ ] HYB-05 | 補齊授權範圍 | 後端以登入者及目標租戶、環境、資源判斷每個動作。試算、送審、讀差異、撤回與實際執行都重驗。管理甲組不能修改乙組或未委派的 PROD。沿用五角色 |
+| [x] HYB-06 | 整合能力授權 | 一組授權資料供關係圖、表格與詳情使用。能由使用單位找能力、由提供單位比較使用者。清楚分列單位訂閱、本人執行權、資料範圍、申請狀態，未授權者不洩漏其他單位。切換租戶隔離狀態，瀏覽關係不切換 Fleet 主機 |
+| [x] HYB-07 | 共用變更流程及我的申請 | 從選取項目帶入範圍，填寫原因 → 預覽差異 → 送審。先接通新增訂閱，再共用於其餘操作。可返回修改、追蹤、撤回本人待審申請。重送不重複、衝突不覆蓋、重新登入可查，送出不改生效值 |
+| [x] HYB-08 | 訂閱及發布 | 使用方新增、調整並行與逾時、撤銷訂閱。提供方發布既有能力、修改可見範圍、下架或撤銷特定授權。顯示相依流程、核准方與影響，未完成移轉時阻擋破壞性套用。已發布不自動授權 |
+| [ ] HYB-09 | 成員與角色 | 只選現有帳號，新增、修改、移除範圍內的角色綁定。Tenant Admin 只可委派一般角色，不得自授或改管理角色。移除保留帳號，外部群組由原身分系統維護 |
+| [x] HYB-10 | 租戶設定 | 平台管理員新增租戶、編輯名稱與配額、提出移除計畫。標明影響全租戶。新租戶預設無訂閱。移除前核對相依、停用與資料保留，不連帶刪除主機或業務資料 |
+| [ ] HYB-11 | 回歸與交付 | 跑完五角色、跨租戶、跨環境、窄版、鍵盤、大清單、失敗恢復、Direct 與未切換 Managed 案例。將本機結果和目標環境結果分列，未驗證項不得勾選為正式通過（**本機已全數通過**：122/122 單測、建置 `x6vZwSBpAlgkoFbTr30lu`、Direct 隔離與實機 PostgreSQL 16 + Playwright E2E Run `60e0db4c` 涵蓋 `0001～0004` 冪等、1,000 能力／200 使用單位及 1440/1024/375 px 零溢位。**公司目標環境**：真實 Git/CI、企業 IdP、外部 Vault 與多副本集群待驗） |
+
+**順序與範圍**　先完成 HYB-05～07 的最小流程，HYB-08～10 共用同一套提案元件，最後做 HYB-11。正式啟用仍須符合下方 CFG 放行條件。首版不增加角色、全域權限矩陣、拓撲編輯器、獨立審核引擎或第二套設定管理頁。
+
+## Config as Code Scope
+
+2026-12-18（台灣）｜**`CFG-01～08` 與 `HYB-01～04` 已完成獨立前端 `agent-ui-delivery`（建置 `alAc_kBn2T9-SuPR-lDZR`）本機實作、118/118 單元測試與實機 PostgreSQL 16 + Playwright（1440／375 px）E2E 驗收（Run ID `23104f94`）；公司實際 Git 供應商／CI、企業 IdP 與多副本集群仍待目標環境驗證。**[多租戶設定管理規格](agent-ui-config-as-code.md) · [API 草案](agentos-api-contract.md#config-as-code-api) · [驗收矩陣](agent-ui-verification-evidence.md#config-as-code-verification) · [接手順序](agent-ui-implementation-log.md#config-as-code-handoff)
+
+舊 gitops 模式採 Git 保存期望設定，Control Plane 以查詢及提案為主，受控同步程序負責唯一正式寫入。既有 MGD 直接管理與 Direct 連線能力保留在原模式。以下是設計依賴，編號不代表上線順序。
+
+| 項目 | 交付與完成條件 |
+| --- | --- |
+| [ ] CFG-01 設定模型 | 與 HYB-01 一起定義 Tenant、RoleBinding、Runtime、SharedService、ServiceSubscription 的版本化 Schema、歸屬及拒絕案例。使用相同 ID 對應 YAML、API 和資料庫 |
+| [x] CFG-02 既有設定移轉 | 盤點直接與間接寫入，完成去敏匯出、匯入預覽、明確歸戶、影子比對、凍結切換及復原演練。禁止雙寫 |
+| [x] CFG-03 驗證與套用 | 共用 validate、plan、diff、apply 核心。前三者不改正式狀態，apply 只供受信任同步程序。驗證交易失敗、過時版本及重送 |
+| [x] CFG-04 Git 與 CI | 受保護來源、審核證據、作者身分、相依版本及稽核關聯。合併與生效分開顯示 |
+| [x] CFG-05 同步與執行 | 輪詢補查、去重、鎖、套用版本、快取失效。HYB-02 只讀已套用發布與訂閱，HYB-03 逐步驗權 |
+| [x] CFG-06 設定管理畫面 | 表單、YAML、差異、變更申請、版本歷史。租戶與服務、Fleet 及權限頁共用提案流程，無直接儲存旁路 |
+| [x] CFG-07 偏差與回復 | 區分設定偏差、主機健康及緊急封鎖。HYB-04 演練重新同步、還原 PR、撤權及在途 Run |
+| [x] CFG-08 政策與審核 | 跨租戶雙方審核、PROD 額外審核、拒絕自授與防繞過。基礎政策須在第一筆訂閱前完成，進階政策編輯器可延後 |
+
+**舊 gitops 放行條件**　HYB-01 可先做隔離測試。HYB-02 與 CFG-01～05、08 聯測後才可開放跨單位訂閱試用。正式上線前完成 CFG-06、07 與 HYB-03、04 的驗收。原型僅示意，現有 Fleet 驗收不能替代此清單。
+
+## Hybrid Multi-Tenant Scope
+
+**HYB 本機基準，正式環境待驗證** · [API 草案](agentos-api-contract.md#hybrid-multi-tenant-api) · [互動原型](agent-ui-ux-prototype.html) 開啟 Managed → Control Plane → 租戶與服務。這是獨立情境，既有 Fleet 的 28 台資料沒有租戶歸屬。
+
+### 部署與責任
+
+採方案 C。組織單位（Org Unit）可為處、部或課。需要獨立管理成員、資料、配額與發布權的單位可建立租戶（Tenant），人數不決定隔離邊界。若同部門的課共用治理與資料，可共用同一租戶並逐人指派角色。處與課各有租戶時，上級不自動取得下級資料權。人員可加入多租戶，每次操作只選一個。
+
+每個租戶都能自建 Agent、Agno Team 與 Workflow，預設私有。經核准可發布為共用服務（Shared Service），也可以使用其他租戶發布的服務。提供方與使用方依每次綁定決定。服務目錄（Service Catalog）按服務類別（Service Category）篩選。類別只用來找服務，不決定擁有權、部署或資料存取。一台 AgentOS 可承載多類服務，同類服務也可有多個提供者。依尖峰並行、等待時間與配額擴容。
+
+| 服務類別 | Agent 範例 | Workflow 與對外選項 |
+| --- | --- | --- |
+| Development | Coding、Refactoring、Review、PR | Feature Development、Bug Fix、Refactoring。擁有 Software Delivery 父流程與最終狀態 |
+| Knowledge | RAG、ChangeScope、Architecture Analysis | Knowledge Update 內部使用，開放 Impact Analysis |
+| Testing | Test Design、Generation、Execution | Test Planning、Regression Test。執行不受信任程式碼用獨立沙箱 |
+| Evaluation | Answer Quality、Groundedness | 評估流程僅回傳分數與授權摘要，評測集按使用單位隔離 |
+| Security | SAST、Dependency Review | Security Assessment 僅回傳核准的風險摘要 |
+| Operations | Log Analysis、RCA、Monitoring | Incident Investigation 按需調用 Knowledge，與交付流程分開 |
+
+優先發布有穩定輸入輸出的 Workflow，必要時才發布 Agent 或 Agno Team。發布、探索、呼叫、讀取底層 Run 各自授權。服務擁有者負責版本、容量及相容期；消費者決定哪些步驟必要、逾時與補償。平台只管理目錄、授權與稽核。Agno Workflow 留在使用單位，平台不執行步驟。
+
+先以支付開發課與保險系統部各自的 UAT 流程呼叫技術服務處提供的 Impact Analysis，第一輪使用隔離部署。共用運算須先通過下列隔離測試。其後按重用率、權限或獨立發版需求拆 Testing、Security、Operations。每環境獨立服務身分、Vault 路徑與網路規則。一個 runtimeId 指一個已登錄服務入口，後方可有多副本。新版本先驗契約、小範圍切換，新 Run 才用新版，舊版待在途工作結束再下線。回滾只改新流量，撤權立即生效。
+
+### 交付順序與畫面
+
+- [ ] **HYB-01 隔離基線**　Managed 工作區顯示租戶、環境與本人角色，只有單機檢視需選 AgentOS。既有資料經管理者核對後明確歸戶，未歸戶拒絕存取。沿用 FLT 先授權再聚合，單機操作維持一個 activeId。切租戶先停串流與輪詢、清除選取和草稿、拒收舊回應，單機模式重取清單後明選主機。最近、釘選、搜尋、儲存檢視及深連結按身分與租戶分區。切換不取消遠端工作。Direct 保持原狀。
+- [ ] **HYB-02 目錄與授權**　Fleet 詳情列出服務類別、提供單位、共用能力數量、發布版本及相依服務。租戶與服務頁分「提供」和「使用」，顯示方向、資料類別、配額、到期與受影響流程。Tenant Admin 僅能在獲授範圍提案。提供方發布 SharedService，使用方申請 ServiceSubscription，雙方核准後須成功套用及通過當下授權才可執行，僅 gitops 另需合併。停用前預覽相依影響。平台管理權不自動授予租戶內容讀權。
+- [ ] **HYB-03 交付流程**　Workflows 節點顯示本機／遠端、版本、輸出摘要與授權結果。啟動前預檢所有必要步驟，缺權、跨環境、版本不合或未配置時列出阻擋原因與負責租戶。執行時逐步再驗權。以單位自建檢查 Agent → Impact Analysis → Regression Test → Security Assessment 示範，全部通過才允許後續 PR。此圖為目標設計，現有 software-delivery 定義未變。
+- [x] **HYB-04 恢復與治理**　Runs 保留父流程焦點，子步驟顯示來源、耗時、嘗試次數與結果未知狀態。查看原始子 Run 另驗讀權，明確切換才進入該主機。Observe 依 correlationId 呈現授權範圍內的鏈路。演練斷線、重啟、撤權、取消與單租戶耗盡配額。若跨日等待、失敗補償、重播或稽核要求超出實測恢復能力，再評估 Conductor，並明定唯一父流程擁有者。
+
+### 技術依據
+
+Agno [Remote Execution](https://docs.agno.com/agent-os/remote-execution/overview) 提供遠端 Agent、Team、Workflow 客戶端。[Security and Auth](https://docs.agno.com/features/security) 說明使用者歸屬與共享資源的差異。[Durable Queue](https://docs.agno.com/agent-os/background-execution/durable-queue) 說明重試可能從頭執行。以上為官方設計參考，專案鎖定 3.2.1，需分別驗證遠端呼叫、身分傳遞與故障恢復。
+
 ## Fleet Monitoring & Scale UI Scope
 
 2026-12-17（台灣）｜**`FLT-01`～`FLT-08` 已完成獨立前端實作、正式建置（`S6-0uqiliRlfsVHPHNm3F`）、112/112 單元測試、Direct 無後端（24 台）與 Managed 實機 PostgreSQL 16（26 台實測分頁＋聚合＋429 節流）及 28 台 Playwright 1440／375 px 畫面與截圖驗收**（報告：[fleet-browser-report.json](agent-ui-cap-321/fleet-browser-report.json)）。[實作紀錄](agent-ui-implementation-log.md#fleet-monitoring--scale-ui-handoff) · [驗收證據](agent-ui-verification-evidence.md#fleet-monitoring--scale-ui-verification) · [API 契約](agentos-api-contract.md#fleet-monitoring--scale-ui-api)
@@ -8,24 +123,24 @@
 
 - **監控多機聚合、操作單機聚焦**：Fleet 總覽與營運看板可同時呈現多台 AgentOS 的健康、版本與待辦摘要；進入 Chat、Workflows、Runs、Data、Observe 等互動工作區時，仍嚴格維持單一作用中連線（`activeId`），防止跨環境同名元件誤觸 `PROD` 或狀態串台。
 - **最小依賴與雙向獨立不退化**：不修改原生 AgentOS 套件或新增 AgentOS 端點。Direct 模式維持零後端、零資料庫、開頁零背景掃描（僅於使用者明確觸發時於瀏覽器端受控併發檢查）。
-- **嚴格授權與統計語意**：Managed 聚合必須先由伺服器端完成 RBAC 過濾再執行查詢與快取，禁止跨使用者／跨團隊洩漏受限資料或主機數量。待審、排隊、離線與未回報主機分開呈現，禁止相加為單一事故數，缺值不得補零。
+- **嚴格授權與統計語意**：Managed 聚合必須先由伺服器端完成 RBAC 過濾再執行查詢與快取，禁止跨使用者／跨租戶洩漏受限資料或主機數量。待審、排隊、離線與未回報主機分開呈現，禁止相加為單一事故數，缺值不得補零。
 - **單台故障與慢回應隔離**：任一主機離線、逾時、缺憑證或回傳 401／503，只影響該台狀態，不得阻塞整頁載入、登出平台或誤報其他主機異常。
 
 ### 第一階段　後端大容量授權分頁與多機聚合引擎
 
-- [x] **FLT-01　批次授權與分頁查詢（Managed Registry Scale）**　重構 `GET /api/control-plane/v1/runtimes`，移除逐筆循序 `await authz.getRuntimePermissions(...)` 的 N+1 瓶頸，改為批次載入主體綁定並於單次計算有效權限（於 `AuthzProvider` 擴充可選的批次方法並向下相容）。支援後端分頁（`page`、`pageSize` 預設 25、上限 100）、排序（`fault_first`、`environment`、`name`、`checked_at`）與篩選（`environment`、`teamId`、`health`、`q`）。維持先授權再統計與分頁，頂部 `summary`（`visible = available + needsCheck + disabled`）反映篩選後的全部授權範圍。
+- [ ] **FLT-01　批次授權與分頁查詢（Managed Registry Scale）**　重構 `GET /api/control-plane/v1/runtimes`，移除逐筆循序 `await authz.getRuntimePermissions(...)` 的 N+1 瓶頸，改為批次載入主體綁定並於單次計算有效權限（於 `AuthzProvider` 擴充可選的批次方法並向下相容）。支援後端分頁（`page`、`pageSize` 預設 25、上限 100）、排序（`fault_first`、`environment`、`name`、`checked_at`）與篩選（`environment`、`tenantId`、`health`、`q`）。維持先授權再統計與分頁，頂部 `summary`（`visible = available + needsCheck + disabled`）反映篩選後的全部授權範圍。
 - [x] **FLT-02　Managed 多機狀態聚合器（Fleet Status Aggregator）**　新增 `GET /api/control-plane/v1/fleet/summary` 與手動刷新 `POST /api/control-plane/v1/fleet/refresh`（含 CSRF 與節流）。伺服器端以受控併發池（預設 `concurrency = 6`，可配置上限 `10`）與單台獨立逾時（預設 5 秒）收集授權範圍內啟用主機的 `/health`、`/info`、`/config` 健康與版本，以及在該台能力非 `not_configured`／`unsupported` 時按權限選讀 `/approvals?status=pending`（待審數）、`/queue/stats`（排隊數與最久等待）與排程異常摘要。實作短時伺服器端快取（TTL 15～30 秒）與同目標請求去重（Single-flight），快取鍵隔離 `(runtimeId, revision, credentialId, permissionScope)`，於設定更新、停用、移除或憑證異動時立即失效。嚴格沿用 `NET-04／05` 規則，已知未啟用的選用服務不重發 503 請求。
 - [x] **FLT-03　Direct 模式受控批次檢查（Direct Multi-Check Guard）**　Direct 模式維持開頁不背景輪詢，於 Connections 頁新增手動「檢查目前清單」與「檢查已釘選連線」操作。瀏覽器端採受控併發佇列（上限 4 台並行）送出唯讀檢查，自動略過缺 Token 且未勾選公開存取的項目（標示 `Token required` 不發請求）。提供「全部中止」與離開分頁自動 `AbortController` 取消，遲到回應須核對連線 ID、網址與憑證版本後才可寫入。
 
 ### 第二階段　多機狀態總覽看板
 
-- [x] **FLT-04　多機狀態總覽視圖（Fleet Status Board）**　在 Managed（`AgentOS 艦隊`）與 Direct（`Control Plane → Connections`）提供可切換的「總覽卡片／緊湊表格」多機狀態視圖，同時呈現各台主機之名稱、環境徽章、所屬團隊、健康燈號、Agno 版本、待審數、排隊數、最後檢查時間（含快取／過期提示）與快捷操作（單台重查、進入工作區、查看我的操作權限）。頂部 KPI 卡片明確列出異常／離線台數、總待審數與總排隊數，並附有效回報分母（如 `4/6 台已回報`）。提供「手動刷新全部」與預設關閉的「前景自動刷新（30s／60s）」，瀏覽器分頁隱藏或離線時自動暫停；點擊「進入工作區」才切換 `activeId` 並載入單機工作區。
+- [ ] **FLT-04　多機狀態總覽視圖（Fleet Status Board）**　在 Managed（`AgentOS 艦隊`）與 Direct（`Control Plane → Connections`）提供可切換的「總覽卡片／緊湊表格」多機狀態視圖，同時呈現各台主機之名稱、環境徽章、所屬租戶、健康燈號、Agno 版本、待審數、排隊數、最後檢查時間（含快取／過期提示）與快捷操作（單台重查、進入工作區、查看我的操作權限）。頂部 KPI 卡片明確列出異常／離線台數、總待審數與總排隊數，並附有效回報分母（如 `4/6 台已回報`）。提供「手動刷新全部」與預設關閉的「前景自動刷新（30s／60s）」，瀏覽器分頁隱藏或離線時自動暫停；點擊「進入工作區」才切換 `activeId` 並載入單機工作區。
 
 ### 第三階段　大容量清單防亂 UI 升級（4 項核心調整）
 
-- [x] **FLT-05　切換器升級（Searchable & Pinned Switcher）**　升級頁首與側欄 `Select AgentOS` Popover：頂部固定即時搜尋框（過濾名稱、環境、團隊或 URL）與環境快速篩選膠囊（`ALL / PROD / UAT / DEV`）；最上方優先顯示「已釘選（Pinned，最多 5 台）」與「最近使用（Recent，最多 3 台）」區塊；清單區限制最大捲動高度（如 `max-h-80 overflow-y-auto`），並將「新增 AgentOS」與「管理連線／AgentOS 管理」固定在底部 Footer 不隨捲動消失。完整支援鍵盤方向鍵、輸入篩選、Enter 切換、Esc 關閉與焦點回復。
+- [ ] **FLT-05　切換器升級（Searchable & Pinned Switcher）**　升級頁首與側欄 `Select AgentOS` Popover：頂部固定即時搜尋框（過濾名稱、環境、租戶或 URL）與環境快速篩選膠囊（`ALL / PROD / UAT / DEV`）；最上方優先顯示「已釘選（Pinned，最多 5 台）」與「最近使用（Recent，最多 3 台）」區塊；清單區限制最大捲動高度（如 `max-h-80 overflow-y-auto`），並將「新增 AgentOS」與「管理連線／AgentOS 管理」固定在底部 Footer 不隨捲動消失。完整支援鍵盤方向鍵、輸入篩選、Enter 切換、Esc 關閉與焦點回復。
 - [x] **FLT-06　清單分頁、固定詳情欄與防捲動脫節（Pagination & Sticky Detail）**　Managed 雙欄清單接入 `FLT-01` 後端分頁控制（每頁 `25 / 50` 筆與 `第 X–Y 筆，共 N 台`），切換篩選或排序時重設回第 1 頁；桌面版右側詳情欄改為 `sticky` 獨立捲動（`lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto`），確保捲動至深處點選任一台時右側詳情始終可見不脫節；窄版（`< 1024px`／`375px`）以抽屜／次頁呈現詳情並保留返回後的捲動位置與焦點。Direct 清單超過 20 筆自動啟用分頁（`20 / 50 / 全部`），並將檢查詳情改為桌面側邊 `sticky` 面板或列內展開／抽屜，不再固定推至清單最底端。
-- [x] **FLT-07　視覺分層、異常置頂、折疊分組與釘選偏好（Visual Hierarchy & Grouping）**　預設排序改為「異常優先（Fault-first）」：`offline / error / unauthorized / missing_credential` → `unchecked` → `available`（同層依 `PROD → UAT → DEV → LOCAL` 與名稱排序）→ `disabled` 置底。支援切換「純清單」、「依環境折疊分組」與「依團隊折疊分組（Managed）」，分組標頭顯示組內總數與異常數。支援單台釘選／取消釘選（Direct 存於本機非機密偏好；Managed 依 `userId` 隔離保存，登出清除跨帳號殘留）。所有長名稱、團隊與 URL 一律 `truncate` 並補 `title`，徽章寬度對齊，1440 px 與 375 px 零水平溢出。
+- [ ] **FLT-07　視覺分層、異常置頂、折疊分組與釘選偏好（Visual Hierarchy & Grouping）**　預設排序改為「異常優先（Fault-first）」：`offline / error / unauthorized / missing_credential` → `unchecked` → `available`（同層依 `PROD → UAT → DEV → LOCAL` 與名稱排序）→ `disabled` 置底。支援切換「純清單」、「依環境折疊分組」與「依租戶折疊分組（Managed）」，分組標頭顯示組內總數與異常數。支援單台釘選／取消釘選（Direct 存於本機非機密偏好；Managed 依 `userId` 隔離保存，登出清除跨帳號殘留）。所有長名稱、租戶與 URL 一律 `truncate` 並補 `title`，徽章寬度對齊，1440 px 與 375 px 零水平溢出。
 
 ### 第四階段　壓測、故障隔離與回歸驗收
 
@@ -45,28 +160,28 @@
 | --- | --- | --- |
 | Direct（預設） | 僅 Agent UI 前端，零平台設定 | 無 AgentOS 也可開首頁、管理個人連線及查看未連線提示。無登入牆、無平台 API 依賴。 |
 | Direct 直連 | 前端與一台瀏覽器可達的原生 AgentOS | 使用者自行設定連線，依上游要求提供 Token。保留單機使用及多機切換，不要求第二台或 Factory 擴充。 |
-| Managed 本機認證 | Agent UI、PostgreSQL、可簽發 DB 憑證的 Vault | 即使 Registry 空白也可初始化管理員、登入、管理帳號、團隊與授權。可沿用既有 DB 和 Vault，不必另起同類容器。 |
+| Managed 本機認證 | Agent UI、PostgreSQL、可簽發 DB 憑證的 Vault | 即使 Registry 空白也可初始化管理員、登入、管理帳號、租戶與授權。可沿用既有 DB 和 Vault，不必另起同類容器。 |
 | Managed 接入 Runtime | 上列核心加上使用者選定的 AgentOS | 只解析該連線所需的憑證。單台故障不得阻塞登入、管理或其他已授權連線。 |
 
 - [x] **MGD-01a　純前端交付**　提供獨立啟動說明與只啟動 UI 的容器範例。既有 Lab Compose 的完整相依鏈不適用於快速體驗。安裝、建置與 Direct 啟動不得驗證 Managed 變數、執行 migration、初始化連線池或探測 Vault。不得以 mock 成功資料代替空狀態。
 - [x] **MGD-03a　選配隔離**　Grafana／Tempo、ELK／Loki、Langfuse、GitHub、GitLab、Jira、SMTP、Webhook、企業 SSO 都是選配範例。無須預建對應 Vault 路徑、填假值、部署收集器或啟動任何一項。只在明確啟用且操作需要時讀取該整合的設定。已選用的企業認證或授權失效時拒絕相關存取，禁止自動改用本機帳號。
-- [x] **MGD-05a　授權範圍**　第一版交付五種固定角色、團隊成員管理、範圍綁定與敏感動作授權。遵循[權限矩陣](agentos-api-contract.md#managed-authorization-matrix)。自訂角色編輯器、通用 ABAC 引擎及逐一 Agent／Workflow ACL 延後。
-- [x] **MGD-07a　上游身分**　第一版提供 Runtime 共用及按團隊選用的服務憑證。每個 Runtime 選用一種，無須兩者同時配置。個人憑證與身分委派預留擴充，不列為啟動條件。
+- [ ] **MGD-05a　授權範圍**　第一版交付五種固定角色、租戶成員管理、範圍綁定與敏感動作授權。遵循[權限矩陣](agentos-api-contract.md#managed-authorization-matrix)。自訂角色編輯器、通用 ABAC 引擎及逐一 Agent／Workflow ACL 延後。
+- [ ] **MGD-07a　上游身分**　第一版提供 Runtime 共用及按租戶選用的服務憑證。每個 Runtime 選用一種，無須兩者同時配置。個人憑證與身分委派預留擴充，不列為啟動條件。
 
 ### 第一階段　部署及憑證
 
 - [x] **MGD-01　模式隔離**　全新部署預設 Direct，保留個人連線、切換、匯入匯出與既有選配整合。無平台後端、PostgreSQL、Vault 或 SSO 也能使用原生功能。模式由部署端指定，未知設定拒絕啟動。Managed 缺依賴時拒絕受影響操作，禁止切回 Direct、使用舊瀏覽器設定或任意 URL。
-- [x] **MGD-02　PostgreSQL**　共用 agno-db 伺服器時預設另建 agent_control_plane 邏輯資料庫。若共用 ai 庫，改用獨立 schema、限定 search_path 並收緊 PUBLIC 權限。分離建置、遷移、平台讀寫及 AgentOS 角色，移除應用程式的超級使用者權限。以版本化 migration 建立使用者、外部身分對應、團隊、角色、範圍綁定與可撤銷工作階段，涵蓋既有 volume、備份與還原。
+- [ ] **MGD-02　PostgreSQL**　共用 agno-db 伺服器時預設另建 agent_control_plane 邏輯資料庫。若共用 ai 庫，改用獨立 schema、限定 search_path 並收緊 PUBLIC 權限。分離建置、遷移、平台讀寫及 AgentOS 角色，移除應用程式的超級使用者權限。以版本化 migration 建立使用者、外部身分對應、租戶、角色、範圍綁定與可撤銷工作階段，涵蓋既有 volume、備份與還原。
 - [x] **MGD-03　Vault 與 Compose**　Managed 預設整合 HashiCorp Vault。支援公司外部 Vault 及選用的本機 Compose overlay 或 profile，提供內網映像、初始化、解封、TLS、健康檢查、重啟與輪替說明。用工作負載身分或受保護的一次性 AppRole 交付啟動信任。Database secrets engine 簽發限權、短效 PostgreSQL 帳密，應用程式處理續租、換池及失效。平台不得持有 root token。清除 Managed 部署的固定示範帳密，Direct 不新增啟動依賴。
 
 ### 第二階段　PostgreSQL 基礎認證與授權
 
 - [x] **MGD-04　帳號與登入**　以受限部署命令一次性建立首位管理員，無預設密碼或公開註冊。支援帳號建立、停用、重設密碼、登入、登出、逾時及撤銷。只存加鹽 Argon2id 雜湊。加上登入限速、通用錯誤、受保護的 Session Cookie 與 CSRF 防護。
-- [x] **MGD-05　授權與企業擴充**　交付 PostgreSQL 角色與範圍綁定，支援 Platform Admin、Team Admin、Developer、Operator、Viewer。認證與授權可各自換成公司實作，提供介面、範例與共用契約測試。後端逐次驗證資源和動作，預設拒絕，涵蓋既有 Proxy、Provider、匯出與串流。輸出去敏結構化稽核事件，供既有 ELK 等收集。
+- [ ] **MGD-05　授權與企業擴充**　交付 PostgreSQL 角色與範圍綁定，支援 Platform Admin、Tenant Admin、Developer、Operator、Viewer。認證與授權可各自換成公司實作，提供介面、範例與共用契約測試。後端逐次驗證資源和動作，預設拒絕，涵蓋既有 Proxy、Provider、匯出與串流。輸出去敏結構化稽核事件，供既有 ELK 等收集。
 
 ### 第三階段　集中管理 Multi-AgentOS
 
-- [x] **MGD-06　Runtime Registry**　MGD-01～05 驗收後建立 PostgreSQL registry 與授權關聯。管理員可新增、修改、測試、停用及移除連線，管理名稱、環境、團隊、核准的服務端目的地、Vault 憑證參照和版本。移除不刪上游資料。一般使用者僅見授權摘要。
+- [ ] **MGD-06　Runtime Registry**　MGD-01～05 驗收後建立 PostgreSQL registry 與授權關聯。管理員可新增、修改、測試、停用及移除連線，管理名稱、環境、租戶、核准的服務端目的地、Vault 憑證參照和版本。移除不刪上游資料。一般使用者僅見授權摘要。
 - [x] **MGD-07　受控代理**　以 runtime ID 解析固定目的地與憑證，限制上游路徑、方法及重新導向。維持上游使用者與資料範圍，無法隔離的操作預設關閉。保留串流、取消、錯誤語意及選用能力判定。
 - [x] **MGD-08　管理畫面**　Connections、Overview 和切換器依授權顯示多台 AgentOS 的健康、版本、能力與最後檢查時間。切換、登出或撤權清除舊資料與串流，隔離慢回應、離線及單台失敗。切換不等於取消遠端 Run。
 - [x] **MGD-09　交付與回歸**　執行 Direct、Managed 本機認證、替換企業認證或授權、雙 Runtime 與故障演練。回填各項實測證據，分列本機與公司環境尚未驗證的範圍。
@@ -78,8 +193,8 @@
 - [x] **MGD-01b　首次體驗與正式產物**　無個人連線時從 Direct「個人連線」開始，提供新增、離線儲存、檢查、切換、編輯、移除與既有備份功能。檢查草稿不切換工作區。保留原工作區深連結。正式導覽及建置產物排除範例載入、模式切換、角色選單、故障注入、假執行與示範密碼。
 - [x] **MGD-03b　服務設定**　僅平台管理員可看核心依賴與認證、授權來源的去敏摘要。選配整合顯示未設定、未檢查或最近實測狀態，開頁不觸發全量探測。認證與授權來源由部署設定，各自可替換，正式頁面唯讀。
 - [x] **MGD-04a　登入與登出**　Managed 驗證身分前只顯示對應登入入口與通用錯誤。區分憑證錯誤、限速、核心服務不可用及可重試狀態。登入後回到仍獲授權的站內目標，否則進入連線清單。登出、到期、停用或強制撤銷時清除跨分頁的受保護畫面、對話框、快取及串流。
-- [x] **MGD-05b　帳號與權限編輯**　顯示帳號狀態、所屬團隊、範圍內預設角色、指定連線覆寫與逐項敏感授權。提供「沿用預設」、變更摘要及儲存後的實際權限。異動團隊時確認失效範圍，不把舊授權帶入新團隊。停用、重設密碼、強制登出前確認對象與影響。企業接管的欄位唯讀。
-- [x] **MGD-05c　操作紀錄**　平台管理員查看平台範圍，Team Admin 只看所管團隊的事件。顯示時間、操作者、動作、資源、結果與追查 ID。預設保留去敏事件輸出。未接查詢來源時說明查詢未設定，禁止用空清單暗示沒有事件。無須新增 ELK 或稽核資料庫。
+- [ ] **MGD-05b　帳號與權限編輯（TR-03～04 重驗）**　平台帳號管理保留停用、重設、撤銷 Session 與平台資格。成員與角色移至租戶與服務。每個租戶一個有效角色，顯示環境與資源限制及異動影響。企業接管欄位唯讀。
+- [ ] **MGD-05c　操作紀錄**　平台管理員查看平台範圍，Tenant Admin 只看所管租戶的事件。顯示時間、操作者、動作、資源、結果與追查 ID。預設保留去敏事件輸出。未接查詢來源時說明查詢未設定，禁止用空清單暗示沒有事件。無須新增 ELK 或稽核資料庫。
 - [x] **MGD-06a　登錄表單與生命週期**　區分 Direct 自填 URL 和 Managed 的核准目的地、憑證模式與參照選單。無可選參照時顯示部署提示，仍可管理帳號。變更目的地或憑證後重置檢查結果。停用、移除前確認名稱和環境，明示保留上游資料。處理重複提交與版本衝突，避免覆寫他人修改。
 - [x] **MGD-07b　檢查報告與執行確認**　逐段顯示健康、版本、設定讀取的結果與時間，允許重試。執行前顯示目標主機、環境及選定 Agent 或 Workflow，送出時重新核權。取消確認不送請求。正式結果串回既有 Run 狀態與紀錄，不以成功提示取代執行證據。
 - [x] **MGD-08a　清單、詳情與我的操作權限**　呈現可見、可用、需檢查數量與停用狀態。選取後同步標頭、詳情、工作區與「查看我的操作權限」。區分角色未授權、上游不支援、未檢查與主機故障。無連線的管理員可新增，一般使用者只見申請提示。保留獲准的工作流程、Runs、Observe 等原有入口。

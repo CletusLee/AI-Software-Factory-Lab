@@ -1,0 +1,56 @@
+{
+  "realm": "agno-tr-test",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "agent-ui-tr",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "tr-test-client-secret-local-only",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://127.0.0.1:*/*"],
+      "webOrigins": ["*"]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Platform",
+      "email": "alice@example.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "TestOnlyPassword123!", "temporary": false }]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "PayAdmin",
+      "email": "bob@example.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "TestOnlyPassword123!", "temporary": false }]
+    },
+    {
+      "username": "cletus",
+      "enabled": true,
+      "firstName": "Cletus",
+      "lastName": "DevViewer",
+      "email": "cletus@example.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "TestOnlyPassword123!", "temporary": false }]
+    },
+    {
+      "username": "mary",
+      "enabled": true,
+      "firstName": "Mary",
+      "lastName": "InsViewer",
+      "email": "mary@example.local",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "TestOnlyPassword123!", "temporary": false }]
+    }
+  ]
+}

@@ -1,6 +1,231 @@
 # Agno POC Agent UI 實作與驗證紀錄
 
+**最新交接**　請先讀 [Phase 2 Tenant RBAC 實作交接](agent-ui-tenant-rbac-handoff.md)。該文件記錄本輪已完成與未完成的程式、測試及安全限制。TR-01～08 尚未完成。
+
+### TR 交易式角色變更鎖定與真實資料庫盤點預演（本輪增量）
+
+- `agent-ui-delivery/src/lib/server/controlPlane/tenantRoleStore.ts` 新增 `applyTenantRoleChangeInTx`：以租戶級 `pg_advisory_xact_lock` 與列鎖序列化同租戶寫入，於交易內重讀 `cp_tenants`、`cp_users`（涵蓋該租戶所有現有成員帳號狀態，修正原先僅查 `actor`/`target` 導致其他管理員被漏算的問題）、`cp_tenant_role_bindings` 與 `cp_tenant_role_binding_runtimes`；重驗 `checkTenantRoleChange`（自授權、受保護角色、委派範圍、最後有效 `tenant_admin`、預期版本）與 Runtime 歸屬／啟用／環境，再原子更新綁定與主機關聯。
+- 新增 `agent-ui-delivery/src/lib/server/controlPlane/tenantMigrationInventory.ts`（`loadTenantMigrationInventory`、`runTenantMigrationPreflightFromDb`）：唯讀從真實 PostgreSQL 蒐集去敏快照並執行 `preflightTenantMigration`（不寫入、不輸出憑證秘密）。
+- 驗證結果（2026-12-19）：
+  - `npm run typecheck`：PASS（0 錯誤）。
+  - ESLint（`tenantRoleStore.ts`、`tenantMigrationInventory.ts`、`tests/tenant-role-schema-live.mjs`）：PASS（0 錯誤）。
+  - 全部單元測試 `*.test.mjs`（`node --experimental-strip-types`）：PASS（**150/150**）。
+  - `node tests/tenant-role-schema-live.mjs`（隔離 `postgres:16-alpine`）：PASS，新增涵蓋委派限制、跨租戶 Runtime 拒絕、版本衝突、雙連線並發降級兩位 `tenant_admin` 僅一筆成功且第二筆回 `last_tenant_admin`，以及真實資料表唯讀遷移預演。
+- 尚未完成：正式 API／審核套用接線、授權提供者切換、TR-04 前端成員與跨租戶艦隊介面、TR-05 雙向訂閱與執行隔離、TR-06～08 正式遷移與驗收。TR-01～08 維持未勾選。
+
+### TR v1alpha2 角色預覽與訂閱 DB 驗證入口（本輪增量）
+
+- 新增 `agent-ui-delivery/src/lib/server/controlPlane/tenantRoleWorkflow.ts`：
+  - `previewTenantRoleChange`：唯讀預覽 `v1alpha2` `RoleBinding` 的 `create/update/delete`，對照即時 `cp_runtimes` 驗證 Runtime 歸屬與環境，並以 `cp_tenants`、`cp_users`、`cp_tenant_role_bindings` 執行 `checkTenantRoleChange`（委派、自授權、受保護角色、最後管理員、預期版本），回傳 `requiresPlatformApproval` 與變更欄位摘要 `diff`，不寫入資料庫。
+  - `validateV1Alpha2SubscriptionWithDb`：對照啟用中的使用方 `cp_runtimes` 驗證 `v1alpha2` `ServiceSubscription` 結構與歸屬。
+- 新增 `agent-ui-delivery/src/app/api/control-plane/v1/tenants/[tenantId]/members/preview/route.ts`（`POST`，含 CSRF 驗證與過渡期保守交集 `authorizeTenantMembers`；非平台管理員預設僅允許委派 `['developer', 'viewer']`，不隱含 `operator`）。
+- 驗證結果（2026-12-19）：`npm run typecheck` PASS、相關檔案 ESLint PASS、`node tests/tenant-role-schema-live.mjs`（含 `previewTenantRoleChange` 唯讀／跨租戶阻擋與 `validateV1Alpha2SubscriptionWithDb` 實庫驗證）PASS。
+
+### TR v1alpha2 角色提案送審與獨立審核套用核心（本輪增量）
+
+- 擴充 `agent-ui-delivery/src/lib/server/controlPlane/tenantRoleWorkflow.ts`，重用既有 `cp_config_plans`、`cp_config_changes`、`cp_config_change_decisions` 與 `cp_config_revisions`：
+  - `submitTenantRoleChangeProposal`：驗證後建立 `policy_version = 'tenant-rbac-v1alpha2'` 計畫與 `in_review` 變更單；支援冪等重試（`idempotencyKey`）、阻擋同租戶同目標並發待審（`pending_change_exists`），涉及 `tenant_admin` 時要求 `platform_reviewer`。不直接異動角色表。
+  - `decideTenantRoleChangeInTx`：交易內鎖定變更單，拒絕非 `in_review`、過期 `change_revision`、自審（`self_approval_forbidden`）與無資格審核人；退回寫入不可變決議；核准時透過 `applyTenantRoleChangeInTx` 重新鎖定並重驗最後管理員／委派／版本／Runtime 歸屬，原子更新 `cp_tenant_role_bindings` 並寫入 `agent-platform/v1alpha2` 版本紀錄。
+- 驗證結果（2026-12-19）：`npm run typecheck` PASS、相關檔案 ESLint PASS、`node tests/tenant-role-schema-live.mjs`（含完整送審→冪等重試→重複待審阻擋→自審阻擋→獨立核准套用→`cp_config_revisions` 稽核）PASS。
+- 尚未完成：API 路由接線（送審／審核端點）、正式授權提供者切換（TR-02）、前端成員與跨租戶艦隊介面（TR-04）、雙向訂閱與執行隔離（TR-05）、正式遷移與全量回歸（TR-06～08）。TR-01～08 維持未勾選。
+
+### TR-02/03/04 API 端點、授權轉接器、成員 UI 與正式建置（本輪增量，建置 `WnyukIgjpgjIUmVFZVeK1`）
+
+- **TR-03 API 路由**：
+  - `POST /api/control-plane/v1/tenants/[tenantId]/members/proposals`（CSRF、冪等、`submitTenantRoleChangeProposal` + 去敏稽核事件）
+  - `GET /api/control-plane/v1/tenants/[tenantId]/members/changes`（列出租戶 `tenant-rbac-v1alpha2` 變更單與狀態篩選）
+  - `POST /api/control-plane/v1/tenants/[tenantId]/members/changes/[changeId]/decisions`（CSRF、交易內 `decideTenantRoleChangeInTx` + 稽核事件）
+  - `GET /api/control-plane/v1/platform/tenant-migration/preflight`（限 Platform Admin 唯讀執行 `runTenantMigrationPreflightFromDb`）
+- **TR-02 授權轉接器**：新增 `agent-ui-delivery/src/lib/server/controlPlane/tenantAuthzAdapter.ts`（`legacy_only`、`dual_intersection`、`tenant_rbac_only`，嚴格取交集絕不聯集，平台管理員不隱含執行權）與 `tests/tenant-authz-adapter.test.mjs`。
+- **TR-04 成員管理面板**：新增 `agent-ui-delivery/src/components/managed/ManagedTenantMembersPanel.tsx`（無 YAML、無 Team 篩選、切換租戶清空草稿與選取、串接預覽／送審／獨立核准退回 API）。
+- **驗證結果（2026-12-19）**：
+  - `npm run typecheck`：PASS（0 錯誤）
+  - ESLint（全部新增檔案）：PASS（0 錯誤）
+  - 全套單元測試 `*.test.mjs`：**154/154 PASS**
+  - `node tests/tenant-role-schema-live.mjs`（隔離 `postgres:16-alpine`，修正並發降級競態後選取存活管理員）：**PASS**
+  - 正式 `next build` + `check-direct-build.mjs`：**PASS**（建置 `WnyukIgjpgjIUmVFZVeK1`，263 來源檔／327 產物檔，Direct 隔離零污染）
+- **仍待目標環境與後續切換**：實際將 `tenantAuthzAdapter` 接管 `providers.ts`／`rbac.ts`／Gateway／Fleet／SSE、將 `ManagedTenantMembersPanel` 掛入正式租戶與服務分頁、企業 IdP／Vault／跨租戶雙向 UAT 與 TR-08 正式切換。TR-01～08 維持未勾選。
+
+### TR-02 設定旗標與 TR-04 成員管理面板正式掛載（本輪增量，建置 `Humz4_MRjf8EqEBXddqw9`）
+
+- `agent-ui-delivery/src/lib/server/controlPlane/config.ts` 新增 `getTenantRbacMode()`（讀取 `CONTROL_PLANE_TENANT_RBAC_MODE`，支援 `legacy_only` 預設／`dual_intersection`／`tenant_rbac_only`，未知值拋出 `ControlPlaneConfigError` 拒絕啟動），並於 `tests/tenant-authz-adapter.test.mjs` 補齊測試。
+- `agent-ui-delivery/src/components/managed/ManagedTenantsServices.tsx` 已於「成員與角色」分頁掛載 `ManagedTenantMembersPanel`（無 YAML、無 Team 篩選、切換租戶重置狀態、串接 `v1alpha2` 預覽／送審／審核端點）。
+- 驗證結果（2026-12-19）：`npm run typecheck` PASS、全套單元測試 **155/155 PASS**、正式 `next build` + `check-direct-build.mjs` PASS（建置 `Humz4_MRjf8EqEBXddqw9`，263 來源檔／327 產物檔，Direct 隔離零污染）。
+
+### TR-02 正式授權提供者與成員授權接線（本輪增量，建置 `JTR1gPvgLznz8Rf8Ty1s-`）
+
+- `agent-ui-delivery/src/lib/server/controlPlane/types.ts`：`AuthzResource` 補上可選 `tenantId?: string | null`。
+- `agent-ui-delivery/src/lib/server/controlPlane/providers.ts`：`PostgresAuthzProvider.authorize()` 依 `getTenantRbacMode()` 接入 `evaluateTenantRuntimeAuthz`：
+  - `legacy_only`（預設）：零額外查詢、維持既有 Team 授權行為。
+  - `dual_intersection`：強制同時符合舊授權與 `cp_tenant_role_bindings`（絕不聯集）。
+  - `tenant_rbac_only`：僅依單一有效 Tenant RoleBinding（平台管理員不隱含業務執行權）。
+- `agent-ui-delivery/src/lib/server/controlPlane/tenantMemberAccess.ts`：接入 `getTenantRbacMode()` 與 `evaluateTenantMembersReadAuthz`；移轉期間（`legacy_only` / `dual_intersection`）維持保守交集，僅 `tenant_rbac_only` 移除舊 Team 檢查。
+- 驗證結果（2026-12-19）：
+  - `npm run typecheck`：PASS（0 錯誤）
+  - 全套單元測試 `*.test.mjs`：**155/155 PASS**（同步更新 `tests/tenant-members-route.test.mjs` stub）
+  - `node tests/tenant-role-schema-live.mjs`（隔離 `postgres:16-alpine`）：**PASS**
+  - 正式 `next build` + `check-direct-build.mjs`：**PASS**（建置 `JTR1gPvgLznz8Rf8Ty1s-`，263 來源檔／326 產物檔，Direct 隔離零污染）
+- **仍待公司目標環境與上線前作業**：真實企業 IdP／Vault、雙租戶 UAT 端對端授權與撤權演練、逐項資料映射核准及 TR-08 正式切換至 `tenant_rbac_only`。TR-01～08 維持未勾選。
+
+### TR-02 Fleet 批次權限計算接線（本輪增量，建置 `nOTMVgWuUQgaFRwyVvKZ8`）
+
+- `agent-ui-delivery/src/lib/server/controlPlane/tenantRoleStore.ts` 新增 `readTenantRoleBindingsForUser`（單次查詢批次載入使用者於所有啟用租戶的角色綁定，避免 N+1，不一致受限範圍自動略過不擴權）。
+- `agent-ui-delivery/src/lib/server/controlPlane/tenantAuthzAdapter.ts` 新增 `filterRuntimePermissionsByTenantRbac`。
+- `agent-ui-delivery/src/lib/server/controlPlane/providers.ts`：`PostgresAuthzProvider.getRuntimePermissions()` 與 `getRuntimePermissionsBatch()` 已依 `getTenantRbacMode()` 套用過濾（`legacy_only` 零額外查詢、`dual_intersection` 嚴格取交集、`tenant_rbac_only` 平台管理員僅得 `read`/`test`、未歸戶主機一律拒絕）。
+- 驗證結果（2026-12-19）：`npm run typecheck` PASS、全套單元測試 **156/156 PASS**、`node tests/tenant-role-schema-live.mjs` PASS、正式 `next build` + `check-direct-build.mjs` PASS（建置 `nOTMVgWuUQgaFRwyVvKZ8`，263 來源檔／326 產物檔）。
+
+### 最終 CSRF 修正與隔離 PostgreSQL 全流程回歸（Run ID `ce7f5877`）
+
+- `ManagedTenantMembersPanel.tsx` 改為共用 `./api` 的 `readCsrfToken()`（優先讀取記憶體 CSRF Token，再回退 Cookie `cp_csrf`）。
+- 驗證結果（2026-12-19）：`npm run typecheck` PASS、`eslint ManagedTenantMembersPanel.tsx` PASS、`node tests/versioned-config-isolated-live.mjs`（Run ID `ce7f5877`，隔離建置＋臨時 PostgreSQL 16）：**全部通過**（`cfg09Migrations0001to0005Idempotent`、`cfg09LegacyWriteBlocked`、`cfg11DirectSaveV12ToV13`、`cfg12ReviewAndApplyV14`、`cfg11RollbackCreatesV15`、`cfg13DualPartyInPlatformApproval`）。
+
+### TR-06～08 雙租戶切換、撤權與回復演練（本機隔離 PostgreSQL）
+
+- 新增 `agent-ui-delivery/tests/tenant-rbac-cutover-drill.mjs` 並於隔離 `postgres:16-alpine` 實測通過：
+  - `stageA_preflightGate`：**PASS**（未核准擴權被阻擋）
+  - `stageB_dualIntersectionBidirectional`：**PASS**（嚴格交集、雙租戶 `pay`/`ins` 雙向隔離）
+  - `stageC_tenantRbacOnlyAndPlatformSeparation`：**PASS**（`platform_admin` 僅得 `read`/`test`，不隱含執行權）
+  - `revocationImmediateEffect`：**PASS**（`payAdmin` 降級 `payDev` → `viewer` 後立即拒絕執行）
+  - `stageD_rollbackKeepsRevocation`：**PASS**（退回 `dual_intersection` 時已撤權帳號仍拒絕，不因舊表放行）
+  - `accountDisablementGlobalRevoke`：**PASS**（帳號停用後跨租戶全域失效）
+- 新增操作手冊：[agent-ui-tenant-rbac-cutover-runbook.md](agent-ui-tenant-rbac-cutover-runbook.md)（涵蓋企業 IdP、外部 Vault、preflight 放行閘門、`legacy_only` → `dual_intersection` → `tenant_rbac_only` 步驟及回復程序）。
+- **明確界線**：本機無法存取貴司真實企業 IdP、外部 Vault 與正式環境資料映射核准，故未勾選正式上線切換（`TR-08`）。請由目標環境依手冊執行核准後切換。
+
+### Docker Compose 實機 E2E（Keycloak 26.0 + Vault 1.18 + PostgreSQL 16 + 雙租戶 Upstream）
+
+- 新增測試套件 [pocs/agno/tests/tenant-rbac-compose-e2e/](../tests/tenant-rbac-compose-e2e/)（`docker-compose.yml`、`realm-export.json`、`upstream-server.mjs`、`verify.mjs`），以真實 **Keycloak 26.0** OIDC Realm（`agno-tr-test`，`alice`/`bob`/`cletus`/`mary`）、**HashiCorp Vault 1.18** KV v2、**PostgreSQL 16** 與兩台帶 `/__test/calls` 計數器的 Upstream 實測並自動清理容器與 volume：
+  - `vaultKvSecretRead`：**PASS**（資料庫僅存憑證參照，實密鑰由 Vault KV 讀取）
+  - `postgresMigrations0001to0006`：**PASS**
+  - `keycloakOidcAuthAndUserInfo`：**PASS**（需包含 `scope=openid profile email`）
+  - `preflightBlocksUnapprovedExpansion`：**PASS**
+  - `bidirectionalIsolationAndZeroUpstreamCalls`：**PASS**（拒絕案例皆回 403 且 `upstreamCalls === 0`）
+  - `v1alpha2ReviewAndImmediateRevocation`：**PASS**（`bob` 送審→`alice` 獨立核准將 `cletus` 降級為 `viewer`，後續執行請求立即 403 且 upstream 次數不增加）
+  - `pgDumpRestorePreservesRevocation`：**PASS**（真實 `pg_dump` / `psql` 還原至 `agent_control_plane_restore`，確認已撤權角色維持 `viewer` v2）
+  - `keycloakOutageFailClosed`：**PASS**（停用 Keycloak 容器後 `/userinfo` 立即 fail-closed）
+- **仍待貴司目標環境**：實際 AD/企業 IdP 群組屬性與 TLS 憑證、外部 Vault 集群與 AppRole 交付，以及正式環境舊資料的人工逐筆映射核准。
+
+### TR 租戶政策及移轉預演基礎
+
+新增 tenantRolePolicy.ts 的純授權判斷及 tenantMigrationPreflight.ts 的唯讀比較函式。兩者目前沒有接入正式授權提供者、API 或資料庫，不能作為新模式已啟用的證據。預演只接受呼叫端提供的盤點快照，未實作資料擷取、真實權限展開、核准或切換。TR-01～08 均維持待辦。執行 tenant-role-policy.test.mjs 與 tenant-migration-preflight.test.mjs 共八項通過，TypeScript 及相關檔案 ESLint 通過。
+
+接續新增 0006 租戶角色過渡資料表、tenantRoleStore.ts 的唯讀查詢，以及 tenantConfigValidation.ts 的 RoleBinding 文件驗證。資料表目前不替代現有 Team 授權，也未接入設定審核或執行流程。受限 Runtime 清單為空或與模式不一致時讀取拒絕，避免空清單被當成全權。隔離 PostgreSQL 測試確認重複遷移、租戶成員唯一性、角色與環境約束、跨租戶主機拒絕、帳號／租戶停用及空受限範圍。新舊設定與政策測試共 19 項通過。尚須完成寫入、授權提供者、API、UI、資料盤點及切換，再驗證完整 TR-01～08。
+
+另新增一般訂閱及步驟限定訂閱文件的結構驗證，尚未接入正式計畫與套用流程。隔離 PostgreSQL 另驗兩個連線同時建立同一租戶成員時只有一筆成功。執行 tests 目錄下全部 *.test.mjs 時須使用 node --experimental-strip-types，139 項測試通過。Direct 來源檢查通過。此為單元與回歸結果，不能替代跨服務及正式部署驗收。
+
+### 介面增量交接
+
+本次調整 HTML 與 agent-ui-delivery 前端。ManagedHeaderControls 加入登出確認，ManagedTenantSelector 在單租戶顯示名稱，多租戶在 Fleet 環境前切換。以 activeTenantId 重建 Fleet，避免舊查詢啟用先前租戶的主機。原型移除租戶設定首頁的 YAML，匯出留在變更歷史。現有正式查詢仍要求單一租戶標頭，不得以空值模擬全域查詢。跨租戶 Fleet、完整 TR 與正式環境驗證仍待交付。下方 TR 交接描述前一輪的範圍。
+
+## TR｜下一階段交接（規格與 HTML 已調整，產品未實作）
+
+先讀 [TR 任務表](agent-ui-capability-plan.md#tenant-rbac-tasks) 及 [單一租戶角色規格](agent-ui-tenant-rbac.md)。以下歷史段落中的 Team Admin、按團隊授權、四分頁與舊 schema 僅描述原版本。不得以舊 PASS 或原型截圖關閉 TR。
+
+1. 在 agent-ui-delivery 中盤點身分來源、資料表、授權與快取、API 路由、測試 fixture 及匯入工具。列出 Team、team_admin、managedTeamIds、ownerTeamId、per_team 的實際用途，排除原生 Agno Team。先固定舊版等權比較測試，再做 TR-01／02。
+2. 核對 src/lib/server/controlPlane/configAsCode.ts、versionedConfig.ts 及其儲存和套用端。拆開舊 Team 管理及 Agno 元件，落實新文件驗證、唯一約束、授權摘要、提供方核准、一般訂閱與指定步驟兩條路徑。保留既有 idempotency、審核、版本、gitops 同步、失敗與緊急封鎖。
+3. TR-04／05 使用伺服器回傳的作用範圍及動作接 UI，先做一次完整 UAT 閉環，再擴充其餘情境。勿將 HTML 的角色索引、顯示名、模擬身分或固定資料轉成正式授權邏輯。
+4. TR-06～08 依 [驗收清單](agent-ui-verification-evidence.md#tenant-rbac-tests) 補齊 PostgreSQL、API、瀏覽器、舊資料預演及回復證據。未驗項目保留待辦。本次不變更正式服務、資料庫、憑證、部署或 GitOps 設定。
+
+
 本文件隨實作持續更新，供中斷後直接續接；最新 checkpoint 放在最上方。詳見[完整功能與驗收 checklist](agent-ui-capability-plan.md)與[UI 驗收及截圖證據](agent-ui-verification-evidence.md)。所有時間為台灣時間。只記錄本 POC 已觀察到的結果，不把其他 POC 的驗收結果移植成本 POC 證據。較早 checkpoint 的未勾選框代表當時尚未完成；目前待辦以本文件最上方「尚待資料、服務或裝置能力」及能力計畫中未完成主項／子項為準。
+
+## Versioned Configuration Handoff
+
+### 2026-12-19 CFG-09～15 本機實作與驗證 checkpoint（建置 `gz8IiJSVO0kO6toFHnoqB`）
+
+- **CFG-09 模式與遷移**：`config.ts` 新增 `versioned`（未設定維持 `legacy`，未知值拒絕啟動）；`tenants.ts` 封鎖 `versioned` 下的舊設定直寫（回 `409 config_managed_by_platform`）；新增 `db/migrations/0005_versioned_configuration.sql`（`cp_config_revisions`、`cp_config_change_decisions`、`cp_tenants.quota_limits`、`cp_config_plans.decision/resource_keys/source_revision`、`cp_config_changes.intent/change_revision/approval_requirements/resource_keys/source_revision/blocked_reasons` 及 `blocked` 狀態）。
+- **CFG-10 風險分類**：新增 `src/lib/server/controlPlane/versionedConfig.ts`，實作 `resolveTenantQuotaLimits`、`classifyVersionedPlanRisk`（核定內直存、超額送審、超硬上限或非正整數阻擋、純顯示欄位直存、混合批次取最嚴格、空差異 `no_change`）與 `evaluateApprovalProgress`（禁自審、同一人不可代表跨租戶雙方）。
+- **CFG-11～13 交易式版本／審核／回復核心**：新增 `src/lib/server/controlPlane/versionedStore.ts`（`ensureBaselineRevisions`、`createVersionedPlan`、`commitOrSubmitVersionedChange`、`recordVersionedDecision`、`listConfigRevisions`），修正 `configStore.ts` 的 `environments` 排序正規化（避免 PostgreSQL 與 YAML 排序不一致誤判變更）。
+- **API 路由**：新增 `/tenants/[tenantId]/config/changes/[changeId]/decisions`、`/platform/config/changes/[changeId]/decisions`、`/tenants/[tenantId]/config/revisions`、`/platform/config/revisions`；擴充 `configHandlers.ts` 支援 `reviewable=true`、`intent: 'save' | 'submit'` 與 `sourceRevision` 回復。
+- **CFG-14 前端 UI**：升級 `ProposalDialog.tsx`（直接儲存按鈕 vs 送審按鈕、`applied` vs `in_review` 回饋）與 `ManagedTenantsServices.tsx`（保留四主分頁，第四頁改為 **變更中心**：待我審核／我的申請／變更歷史與「比較與回復」；租戶設定帶入伺服器 `quotaLimits` 提示）。
+- **驗證結果**：
+  - `tsc --noEmit`：PASS（0 錯誤）。
+  - `eslint src`：PASS（0 錯誤，移除未用匯入後零警告）。
+  - 單元測試：PASS（**126/126**，含新增 `tests/versioned-configuration.test.mjs`）。
+  - `next build` + `check-direct-build.mjs`：PASS（建置 `gz8IiJSVO0kO6toFHnoqB`，245 來源檔／297 產物檔）。
+  - `node tests/versioned-config-live-e2e.mjs`（Run ID `b383fac4`，實機 PostgreSQL 16 + 無任何 Git 環境變數）：**PASS**（`cfg09Migrations0001to0005Idempotent`、`cfg09LegacyWriteBlocked`、`cfg11DirectSaveV12ToV13`、`cfg12ReviewAndApplyV14`、`cfg11RollbackCreatesV15`、`cfg13DualPartyInPlatformApproval`）。
+- **目標環境待驗（CFG-16）**：企業 IdP、外部 Vault、多副本跨節點失效通知與備份還原演練。
+
+---
+
+**歷史 CFG 交接**。本段保留先前交付背景，現行任務以 [TR-01～08](agent-ui-capability-plan.md#tenant-rbac-tasks) 為準。
+
+### 接手前先核對現況
+
+既有建置 x6vZwSBpAlgkoFbTr30lu 記錄了 HYB-05～10 的本機成果。角色範圍、目錄分頁、本人申請、withdrawn 和提案介面已有基礎，請先讀最新程式與測試。下方早期「待新增撤回」「只判斷 managedTeamIds」等描述屬歷史背景。以下路徑相對於 agent-ui-delivery。
+
+| 次序 | 既有接手點 | 本輪差異 |
+| --- | --- | --- |
+| 09 | src/lib/server/controlPlane/config.ts、types.ts、db/migrations/0003 與 0004 開頭的遷移 | 現有 legacy、gitops 之外顯式加入 versioned。先盤點 cp_config_*、有效資源、稽核與封鎖，需擴充時新增遷移，不改已交付歷史 |
+| 10～11 | 同目錄 configAsCode.ts、configYaml.ts、configStore.ts、rbac.ts、tenants.ts | 重用標準化、授權與相依檢查。先寫 20 → 25 可直存、20 → 40 需審、越權或 101 拒絕的測試。接上交易儲存、讀回、版本比較及回復 |
+| 12～13 | configHandlers.ts、configStore.ts、hybridExecution.ts、src/app/api/control-plane/v1 | 重用 plans、changes、mine、withdraw、suspensions。新增真實審核資格、決策競爭及生效後重新驗權。GitOps 專用分支不能被當成新版通用寫入障礙，也不能關掉舊寫入保護 |
+| 14～15 | src/components/managed 下 ManagedTenantsServices.tsx、ProposalDialog.tsx、ManagedConfigManagement.tsx、ManagedContext.tsx、api.ts | 保留四分頁及範圍隔離。將原「我的申請」併入變更中心，按伺服器決策區分直接儲存與預覽送審。YAML 匯入不走第二條路 |
+| 16 | tests/tenant-permission-workflow.test.mjs、tests/multi-tenant-config-as-code.test.mjs 及既有 PostgreSQL / Playwright 測試 | 追加矩陣及版本切換測試，保留原模式的既有斷言。提交每條案例的實際結果與未驗證範圍 |
+
+先完成一個垂直流程再擴充資源。公司實際核定額度、硬上限、審核授權群組及保留政策需由部署端確認。測試數字不得成為產品預設。選配 Git 鏡像無需先建。
+
+## Tenant Permission Handoff
+
+### 2026-12-19 HYB-05～10 本機實作與驗證 checkpoint（建置 `x6vZwSBpAlgkoFbTr30lu`）
+
+- **HYB-05 授權範圍補齊**：
+  - `src/lib/server/controlPlane/types.ts`、`rbac.ts`：新增 `DelegatedTeamAdminScope`、`isDelegableRole`、`getDelegatedTeamAdminScopes`、`canManageTeamInScope`，並讓 `evaluatePolicy` 同時核對 `teamId` 與 `environment`。
+  - `src/lib/server/controlPlane/configAsCode.ts`：新增 `ActorAuthzContext`、`hasDelegatedScope`、`evaluateResourceAccess` 與逐筆目標檢查 `checkChangeAuthorization`（含提供方僅可 `delete` 自身發布之綁定、Team Admin 僅可委派一般角色、禁自授／升權、批內任一越界整批拒絕）。
+  - `src/lib/server/controlPlane/configStore.ts`、`configHandlers.ts`：新增 `loadActorAuthzContext`，移除原先以 `managedTeamIds.length > 0` 判斷寫入與 YAML 可見性的寬鬆路徑；`createConfigPlan`、`submitConfigChange`（送審時重驗現況授權，預覽後撤權回 `403`）與 `GET C/resources` 皆改為逐資源／逐筆驗權。
+- **HYB-06 整合能力授權**：
+  - 升級 `src/app/api/control-plane/v1/tenants/[tenantId]/capabilities/route.ts`：支援 `q` 搜尋、`status` 篩選與先授權再統計分頁（`summary`）；分列單位訂閱狀態、`personalPermission`（本人執行權）、資料範圍、獨立 `pendingChange`（不覆蓋生效值）及後端計算之 `availableActions`。
+  - 升級 `src/app/api/control-plane/v1/tenants/[tenantId]/publications/[id]/bindings/route.ts`：改用 `hasDelegatedScope` 並支援 `q`、`status`、`page`、`pageSize` 分頁。
+- **HYB-07 共用變更流程與我的申請**：
+  - 新增 `db/migrations/0004_tenant_permission_workflow.sql`（為 `cp_config_changes.status` 加入 `withdrawn` 狀態與 `created_by` 索引）。
+  - `configStore.ts`、`configHandlers.ts`：新增 `withdrawConfigChange` 與 `POST /tenants/[tenantId]/config/changes/[changeId]/withdraw`、`POST /platform/config/changes/[changeId]/withdraw`（CSRF、原提交者、僅 `in_review`、冪等重送 200、競爭 409、稽核紀錄）；`applyTrustedConfigSnapshot` 拒絕套用 `withdrawn` 提案；`GET C/changes` 支援 `?mine=true` 與後端分頁。
+  - 新增共用元件 `src/components/managed/ProposalDialog.tsx`（兩步填表／預覽差異、返回修改保留輸入、穩定 `Idempotency-Key`、409/412 衝突保護、`Esc` 關閉與焦點回復）。
+- **HYB-08～10 統一介面**：
+  - 升級 `src/components/managed/ManagedTenantsServices.tsx` 為「租戶與權限」四分頁：**能力授權**（關係圖每頁最多 5 筆／表格共用篩選與選取、桌面右側 `sticky` 詳情、使用／提供切換與比較使用單位、保留 HYB-03 預檢）、**成員與角色**（先列本人角色、既有成員選單、Team Admin 僅限一般角色、移除保留帳號）、**租戶設定**（Platform Admin 新增／改名配額／移除計畫並標明影響全租戶）、**我的申請**（`mine=true` 與撤回待審）。
+- **驗證結果**：
+  - `tsc --noEmit`：PASS（0 錯誤）。
+  - `eslint src`：PASS（0 錯誤、0 警告）。
+  - `node --experimental-strip-types --test agent-ui-delivery/tests/*.test.mjs`：PASS（**122/122**，含新增 `tests/tenant-permission-workflow.test.mjs`）。
+  - `next build` + `check-direct-build.mjs`：PASS（建置 `x6vZwSBpAlgkoFbTr30lu`，239 來源檔／281 產物檔）。
+  - `node tests/hyb-11-live-e2e.mjs`（Run ID `60e0db4c`，實機 PostgreSQL 16 + 正式版 Next.js + Playwright Chrome 1440／1024／375 px，臨時容器已自動清理）：**PASS**（`migrations0001to0004Idempotent`、`hyb05ScopedAuthzAndYaml`、`hyb06Scale1000And200AndPermissions`、`hyb07And08SubmitMineWithdraw`、`hyb09RoleDelegation`、`playwright1440_1024_375ZeroOverflow` 全數通過）。
+- **公司目標環境待驗證項目**：真實 Git 供應商／受保護分支 CI、企業 IdP、外部 Vault 集群與跨副本多節點快取同步。
+
+---
+
+早期 HYB 設計交接（其後已完成部分實作）。歷史範圍以[HYB-05～11 任務表](agent-ui-capability-plan.md#tenant-permission-tasks)為準。[原型](agent-ui-ux-prototype.html#hybrid)示範操作，[既有本機結果](agent-ui-verification-evidence.md#config-as-code-verification)保留為回歸基準。以下路徑相對於 agent-ui-delivery，不把原型假資料或前端角色判斷移植成正式授權。
+
+1. **先補授權測試（HYB-05）**。檢查 src/lib/server/controlPlane/tenants.ts、configHandlers.ts、configStore.ts。已有租戶標頭與成員檢查，但設定寫入入口和 YAML 可見性仍有以 managedTeamIds 數量判斷的路徑。先用同一人管理甲組、僅能看乙組的案例驗證目標範圍，再把共用判斷接至各入口。
+2. **接通一筆申請（HYB-06、07）**。從 src/components/managed/ManagedTenantsServices.tsx 現有目錄出發，重用 ManagedContext.tsx、api.ts 和 ManagedConfigManagement.tsx 的計畫與送審邏輯。補本人篩選、撤回與衝突處理。既有列表含受影響租戶，不可直接當作「我的申請」。撤回尚缺專用處理與狀態，依[API 差異](agentos-api-contract.md#tenant-permission-contract)補測。
+3. **逐項接表單（HYB-08～10）**。沿用 configAsCode.ts 六類設定模型、ManagedAccess.tsx 的成員選取與原有政策。逐項核對 Schema 與允許動作，不做通用表單建構器。新增欄位前先確認既有模型無法表達。
+4. **交付（HYB-11）**。延伸 tests/multi-tenant-config-as-code.test.mjs、tests/multi-tenant-live-e2e.mjs，依[同編號驗收案例](agent-ui-verification-evidence.md#tenant-permission-acceptance)留存結果。實際公司 Git、CI、IdP、Vault 與多副本環境另列，不沿用本機通過結論。
+
+## Config as Code Handoff
+
+### 2026-12-18 Multi-Tenant（HYB-01～04）與 Config as Code（CFG-01～08）實作與實機驗收 checkpoint
+
+- **完成基準**：獨立前端 `agent-ui-delivery`（正式建置 `alAc_kBn2T9-SuPR-lDZR`）已完成 **HYB-01～04** 與 **CFG-01～08** 本機實作、靜態檢查、118/118 單元測試、實機 PostgreSQL 16 + Next.js + Playwright（1440×900／375×900）E2E 驗收，並維持 Direct 模式與既有未切換 Managed 模式 100% 向下相容。
+- **階段進度**：
+  - [x] **Phase 1（DB Migration & 設定旗標）**：完成 `db/migrations/0003_multi_tenant_and_config_as_code.sql`（`cp_tenants`、`cp_tenant_members`、`cp_shared_services`、`cp_service_subscriptions`、`cp_config_plans`、`cp_config_changes`、`cp_config_sync_state`、`cp_config_suspensions`、`cp_workflow_run_dependencies` 及既有表之 `tenant_id` 欄位）、`config.ts`（`CONTROL_PLANE_MULTI_TENANT`、`CONTROL_PLANE_CONFIG_MODE`、`getGitOpsSourceConfig`）與 `types.ts`。
+  - [x] **Phase 2（CFG-01/02/03/04/05/07/08 核心引擎）**：完成 `configYaml.ts`（零外部相依安全 YAML 解析與正規化，拒絕重複鍵、anchor/alias、tab 與 prototype 污染）、`configAsCode.ts`（六類資源 Schema、路徑與相依圖循環／跨環境檢查、Plan/Diff、雙邊審核政策與簽章證據驗證、到期立即失效與緊急封鎖優先判定、移轉切換就緒檢查）及 `configStore.ts`（交易式快照套用、冪等送審、獨立緊急封鎖與解鎖）。
+  - [x] **Phase 3（HYB-01/02/03/04 與既有 API 隔離）**：完成 `tenants.ts`、`hybridExecution.ts`（HMAC-SHA256 短期委派憑證簽驗、消費方分區 fail-closed、`operationId` 原子去重、每租戶並行配額、Workflow Preflight），並於 `providers.ts`、`auth/me`、`fleet.ts`（租戶隔離快取鍵與共用主機全域 Queue/Approvals 遮蔽）、`users`、`runtimes`、`teams`、`role-bindings`、`agentos` 代理套用 `X-Tenant-Id` 強制檢核與 `gitops` 寫入阻擋（`409 config_managed_by_git`、`POST /users` 夾帶角色整筆原子拒絕）。
+  - [x] **Phase 4（Control Plane API 路由）**：完成 `/me/tenants`、`/tenants/[tenantId]/{capabilities,bindings,publications/[id]/bindings,workflows/[id]/preflight,runtimes/[id]/runs/[runId]/dependencies}`、`/tenants/[tenantId]/config/{resources,plans,changes,changes/[changeId],sync,reconcile,suspensions}`、`/platform/config/{resources,plans,changes,sync,reconcile}`（刻意不開放公開 apply／直接回滾／直接解鎖／直接寫入綁定端點）。
+  - [x] **Phase 5（前端 UI：HYB-01～04 & CFG-06）**：完成 `api.ts`（自動附帶 `X-Tenant-Id`）、`ManagedContext.tsx`（頁首租戶切換器與世代防過期回應隔離）、`ManagedTenantsServices.tsx`（服務目錄、訂閱清單、HYB-03 Preflight）、`ManagedConfigManagement.tsx`（已套用資源／變更申請／YAML 提案預覽／同步與偏差／緊急封鎖，無直接儲存旁路）與 `ControlPlane.tsx` 掛載。
+  - [x] **Phase 6（完整測試與實機驗收）**：
+    - `tsc --noEmit` 與 `eslint src`：PASS（0 錯誤、0 警告）。
+    - `node --experimental-strip-types --test tests/*.test.mjs`：PASS（**118/118**，含新增 `tests/multi-tenant-config-as-code.test.mjs` 6 大組涵蓋 CFG-01～08 與 HYB-03）。
+    - `next build` + `check-direct-build.mjs`：PASS（建置 `alAc_kBn2T9-SuPR-lDZR`，236 來源檔／273 產物檔，Direct 隔離零污染）。
+    - `node tests/multi-tenant-live-e2e.mjs`（Run ID `23104f94`，實機 PostgreSQL 16 + 正式版 Next.js + Playwright Chrome 1440×900／375×900，臨時容器已自動清理）：**PASS**（Migration 冪等重跑、三租戶隔離、舊寫入 409 與 `POST /users` 原子拒絕、目錄與訂閱、Preflight、Plan／冪等送審／衝突、緊急封鎖立即阻擋 Preflight、Reconcile 拒絕任意分支、1440/375 px 零頁面錯誤與零水平溢出）。
+- **尚待公司目標環境驗證項目**：實際公司 Git 供應商／受保護分支 CI、真實企業 IdP 群組同步、外部 Vault 集群與跨副本多節點快取同步。
+
+早期設計紀錄（已由上方本機實作接續）｜完成[設定管理設計](agent-ui-config-as-code.md)、[介面修訂](agentos-api-contract.md#config-as-code-api)與[待驗收案例](agent-ui-verification-evidence.md#config-as-code-verification)。本次只修改文件，未建置 Git 整合、Schema、同步程序或新畫面。下方 HYB 原型的「已授權」為模擬結果。
+
+1. 先做 CFG-01、02 與 HYB-01。以支付開發課、保險系統部、技術服務處建立 UAT 測試資料，盤點現有 users、teams、role-bindings、runtimes 寫入。特別檢查 POST /users 的選配角色建立流程。切換前保持既有部署行為。
+2. CFG-03、04、05、08 以單一 Impact Analysis 訂閱走完預覽、雙方審核、合併、套用、拒絕與撤銷。舊 HYB 直接寫入綁定草案已撤回，不建立第二條寫入路徑。
+3. CFG-06、07 驗收使用者提案及維運復原。正式啟用前核對[交付清單](agent-ui-capability-plan.md#config-as-code-scope)及全部隔離案例。Git 平台、審核群組、授權新鮮度上限、複核時限及實際庫隔離方式待部署方配置。
+
+## Hybrid Multi-Tenant Handoff
+
+2026-12-18（台灣）｜完成 [HYB 設計](agent-ui-capability-plan.md#hybrid-multi-tenant-scope)、[API 提案](agentos-api-contract.md#hybrid-multi-tenant-api) 與 [HTML 情境](agent-ui-ux-prototype.html)。Managed 的 Control Plane 新增「租戶與服務」，以獨立假資料演示單位自建項目、共用服務目錄、服務類別篩選、提供方授權清單、流程預檢、子 Run 逾時與查詢。Alice 可切三租戶（支付開發課、保險系統部、技術服務處），Bob／Cletus 僅支付開發課，Mary 僅保險系統部。此角色對照只供展示，正式租戶關係須由後端取得。
+
+早期原型交接（已由上方本機實作接續）。當時規劃先建立兩個使用方與一個提供方 UAT 租戶、同名資料與受限測試帳號，驗證舊 Managed 路徑不能繞過租戶檢查，再接 單位自建流程 → Impact Analysis。未變更 agent-ui-delivery、原生 Workflow、資料庫或部署。[驗收界線](agent-ui-verification-evidence.md#hybrid-multi-tenant-verification)。
 
 ## Fleet Monitoring & Scale UI Handoff
 

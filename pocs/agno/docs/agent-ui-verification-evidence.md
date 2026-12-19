@@ -1,5 +1,209 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+**最新局部驗證**　150 項本機單元及回歸測試、TypeScript、相關 ESLint 與隔離 PostgreSQL 局部測試通過。既有 versioned 設定流程亦於隔離 build 與 PostgreSQL 測試通過，該 build 不含最後補入的所有新檔。詳細範圍和未驗項目見 [Phase 2 實作交接](agent-ui-tenant-rbac-handoff.md)。TR 產品驗收仍待執行。
+
+### 租戶選擇器與登出確認的局部驗證
+
+- HTML 原型以 Chrome 在 1440、900、375 px 確認租戶先於環境、多租戶縮小查詢後選單保留、單租戶無下拉、設定首頁無 YAML。取消與 Esc 保留未儲存的租戶名稱，確認後進入模擬登出頁，可重新進入。
+- Managed 前端以本機 Next 開發伺服器及 Playwright 攔截 API。執行 `UI_ORIGIN=http://127.0.0.1:3000 node tests/tenant-picker-logout.mjs`（在 agent-ui-delivery 下執行，伺服器啟用 Managed，連接埠可調）。雙租戶 1440 px、單租戶 375 px 通過。確認切換後按新租戶載入、取消與 Esc 零次 logout、確認一次 POST。另通過 TypeScript 及本次修改檔案的 ESLint。
+- 此結果不代表已驗證正式 PostgreSQL、跨租戶總覽、實際 Cookie 撤銷或完整 TR-04。
+
+
+### TR 原型檢查（與下方產品驗收分開）
+
+本次在本機用 Chrome／Playwright 操作 [HTML](agent-ui-ux-prototype.html#hybrid)，1440、900、375 px 均通過下列示例，未觀察到頁面水平溢出或未處理的瀏覽器錯誤。
+
+- 從成員頁確認 Bob 無法指派 Tenant Admin。以 Alice 嘗試移除最後一位租戶管理員被阻擋。新增 Mary 到支付開發課為 Developer，核准後原有保險 Viewer 保留。
+- Cletus 從支付 Developer 切換至保險 Viewer，工作區不提供執行，保險艦隊不可主動刷新。另一輪核准保險角色改為 Developer，重選該租戶後顯示新角色。
+- 移除支付成員後只剩保險 Viewer，再移除保險成員後顯示無租戶權限。另驗租戶折疊、艦隊詳情跳授權、雙向切換、表格、大量資料及 Direct 不出現租戶選單。
+- js-yaml 可解析兩筆 RoleBinding、一筆 SharedService、一筆 ServiceSubscription。只驗範例語法和關鍵欄位對應，未以正式 Schema、資料庫或服務端驗證。
+
+<a id="tenant-rbac-tests"></a>
+## TR｜Phase 2 產品驗收（待執行）
+
+舊版證據只供回歸。依 [TR 規格](agent-ui-tenant-rbac.md) 驗收，以下不可用 HTML 示範取代。使用獨立測試帳號與可重置資料。固定 Alice 只有平台權、Bob 是支付租戶管理員、Cletus 在支付為 Developer 且在保險為 Viewer、Ken 是支付 Operator、Mary 是保險 Viewer。另建無租戶、停用、另一位平台管理員與各租戶獨立審核人。以同一帳號、不同租戶、同名能力及相同本地 ID 驗隔離。
+
+| 案例 | 操作與必要結果 |
+| --- | --- |
+| [ ] TR-01a 資料與並發 | 同一 userId 可有兩個 tenantId。並發建立相同 pair 不同 bindingId 只有一筆成功。錯誤角色、空環境、跨租戶 runtime、殘留 Team 欄位及重複 YAML 鍵拒絕。查 DB 無部分寫入 |
+| [ ] TR-01b 無成員 | 無成員回空租戶清單，不能取得 Viewer 或讀取資源。移除最後一筆一般成員角色後重新登入仍無權。停用帳號的所有 Session 失效 |
+| [ ] TR-02a 矩陣 | 五角色逐一直接呼叫摘要、測試、執行、取消自己與他人、排程、Queue、成員、平台、稽核與敏感內容 API。核對允許與拒絕。額外明授前 Alice 可管理但不能執行；明授後只在該租戶可執行 |
+| [ ] TR-02b 範圍 | Cletus 在支付 UAT 可啟動，保險 UAT 僅摘要。另設僅 UAT、單一 Runtime 限制，嘗試 PROD 及其他主機。偽造 Header、URL、body、快取或分頁游標不能擴權。兩分頁同時使用不同租戶不互改 |
+| [ ] TR-03a 成員生命週期 | 既有帳號加入、修改、退回、撤回、核准、套用、移除、回復。每步核對目前角色、pending 狀態、revision、重試冪等與稽核。移除後原 Session 下一次請求失敗，其他租戶及歷史資料不變 |
+| [ ] TR-03b 委派與競爭 | Bob 不可改自己、管理員、越界或自審。只有平台可提管理角色且另一平台管理員核准。並發移除最後兩名管理者最多一筆套用。過期 revision、審核人中途失權、無核准人、混合越界批次均不得生效 |
+| [ ] TR-04a 艦隊 | 清單、搜尋、URL、釘選、最近、折疊、總數、健康及批次刷新先驗權。無 Team 欄位。依 ownerTenantId 驗每台 test。混合權限批次不越權。切租戶篩選不改角色。授予 invoke 不增加提供方主機 |
+| [ ] TR-04b 瀏覽器 | 1440、1024、375 px 和鍵盤操作五分頁、切租戶、成員表單、差異審核、變更中心與重新登入。切換後不得顯示舊草稿、慢回應、快取、SSE、Run 或私人內容。Viewer 無寫入按鈕，手工送 API 仍拒絕 |
+| [ ] TR-04c 選擇器與版本 | 0／1／多租戶各驗一輪。單租戶無下拉仍有名稱與正確請求範圍，多租戶在環境前且搜尋或空結果不移除切換器。versioned 主頁不見 YAML，儲存、比較、回復與進階授權匯出可用。gitops 仍依原權威來源 |
+| [ ] TR-04d 登出 | 取消、關閉、Esc 保留草稿、焦點及 Session，均零請求。確認連點只送一次 POST 並驗 204、Cookie、跨頁籤與返回鍵。401、到期、強制登出不需確認 |
+| [ ] TR-05a 雙向共用 | A 提供給 B 且使用 B 的能力。以相同名稱不同 ID 測兩方向與環境。僅目錄可見、只核一方、到期、撤權、配額、提供方停用、必要步驟未授權皆不可執行。雙方不同人核准且成功套用後 tenant 可直接及流程使用，step 直接呼叫或偽造父 Run 均拒絕 |
+| [ ] TR-05b 資料 | 比對兩租戶執行、子 Run、工具憑證、向量搜尋、檔案、Trace、匯出與使用量。缺少隔離分區應拒絕且無上游副作用。核對重試不重跑，呼叫方無提供方原始 Run 權 |
+| [ ] TR-06 移轉 | 測唯一映射、同名不同 ID、一對多、角色衝突、局部範圍、舊 per_team、無 owner、舊待審與 step。預演重跑無差異。未核准擴權數必為 0。新模式舊 API、匯入、CLI 與回復不可繞過 |
+| [ ] TR-07 回歸 | versioned 和 gitops 分別驗權、儲存、同步失敗、DB 交易失敗、外部授權唯讀及政策不可用。Direct 不要求租戶，Agno Team 列表、聊天、串流及取消照常 |
+| [ ] TR-08 回復 | UAT 切換後撤權再模擬失敗回復，驗證停用與撤權仍有效，不會同時讀取新舊授權；不能證明時保持封鎖。附核准人與切換判定 |
+
+每項紀錄建置版本、模式、資料版本、測試命令、預期與實際結果及去敏證據。拒絕案例同時斷言 HTTP 結果、狀態未變與上游呼叫次數。未執行標示未驗，不得記 PASS。
+
+
+## Versioned Configuration Acceptance
+
+**2026-12-19 本機驗證進度（建置 `gz8IiJSVO0kO6toFHnoqB`）**：
+
+- **靜態與單元測試**：`tsc --noEmit` PASS（0 錯誤）、`eslint src` PASS（0 錯誤）、`node --experimental-strip-types --test agent-ui-delivery/tests/*.test.mjs` PASS（**126/126**，含 `tests/versioned-configuration.test.mjs`）。
+- **建置與 Direct 隔離**：`next build` + `check-direct-build.mjs` PASS（建置 `gz8IiJSVO0kO6toFHnoqB`，245 來源檔／297 產物檔）。
+- **實機 PostgreSQL 16 E2E（無任何 Git 設定）**（`node tests/versioned-config-live-e2e.mjs`，Run ID `b383fac4`，臨時容器已自動清理）：
+  - `cfg09Migrations0001to0005Idempotent`：**PASS**（`0001～0005` 兩次執行冪等）
+  - `cfg09LegacyWriteBlocked`：**PASS**（舊 `POST /runtimes` 回 `409 config_managed_by_platform`）
+  - `cfg11DirectSaveV12ToV13`：**PASS**（Tenant `v12` 20 → `25` 回 `200 applied v13`，同鍵重試去重）
+  - `cfg12ReviewAndApplyV14`：**PASS**（Tenant `v13` 25 → `40` 拒絕直存 `409 review_required`、送審 `202 in_review`、自審 `403 self_approval_forbidden`、第二獨立 Platform Admin 核准後 `200 applied v14`）
+  - `cfg11RollbackCreatesV15`：**PASS**（`sourceRevision: 12` 回復建立 `v15` 並保留 `v14`）
+  - `cfg13DualPartyInPlatformApproval`：**PASS**（保險申請 `regression-test-v1`，使用方核准仍為 `in_review`，提供方核准後轉 `applied` 且目錄立即變為 `active`）
+- **尚待公司目標環境驗證（CFG-16）**：企業 IdP、外部 Vault、多副本跨節點失效通知與備份還原演練。
+
+**測試計畫，以下案例全部尚未執行。** [CFG-09～16](agent-ui-capability-plan.md#versioned-configuration-tasks) 的完成證據只記本節新增的實測紀錄。舊 HYB、CFG、HTML 測試僅供回歸對照。原型的身分切換、陣列資料和示範核准按鈕不算正式測試。
+
+### 測試基準
+
+- 使用隔離的 PostgreSQL、正式建置及獨立登入工作階段。versioned 主測環境不設定 Git、CI、Webhook 或鏡像憑證。另保留 legacy、gitops 及 Direct 對照環境。每案還原測試資料，串聯案例須記錄起始版本。
+- 支付開發課與保險系統部各有同名 UAT、PROD 資源，技術服務處發布 Regression Test。兩方可探索，支付已有有效訂閱，保險尚未訂閱。以受控測試提供方記錄實際呼叫次數、環境與資料分區，禁止帶入真實業務內容。
+- 準備五種既有角色、同人在甲組 UAT 有管理權而乙組或 PROD 僅有讀權、無成員資格者，以及不同帳號的申請人、使用方審核人、提供方審核人與平台審核人。至少一名測試者同時具有兩方資格，用來確認不可重複計票。
+- 額度樣本為 Tenant v12 並行 20、核定 30、硬上限 100。再用一組不同額度驗證沒有寫死。驗證端以交易前後的生效值、版本筆數、申請狀態、有效權限及稽核交叉比對。所有拒絕或取消案例均須確認無多餘版本、有效授權、部分更新或非預期外部呼叫。
+
+### 案例矩陣
+
+| 案例 | 操作 | 預期與必查結果 |
+| --- | --- | --- |
+| CFG-09-A | 全新安裝，既有資料庫重跑遷移兩次，分別啟動各模式與未知模式 | versioned 不取 Git 設定即可使用，舊資料不丟失、不重複基準，未設定沿用 legacy，未知模式拒絕啟動 |
+| CFG-09-B | 帶有效訂閱、待審、已撤權及緊急封鎖切換。注入未歸戶、凍結後寫入、半途失敗及還原 | 不一致時阻擋切換。保留封鎖、歷史及可用管理員，待審不自動核准。舊工作不得雙寫。還原後重讀比對 |
+| CFG-10-A | 試算 0、1、20、25、30、31、100、101、負數、小數及空值 | 1、25、30 直接儲存，20 無差異，31、100 需審，其餘拒絕。無差異不發起申請。核准 40 後再提 41 仍需審 |
+| CFG-10-B | 甲組管理員提交乙組、跨租戶、未委派 PROD、全租戶配額或管理角色。偽造主體、狀態及核准結果 | 僅同筆範圍內合法操作通過。直接 API 也拒絕越界。無權看他人清單、差異、YAML 或計數 |
+| CFG-10-C | 同批混合說明與擴權，再加入一筆非法目標。預覽後改內容、政策、相依或撤權 | 合法混合批次整體送審，非法整批不寫。原計畫不可再提交或降級成直存 |
+| CFG-11-A | 從 v12 直接儲存 25，重新登入、換瀏覽器及重啟服務 | 只新增 v13，讀到 25，歷史與稽核一致，沒有待審或 PR。重啟後不重設 |
+| CFG-11-B | 兩個工作階段以同一 v12 儲存不同值。雙擊、同鍵同內容重試、同鍵異內容、提交成功後丟失回應 | 單一勝者，另一過時請求 412。相同鍵重試取得原結果，異內容 409。無重複版本或申請 |
+| CFG-11-C | 分別在寫歷史、更新生效值、關聯授權、寫稽核之間注入故障 | 交易失敗維持原版，無孤立資料、半套授權或誤報成功。恢復後能安全重試 |
+| CFG-11-D | v13 比較並回復 v12，再測回復超額、封鎖、過期、缺相依、格式不相容、其他租戶同版號 | 合法回復產生 v14 且保留 v13，記錄來源 v12。超額送審，其他不合法操作拒絕或保持限制，不能恢復舊權限 |
+| CFG-11-E | 對已生效的直存請求以原鍵重試，另以不同鍵重送舊版。對同一資源已有待審時再直存或另開一案 | 原鍵仍取得原結果，不被新版本誤判。不同鍵舊版 412，衝突中的新寫入 409。即時封鎖仍可用 |
+| CFG-12-A | 提出 40，另一工作階段查看待辦。退回、補原因重提、本人撤回、他人撤回、對終態重送 | 202 後仍是 20。退回需原因，重提新案不繼承核准。僅本人可撤待審，重送不重複，所有非生效狀態保留舊值 |
+| CFG-12-B | 同時送出最後核准、退回與撤回。重放決策。首票後撤銷審核人或申請人資格 | 僅一個終態，失敗方重讀，重放不重複計票。資格失效不能生效。核准有效且提交成功才有一個新版本 |
+| CFG-12-C | 混合三個租戶的待辦與本人申請，分頁後以另一身分重開原網址。審核中撤銷可見範圍 | 先驗權才計數。無關單位看不到摘要、審核意見或申請存在。已失權的申請者也不能再讀內容，舊快取清除 |
+| CFG-13-A | 保險申請 Regression Test。申請人自審、同人兼兩方、只核一方、雙方核准、PROD 漏平台核准 | 自審及重複計票拒絕。部分核准無執行權。UAT 雙方核准後才允許有角色者呼叫，PROD 另加審。支付及其他環境不變 |
+| CFG-13-B | 使用者角色由 Developer 改 Viewer。縮小可見範圍、下架、租戶移除時仍有相依。再測撤銷單筆訂閱 | 目錄、圖表、本人權限、預檢與實際執行一致。依賴未解不破壞性套用。帳號及上游資料保留，僅目標訂閱受影響 |
+| CFG-13-C | 兩副本跨節點撤權、緊急封鎖、在途串流、重啟、歷史回復。停掉快取通知後重試 | 下一步不能使用過期授權，既有受限串流停止。無法確認權限時拒絕。回復、重啟、到複核期限都不解鎖 |
+| CFG-13-D | 以有歷史讀權但無匯出或編輯權者查看差異，直接請求 YAML、跨租戶同 ID 版本與回復。再以移除資源的舊 ID 建立新資料 | 只顯示當前獲准的去敏歷史。未授權匯出及回復均拒絕。新資源不能繼承原歷史、訂閱或秘密參照 |
+| CFG-14-A | 1440、1024、375 px 分別跑立即儲存、跨帳號審核、比較回復。以鍵盤操作、返回修改、清空必填欄位、斷網 | 一般儲存一次確認，敏感變更顯示差異及原因。沒有 Git 跳轉、原型模擬按鈕、水平溢位或焦點遺失。錯誤可修正，未知結果不假成功 |
+| CFG-14-B | 1,000 項能力、200 個使用單位。搜尋、末頁、圖表切換、舊頁深連結、切租戶時延遲回應 | 圖每頁最多五筆，統計只含可見資料。選取一致，不改 Fleet 作用中主機。舊回應不覆寫新範圍，待審與生效資訊分開 |
+| CFG-15-A | 六類資源經表單、API、YAML 匯入同一差異，匯出指定版本再匯入。測密鑰、未知鍵、重複鍵、去敏摘要與未授權欄位 | 同樣的語意得到相同風險與審核要求。相同內容無差異，敏感欄位不外洩或被清空，非法匯入不寫入 |
+| CFG-15-B | 禁用 Git 完成所有核心操作。若選配鏡像，再斷線、補送、重複及亂序通知、遠端改檔 | 無外部 Git 請求也能儲存、審核與回復。鏡像故障不回退已生效值，不反向寫入。未建鏡像時只可將鏡像子項標為不適用 |
+| CFG-16-A | 對照 Direct、legacy、gitops、versioned，逐一測既有直接寫入、POST /users 夾帶角色、有效身分及 Run 操作 | Direct 不新增後端依賴，legacy 行為保留，gitops 維持既有保護及同步，versioned 無旁路且不誤擋正常即時操作 |
+
+### CFG-16　證據門檻
+
+1. 每個案例分別記錄「未執行／通過／失敗／阻塞／不適用」、建置及遷移版本、模式、範圍、輸入、預期、實際、重現步驟、去敏 requestId、changeId、前後版本與證據路徑。每個不適用項需附原因。關鍵負測試不可以功能尚未實作為由標為不適用。
+2. 單元測試覆蓋政策與狀態轉移。真實 PostgreSQL API 測交易、競爭與重啟。正式建置瀏覽器測登入、送審與回復。需附型別、靜態檢查、建置、既有回歸及新測試結果。截圖不能取代 API、資料庫或授權斷言。
+3. 本機、公司目標環境及選配整合分列。未驗證的企業身分、實際部署副本、還原程序列為待驗，不能沿用舊建置結論。安全隔離、授權、資料一致性或回復失敗均阻擋發布。只有已配置的外部整合才列其部署驗收，無 Git 模式不可省測。
+
+## Tenant Permission Acceptance
+
+> 以下為舊版驗收與原型紀錄。原先的 Git 合併與同步測試只適用 gitops。
+
+**2026-12-19 本機驗證進度（建置 `x6vZwSBpAlgkoFbTr30lu`）**：進度只記在[任務清單](agent-ui-capability-plan.md#tenant-permission-tasks)。
+
+- **本機已完成**：
+  - `tsc --noEmit`：PASS（0 錯誤）
+  - `eslint src`：PASS（0 錯誤、0 警告）
+  - `node --experimental-strip-types --test agent-ui-delivery/tests/*.test.mjs`：PASS（**122/122**，含新增 `tests/tenant-permission-workflow.test.mjs` 覆蓋 HYB-05 範圍隔離與 YAML 可見性、HYB-08 訂閱擴權雙審／下架阻擋／縮小名單阻擋／提供方撤銷、HYB-09 Team Admin 委派邊界與禁自授、HYB-10 租戶移除計畫與越權阻擋）
+  - `next build` + `check-direct-build.mjs`：PASS（建置 `x6vZwSBpAlgkoFbTr30lu`，239 來源檔／281 產物檔，Direct 隔離零污染，含新增 `/tenants/[tenantId]/config/changes/[changeId]/withdraw` 與 `/platform/config/changes/[changeId]/withdraw` 路由）
+- **實機 PostgreSQL 16 + 正式版 Next.js + Playwright Chrome E2E**（`node tests/hyb-11-live-e2e.mjs`，Run ID `60e0db4c`，臨時容器已自動清理）：
+  - `migrations0001to0004Idempotent`：**PASS**（`0001～0004` 兩次執行冪等）
+  - `hyb05ScopedAuthzAndYaml`：**PASS**（甲組 UAT 可見 YAML；乙組 UAT 與甲組 PROD 回 `yaml: null`；越界提案回 `403`）
+  - `hyb06Scale1000And200AndPermissions`：**PASS**（1,000 項能力 `page=1`／`page=200` 各 5 筆；200 個使用單位分頁正確；Bob `canRun=true`、Cletus `personal_role_read_only`）
+  - `hyb07And08SubmitMineWithdraw`：**PASS**（並行 5 → 8 提案冪等去重 `202`、審核期間有效值仍為 5、重登 `GET C/changes?mine=true` 可查、他人撤回 `403`、本人撤回 `200` 與冪等重送 `200`）
+  - `hyb09RoleDelegation`：**PASS**（Team Admin 嘗試授予 `team_admin` 回 `403`）
+  - `playwright1440_1024_375ZeroOverflow`：**PASS**（1440×900、1024×768、375×900 登入、「租戶與權限」、「我的申請」顯示已撤回紀錄，0 頁面錯誤、0 水平溢出）
+- **尚待公司目標環境驗證（非本機範圍）**：公司真實 Git PR 與受保護分支 CI、企業 IdP 群組同步、外部 Vault 集群與多副本集群同步。
+
+| 任務 | 最小驗收案例與預期 |
+| --- | --- |
+| HYB-05 | 同一人是甲組 UAT 管理員、乙組及 PROD 唯讀。甲組合法提案成功，改目標、混入越界項目、直接讀 YAML 或送審均被拒。預覽後撤權也不能送審。平台管理員不因管理權取得 Run 執行權 |
+| HYB-06 | 選 Regression Test，切換圖表仍選同一項。從提供方核對兩個使用單位的不同授權。未獲准單位不出現在列表與統計。單位可用、本人唯讀時顯示原因。切換租戶後延遲回應不回填 |
+| HYB-07 | 新增訂閱，返回修改再送審。雙擊或重試只產生一張申請，重新登入仍可查。本人可撤回待審項，其他人不可。與合併競爭時重讀狀態。舊修訂須重新預覽。另測已合併未套用仍不可執行，套用後重驗才可使用 |
+| HYB-08 | 將並行上限 5 改 8，審核中仍顯示有效值 5。另測發布可見但不能呼叫、有相依時阻擋下架、撤銷只影響指定訂閱、緊急封鎖立即阻擋且回滾不解鎖 |
+| HYB-09 | 覆蓋五角色。新增、修改、移除一般綁定後核對實際授權及帳號保留。不可自授、改管理角色或透過外部群組升權。沒有管理權時不列他人成員資料 |
+| HYB-10 | 平台管理員建立新租戶，驗證無預設訂閱或跨單位內容。改名保留 ID，配額異動標明全租戶。缺移轉與保留計畫、仍有相依或移除最後管理員均被阻擋 |
+| HYB-11 | 1440、1024、375 px 測鍵盤、焦點、返回修改、切換範圍、空結果、錯誤與重試。1,000 項能力及 200 個使用單位測搜尋、篩選、末頁和圖表一致性，圖每頁最多五筆。確認一般申請不用 YAML 或複製 ID。Direct 無新增請求，舊 Managed 保持原流程 |
+
+每案記錄建置版本、環境、測試身分與範圍、操作及實際結果。寫入案例附去敏 changeId、前後版本或拒絕原因，畫面案例附截圖。正式環境另驗真實 PR 建立與撤回、雙方審核、PROD 加審、IdP 撤權及多副本同步。未執行的項目標示待驗。
+
+## Config as Code Verification
+
+### 2026-12-18 本機單元、建置、實機 PostgreSQL 16 與 Playwright 驗收結果
+
+- **版本與環境**：獨立前端 `agent-ui-delivery`（正式建置 `alAc_kBn2T9-SuPR-lDZR`）、Windows、Node v22.17.0、Next.js 15.5.18、PostgreSQL 16（`pgvector/pgvector:pg16`）、Chrome Playwright。
+- **靜態與單元驗證**：
+  - `tsc --noEmit` 與 `eslint src`：PASS（0 錯誤、0 警告）。
+  - `node --experimental-strip-types --test tests/*.test.mjs`：PASS（**118/118**，含 `tests/multi-tenant-config-as-code.test.mjs` 完整覆蓋 CFG-01～08 與 HYB-03 規則）。
+  - `next build` + `node scripts/check-direct-build.mjs`：PASS（建置 `alAc_kBn2T9-SuPR-lDZR`，236 來源檔／273 產物檔，Direct 隔離零污染）。
+- **實機 PostgreSQL 16 + 正式版 Next.js + Playwright E2E**（`node tests/multi-tenant-live-e2e.mjs`，Run ID `23104f94`，臨時容器已自動清理）：
+  - `migrationsIdempotent`：**PASS**（`0001`～`0003` 重複執行冪等）。
+  - `hyb01TenantIsolation`：**PASS**（Alice 3 租戶／Bob 僅 `payment-dev`／Mary 僅 `insurance`；缺 `X-Tenant-Id` 400、跨租戶 403、路徑與標頭不符 400）。
+  - `cfg02LegacyWriteBlockedAndAtomicUserCreate`：**PASS**（`POST /runtimes` 回 `409 config_managed_by_git`、`POST /users` 夾帶 `role/teamId` 整筆 409 且 `cp_users` 零殘留；純身分 `POST /users` 201、維運 `POST /runtimes/{id}/test` 200）。
+  - `hyb02CatalogAndBindings` & `hyb03Preflight`：**PASS**（支付開發課 `active` 且 Preflight `canStart=true`，保險系統部 `not_subscribed` 僅可探索且 Preflight `canStart=false`）。
+  - `cfg03PlanIdempotentSubmit`：**PASS**（Plan 200 附雙邊審核條件；瀏覽器夾帶 `status: approved` 回 422；相同 `Idempotency-Key` + 同摘要去重回 202、異摘要回 409）。
+  - `cfg07EmergencySuspensionAndReconcile`：**PASS**（緊急封鎖 201 後立即阻擋 Preflight 回 `emergency_suspended`；Reconcile 拒絕任意分支 400、合法重查 202）。
+  - `cfg06Playwright1440And375ZeroOverflow`：**PASS**（1440×900 與 375×900 登入、切換租戶、檢視「租戶與服務」與「設定管理」，0 頁面錯誤、0 水平溢出）。
+- **尚待公司目標環境驗證**：實際 Git 供應商與受保護分支 CI、企業 IdP 群組同步、外部 Vault 集群與跨副本多節點快取同步。
+
+[設計基準](agent-ui-config-as-code.md) · [API](agentos-api-contract.md#config-as-code-api)。以下為各案例本機驗證狀態（目標環境整合項目另列於上方）：
+
+| 案例 | 操作與通過條件 |
+| --- | --- |
+| [x] CFG-01 | 同一文件從表單、YAML 及 Git 產生相同標準化結果。拒絕重複鍵、未知版本、跨租戶路徑、未核准端點、明文密鑰、跨環境及循環引用。去敏資料不可藉匯入清空秘密 |
+| [x] CFG-02 | 既有 MGD 匯出及影子比對不改正式狀態。未歸戶、凍結前版本變動或失去最後管理員時阻擋切換。切換後逐一測試舊寫入及 POST /users 夾帶角色，確定無殘留帳號、角色或部分更新 |
+| [x] CFG-03 | 同鍵同內容提交兩次僅一個申請，異內容 409，舊修訂 412。相同提交重送無重複綁定。交易中斷保留前版與封鎖，並行較舊工作不得覆蓋新版 |
+| [x] CFG-04 | 直接推送、冒名、未核准來源、審核後改檔或撤去核准者權限均不套用。未合併及已合併未套用兩階段都無新增使用權。驗證完整稽核關聯 |
+| [x] CFG-05 | 模擬事件漏送、重複、亂序、Git 中斷、跨庫缺版本與副本快取延遲。確認定期補查、狀態未知提示、無直接寫入降級或舊授權復活。支付訂閱生效後保險仍只能探索 |
+| [x] CFG-06 | 桌機與 375 px 測試表單、YAML、預覽、送審、衝突重做及焦點。跨租戶切換、深連結及版本差異不得洩漏其他租戶草稿、路徑、相依數或原始設定 |
+| [x] CFG-07 | 比對偏差、未套用、失聯和主機異常。封鎖後重啟、重同步、到複核期限及還原 PR 均不自動解鎖。驗證在途步驟、串流與明確解鎖流程 |
+| [x] CFG-08 | 自審、同人代表雙方、僅單方核准、PROD 缺平台審核、訂閱過期與步驟不符均拒絕。任一方能立即縮權，不能藉撤銷夾帶擴權 |
+| [x] 回歸 | Direct 無設定管理端點或 Git 請求，未切換 Managed 保留原有授權行為。已切換後可依權限測試 Runtime、刷新 Fleet、執行或取消 Run、處理人工審批及停權，均不建立設定 PR |
+
+## Tenant Permission Proposal Prototype
+
+[租戶與權限原型](agent-ui-ux-prototype.html#hybrid) 使用 Chrome headless 與 playwright-core 在 1440、1024、375 px 驗證。全部為本頁模擬，未連接正式授權、Git 或同步程序。重新整理清除申請。以下結果不能作為後端隔離與 CFG 上線證據。
+
+- 從新增授權選擇能力，填寫原因、返回修改、預覽、送出後查詢並撤回。將 Impact Analysis 並行上限從 5 提案改為 8，送審後原權限仍顯示 5。另測撤銷訂閱。
+- 測試角色綁定新增、修改及移除，租戶建立、編輯及移除計畫，提供方發布、調整可見範圍及下架。移除只送出提案，未刪除任何資料。
+- 模擬五個角色，確認 Team Admin 在支付開發課 UAT 能提案、PROD 無委派時不能提案，Developer、Viewer、Operator 不顯示管理按鈕。切換身分不顯示前一人的申請。
+- 在千筆能力情境測試選擇器翻頁、搜尋及選取，再切表格跳至第 200 頁。Direct 不顯示租戶入口。測試過程未觀察到 pageerror。
+
+## Hybrid Relationship View Verification
+
+2026-12-18（台灣）｜[關係圖與表格](agent-ui-ux-prototype.html#hybrid)更新後，使用 Chrome headless 與 playwright-core 在 1440、1024、375 px 通過以下互動測試。下方 HYB 原型初版的類別按鈕已改為選單，逾時演練仍在 Software Delivery 區。
+
+- 支付開發課選 Regression Test → 比較使用單位 → 保險系統部未授權 → 查看此單位的能力。切表格保留選取，未變更 Fleet activeId。
+- 模擬 1,000 項能力，每頁五筆，首碼 1，跳至第 200 頁可見第 1,000 筆。搜尋單筆、無結果、清除、待套用篩選及技術服務處查看 200 個使用單位均通過。
+- 切換 Developer、Viewer 後檢查個人執行權提示，切換環境清除模擬逾時狀態，Direct 無此分頁。未觀察到頁面錯誤或關係區水平溢位。
+
+僅驗證前端假資料。大量情境分別模擬一個使用方的能力清單與提供方的單項能力使用者，額外生成項目不做跨視角跳轉。正式版須由後端先驗權，再按條件統計、分頁，另測多提供方、角色撤銷、Git 同步與真實負載。
+
+## Hybrid Multi-Tenant Verification
+
+2026-12-18（台灣）｜以 Node、playwright-core 和本機 Chrome headless 開啟 [HTML 原型](agent-ui-ux-prototype.html)，1440×900、375×900 各跑一次。兩者皆通過，無 pageerror，文件寬度等於視窗寬度，新增分頁內元素未超出右界。
+
+| 重現步驟 | 本機觀察 |
+| --- | --- |
+| Alice → Managed → 租戶與服務 → 支付開發課 UAT | 顯示 Impact Analysis，模擬逾時與查詢均保留 IA-17 |
+| 切保險系統部 → Testing，再切 PROD → Security | 清除 IA-17，兩次選取各顯示阻擋提示，Fleet activeId 不變 |
+| 篩選 Evaluation 與 Knowledge | Evaluation 僅顯示 Answer Quality，切回 Knowledge 可操作逾時情境 |
+| 技術服務處 → UAT → Testing | Regression Test 顯示支付開發課已授權、保險系統部未授權，逐一比對兩個使用方目錄結果一致 |
+| 切 Mary，再載入 Direct 24 台 | 租戶選項縮為一個，Direct 無租戶分頁 |
+
+**待實機驗收**。HTML 沒有後端，以上結果只覆蓋互動。正式上線前須保留以下測試的去敏證據。
+
+- [ ] A、B 同名資源與相同使用者，竄改租戶、深連結、代理、搜尋、匯出、SSE、快取與向量查詢均不可取得對方資料或計數。切換或撤權後遲到回應不可寫回。
+- [ ] 拒絕錯誤受眾、過期憑證、跨環境、未核准轉呼叫與預檢後撤權。確認有呼叫權但無子 Run 讀權者只見授權摘要。
+- [ ] 在送出前、受理後未記錄 ID、結果回傳前分別中斷並重啟。核對父子紀錄、無重複 PR、未知結果不盲重送，取消未確認不顯示成功。
+- [ ] 租戶 A 打滿配額時 B 仍可執行，版本回滾不改在途綁定。回歸 Direct 零背景掃描及 Managed 單機操作。
+
 ## Fleet Monitoring & Scale UI Verification
 
 ### 2026-12-17 本機單元、Direct 無後端與 Managed PostgreSQL 實機驗收結果
