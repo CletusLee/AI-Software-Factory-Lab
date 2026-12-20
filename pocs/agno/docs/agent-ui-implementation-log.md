@@ -1,5 +1,16 @@
 # Agno POC Agent UI 實作與驗證紀錄
 
+## CFG-09a
+
+本機 [Managed Compose](../docker-compose.managed.yml) 分別設定多租戶與設定管理，預設 `true` 和 `versioned`。未使用這份 Compose 的應用程式仍預設 `legacy`。授權模式維持原值。重新建立 agent-ui 時才讀入新設定。
+
+1. 既有部署若需維持直寫，重建前在 Compose 使用的環境指定 `CONTROL_PLANE_CONFIG_MODE=legacy`。使用 Git 流程的部署指定 `gitops` 並沿用原有同步設定。
+2. 切換前確認 migrations、資料庫權限及兩位可登入的平台管理員。若本機只有 bootstrap 管理員，先在 legacy 的「帳號與權限 → 新增帳號」為另一位授權人員選擇 Platform Admin 和平台範圍。切換後建立本機帳號只建立身分，無法同時直寫角色。
+3. 沿用原有 Compose 專案、環境檔、網路和密鑰掛載，以 `CONTROL_PLANE_CONFIG_MODE=versioned` 重新建置及建立 agent-ui。確認控制台顯示版本模式。若需要回復，先核對待審變更與已生效設定，再指定原模式重建。切換模式不會撤銷資料庫變更。
+4. 進入「租戶與服務 → 租戶設定 → 新增租戶」，填寫原因並預覽送審。另一位平台管理員在「變更中心 → 平台層 → 待我審核」核准。沒有租戶時直接顯示平台層。租戶建立後另辦成員授權與基礎設施配置。
+
+表單使用去除頭尾空白後的租戶識別碼作為變更目標。受控模式隱藏舊團隊、角色及主機直寫操作。設定管理依預覽結果區分儲存與送審，更新與刪除附帶所讀版本。詳見[驗收證據](agent-ui-verification-evidence.md#cfg-09a)。
+
 **最新交接**　請先讀 [Phase 2 Tenant RBAC 實作交接](agent-ui-tenant-rbac-handoff.md)。該文件記錄本輪已完成與未完成的程式、測試及安全限制。TR-01～08 尚未完成。
 
 ### TR 交易式角色變更鎖定與真實資料庫盤點預演（本輪增量）

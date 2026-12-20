@@ -31,7 +31,15 @@
 
 ## Versioned Configuration API
 
-**CFG-09～16 新需求，尚未交付。** 前綴 `/api/control-plane/v1`，C 代表 `/tenants/{tenantId}/config` 或 `/platform/config`。下列規則只在 versioned 啟用。沿用 Session、CSRF、no-store、requestId、既有租戶標頭與伺服器端逐資源驗權。[政策與狀態](agent-ui-config-as-code.md#versioned-configuration)優先於舊 GitOps 的 PR 與同步流程。Direct 無此介面。
+**CFG-09～16 目標契約，分項結果見[驗收證據](agent-ui-verification-evidence.md#cfg-09a)。** 前綴 `/api/control-plane/v1`，C 代表 `/tenants/{tenantId}/config` 或 `/platform/config`。下列規則只在 versioned 啟用。沿用 Session、CSRF、no-store、requestId、既有租戶標頭與伺服器端逐資源驗權。[政策與狀態](agent-ui-config-as-code.md#versioned-configuration)優先於舊 GitOps 的 PR 與同步流程。Direct 無此介面。
+
+### CFG-09a　平台建立租戶
+
+`GET /auth/me` 的 `multiTenantEnabled` 與 `configMode` 獨立判讀。平台管理員即使沒有租戶，也可對 `/platform/config` 提案。平台請求不需要租戶標頭，租戶路徑仍須驗證成員與範圍。
+
+- `POST /platform/config/plans` 的變更使用 `op=create`、`kind=Tenant`。目標 `id` 必須等於 `document.metadata.id`，不指定 tenantId 或 environment。識別碼不一致會阻擋計畫並回報 `change_key_mismatch`。
+- 預覽判定 `review` 後以 `intent=submit`、計畫 ID、摘要及原因送到 `POST /platform/config/changes`。回應 202、`in_review`，此時尚未建立租戶。
+- 另一位平台管理員向 `POST /platform/config/changes/{changeId}/decisions` 提交核准及預期變更版本。自審回 403，核准套用後建立第 1 版，未自動授予成員資格。非 versioned 模式的站內決策端點回 404。
 
 ### CFG-09～11　儲存契約
 

@@ -60,6 +60,10 @@ The repository includes three independent implementations of the shared AI Softw
 | Agno + Grafana Tempo | Independent Agno AgentOS POC; OpenTelemetry OTLP/HTTP to Tempo; Grafana Explore | `Set-Location pocs/agno-tempo; docker compose -p agno-factory-tempo build agentos backstage agent-ui; docker compose -p agno-factory-tempo up -d` | AgentOS `:7877`, Agent UI `:3010`, LibreChat `:3090`, Backstage `:7107`, Grafana `:3002`, report `:7878/report` | [Agno + Tempo POC README](pocs/agno-tempo/README.md) |
 | CrewAI | CrewAI API; optional Langfuse observability | `Set-Location pocs/crewai; docker compose up -d --build crewai-api` | API `:7790`; optional LibreChat `:3081`, Backstage `:7008`, Langfuse `:3002` | [CrewAI POC README](pocs/crewai/README.md) |
 
+### Managed Agent UI · Tenant management
+
+[Factory 租戶管理圖解](pocs/agno/README.md#factory-租戶管理圖解) walks through the first tenant, independent approval, membership, administrator roles and AgentOS ownership. In the local example, select **Factory → AgentOS 管理 → DEV** to find the **TEST** runtime.
+
 ### Standalone Agent UI for Agno 3.2.1 & Metadata Providers
 
 To connect your own AgentOS, start with the [standalone Agent UI quick start](https://github.com/CletusLee/agent-ui#quick-start). The latest Provider-enabled release ([`e183ebe`](https://github.com/CletusLee/agent-ui/tree/e183ebe5fb68e168ce24ddc8dd10581794952124)) extends the [earlier 3.2.1 baseline (`9c000b7`)](https://github.com/CletusLee/agent-ui/tree/9c000b73267256e3d37e920644821b3d0f560d22) with a unified `MetadataProvider` layer (`PROV-01`–`PROV-10`): it connects directly to unmodified **Agno 3.2.1** and **Agno 2.9.0** without `/factory/*` patches, derives Workflow references in the browser, and optionally layers per-connection **Metadata Manifest v1** snapshots ([exporter](pocs/agno/integration/export_manifest.py)), **Work Items**, and server-side **Langfuse v3 / GitHub / GitLab / Jira** adapters via **Control Plane → Connections → Metadata & Provider Sources**.

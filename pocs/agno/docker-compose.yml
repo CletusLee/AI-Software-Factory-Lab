@@ -137,6 +137,7 @@ services:
   agentos:
     image: cletus/agno-agentos:3.2.1
     container_name: factory-agentos
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7777"]
     ports:
       - "${AGENTOS_PORT:-7777}:7777"
     environment:
@@ -178,6 +179,7 @@ services:
         condition: service_healthy
     networks:
       - factory-net
+      - agentos-managed-bridge
 
   agentos-secondary:
     extends:
@@ -194,6 +196,8 @@ services:
       AGENTOS_DB_SCHEMA: ai_secondary
     volumes:
       - agentos_secondary_output:/app/swarm-output
+    networks:
+      - factory-net
 
   # ==========================================
   # 3. 開源版 Agno Agent UI (Next.js 前端)
@@ -357,6 +361,9 @@ services:
 
 networks:
   factory-net:
+    driver: bridge
+  agentos-managed-bridge:
+    name: agno-agentos-managed-bridge
     driver: bridge
 
 volumes:

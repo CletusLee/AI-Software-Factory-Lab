@@ -1,5 +1,21 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+## CFG-09a
+
+隔離正式建置 `Sz5AE6uOOD7AKceQIQZyO`，PostgreSQL 16 與 Chrome Run `ee108024`，8/8 檢查通過。Node 測試 167/167 通過，相關元件 ESLint、建置型別檢查通過。
+
+- Compose 展開確認多租戶預設搭配 versioned、覆寫 legacy／gitops、關閉多租戶並保留 versioned。後兩種替代設定只驗證組態，未做完整瀏覽器回歸。
+- 兩位平台管理員均無租戶成員資格。Chrome 填入含首尾空白的 ` risk-unit `，送審後查無租戶。申請人自審回 403，另一位從平台變更中心核准後，資料庫才出現 `risk-unit`、風控部、active、版本 1。未自動加入成員，兩個頁面均未發送租戶範圍請求。
+- versioned 拒絕直接寫入 Runtime、Team、角色綁定及建立帳號時夾帶角色，均回 409。相同帳號移除授權欄位後建立成功。另驗證配額直接儲存、超額審核、版本回復、跨租戶訂閱及預檢。進階 YAML 編輯器未逐項做瀏覽器驗收。
+- 既有本機資料庫只讀盤點為 1 位啟用的平台管理員、0 個啟用租戶，已有版本表。未切換服務，未建立真實帳號或租戶。隔離測試未使用現場 Vault 動態權限。
+
+在已安裝相依套件、Chrome 和 Docker 的 `agent-ui-delivery` 目錄，以 PowerShell 重跑隔離驗收。
+
+```powershell
+$env:TEST_TENANT_UI = '1'
+node tests/versioned-config-isolated-live.mjs
+```
+
 **最新局部驗證**　150 項本機單元及回歸測試、TypeScript、相關 ESLint 與隔離 PostgreSQL 局部測試通過。既有 versioned 設定流程亦於隔離 build 與 PostgreSQL 測試通過，該 build 不含最後補入的所有新檔。詳細範圍和未驗項目見 [Phase 2 實作交接](agent-ui-tenant-rbac-handoff.md)。TR 產品驗收仍待執行。
 
 ### 租戶選擇器與登出確認的局部驗證

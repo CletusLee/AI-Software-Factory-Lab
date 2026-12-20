@@ -2,6 +2,8 @@
 
 ## Managed Control Plane · 2026-12-17
 
+**[Factory 租戶管理圖解](#factory-租戶管理圖解)** · [建立與審核](#建立與審核) · [成員與主機歸戶](#成員與主機歸戶) · [常見問題](#租戶常見問題)
+
 Agent UI (`agent-ui-delivery`, build `WOWcbzbIX5hnYNdxsm6xj`) now supports both **Direct mode** (default, zero DB/Vault dependency) and **Managed Control Plane mode** (`MGD-01`–`MGD-09`, PostgreSQL + HashiCorp Vault dynamic DB leases + 5-role RBAC + Multi-AgentOS proxy).
 
 - **Pure UI Direct quickstart (no DB/Vault/AgentOS)**: `docker compose -f pocs/agno/docker-compose.ui-only.yml up --build`
@@ -9,6 +11,96 @@ Agent UI (`agent-ui-delivery`, build `WOWcbzbIX5hnYNdxsm6xj`) now supports both 
 - **Migrations & one-time admin bootstrap**: `agent-ui-delivery/scripts/cp-migrate.mjs` and `agent-ui-delivery/scripts/cp-bootstrap-admin.mjs` (runs once on an empty DB; normal restarts require no admin password or static DB password).
 - **Automated verification**: `node pocs/agno/tests/managed-e2e/verify.mjs` ([report](docs/agent-ui-cap-321/managed-e2e-report.json)), plus 109/109 unit tests in `agent-ui-delivery/tests/*.test.mjs`.
 - **Docs & screenshots**: [Capability Plan](docs/agent-ui-capability-plan.md#managed-control-plane-scope) · [Implementation Log](docs/agent-ui-implementation-log.md#managed-control-plane-handoff) · [Verification Evidence](docs/agent-ui-verification-evidence.md#managed-control-plane-verification) · [API Contract](docs/agentos-api-contract.md#managed-control-plane-api) · [Agent UI README & Screenshots](../../agent-ui-delivery/README.md#managed-control-plane-enterprise-mode)
+
+### Factory 租戶管理圖解
+
+本節對應 [Agent UI `7449487`](https://github.com/CletusLee/agent-ui/tree/7449487e2ffd5830360f1177dd117a09d670cdc5)。Managed Compose 從主專案根目錄的 `agent-ui-delivery/` 建置，請使用該版本的原始碼重現此流程。
+
+**第一次使用這台本機環境**，登入 [Agent UI](http://localhost:3000/?view=control)，確認頁首顯示 **Factory**，開啟 **AgentOS 管理**，環境選 **DEV**。應能看到 **TEST** 主機及其所屬團隊。只有一個租戶時，頁首直接顯示名稱。有多個租戶時，先切換租戶再選環境。
+
+下圖是本機已完成的配置。全新部署不會自動建立這些帳號、角色或主機。
+
+```mermaid
+flowchart TB
+    P["platform-admin<br/>平台管理員"] -->|成員資格| F["Factory 租戶<br/>factory"]
+    L["Lead-Developer"] -->|成員資格| F
+    L -->|Tenant Admin| F
+    F -->|包含| T["所屬團隊"]
+    L -->|Team Admin + Developer| T
+    T -->|管理主機| R["TEST · DEV<br/>AgentOS"]
+    F -->|主機歸戶| R
+```
+
+**圖一**　成員資格決定登入後可選哪些租戶。角色決定能執行哪些操作。主機還須歸入該租戶，才會出現在相應的主機清單。平台管理員可審核平台設定，執行業務工作仍須另有授權。
+
+### 建立與審核
+
+在 [Managed Compose](docker-compose.managed.yml) 中，多租戶與設定管理可各自調整。下表是本機使用的組合。直接啟動應用程式時，預設為 Direct，未設定的多租戶與設定模式分別為 `false`、`legacy`。
+
+| 設定 | 本機值 | 控制的行為 |
+| --- | --- | --- |
+| `CONTROL_PLANE_MODE` | `managed` | 登入、平台管理與稽核 |
+| `CONTROL_PLANE_MULTI_TENANT` | `true` | 租戶選擇與請求範圍 |
+| `CONTROL_PLANE_CONFIG_MODE` | `versioned` | 站內預覽、審核與版本歷史。使用 `gitops` 時走外部審核及同步流程 |
+| `CONTROL_PLANE_TENANT_RBAC_MODE` | `legacy_only` | 主機權限仍依團隊角色判斷，成員管理另檢查租戶角色 |
+
+首次啟用站內審核前，先備妥兩位可登入的平台管理員。若只有初始管理員，請依[切換步驟](docs/agent-ui-implementation-log.md#cfg-09a)在 legacy 階段完成第二位管理員的設定。versioned 模式下「新增帳號」只建立身分。
+
+```mermaid
+sequenceDiagram
+    participant A as 提案人
+    participant C as 變更中心
+    participant B as 另一位平台管理員
+    A->>C: 預覽差異、填寫原因、確認送審
+    C-->>A: in_review（租戶尚未建立）
+    B->>C: 平台層 → 待我審核
+    alt 核准並套用成功
+        C-->>A: applied（租戶第 1 版）
+    else 退回
+        C-->>A: 查看原因，修正後重新提案
+    end
+```
+
+**圖二**　開啟 [租戶與服務](http://localhost:3000/?view=control&control_tab=tenants-services) → **租戶設定 → ＋ 新增租戶**。尚未加入任何租戶的平台管理員可從平台層開始。申請人不能自審。
+
+| 欄位 | Factory 範例 |
+| --- | --- |
+| 租戶 ID、顯示名稱 | `factory`、Factory |
+| 組織單位代碼 | `org-factory` |
+| 隔離方式 | `dedicated_schema` |
+| 並行配額上限 | 10 |
+| 表單帶入的環境 | DEV、UAT、PROD |
+
+建立其他租戶時請使用新的穩定 ID。核准後先確認狀態為 `applied`。新租戶預設沒有成員或服務訂閱。隔離方式記錄在控制平面，實體 schema、資料庫或部署仍須另外配置。
+
+### 成員與主機歸戶
+
+| 目的 | 操作位置與檢查方式 |
+| --- | --- |
+| 讓帳號看見租戶 | 由部署管理員建立帳號與租戶的成員對應（`cp_tenant_members`）。重新登入，確認頁首出現租戶名稱。 |
+| 指派 Tenant Admin | 已加入租戶的平台管理員選 **租戶與服務 → 成員與角色 → 成員與角色（單一有效租戶綁定）**。選既有帳號、Tenant Admin 和全部租戶環境，填原因後點 **預覽差異 → 送出獨立審核**。 |
+| 審核 Tenant Admin | 另一位具備該租戶操作範圍的平台管理員在同頁 **角色變更審核紀錄** 選 **核准並套用**。租戶建立申請則在 **變更中心** 處理。 |
+| 接入既有 AgentOS | 由部署管理員核對主機、所屬團隊及原有角色綁定，將三者映射到相同租戶。確認原有端點及團隊憑證對應仍有效。舊主機的租戶歸屬無法用一般名稱編輯完成。 |
+| 保留既有開發權限 | 本例保留原有的 Developer 角色，另經審核加入全環境 Team Admin。使用 `legacy_only` 或 `dual_intersection` 時，非平台管理員管理成員還需完整的團隊管理範圍。 |
+| 調整配額 | 在 **租戶設定** 查看核定值及硬上限。核定範圍內可直接儲存，超過核定值須送審，超過硬上限會被拒絕。 |
+
+現行介面中的角色申請與登入成員對應分開維護。新租戶尚無成員時，先由部署管理員完成首次歸戶。切換授權模式前請參閱[移轉與回復手冊](docs/agent-ui-tenant-rbac-cutover-runbook.md)。
+
+### 租戶常見問題
+
+```mermaid
+flowchart TD
+    A{"頁首有 Factory 嗎？"} -->|沒有| B["確認租戶已生效、帳號已加入<br/>再重新登入"]
+    A -->|有| C{"DEV 看得到 TEST 嗎？"}
+    C -->|看不到| D["清除篩選，核對主機歸戶<br/>及所屬團隊的主機讀取權"]
+    C -->|看得到| E{"需要哪種操作？"}
+    E -->|管理成員| G["確認 Tenant Admin、全部環境<br/>及目前模式的團隊委派"]
+    E -->|執行工作| H["確認主機健康、執行權限<br/>及團隊憑證對應"]
+```
+
+**圖三**　依序檢查租戶、主機與操作權限。若送審後找不到申請，先確認審核頁面、平台層或本租戶範圍，以及登入者是否為提案人。
+
+進階查核可參閱 [API 契約](docs/agentos-api-contract.md#versioned-configuration-api) 和 [Chrome 與 PostgreSQL 驗收紀錄](docs/agent-ui-verification-evidence.md#cfg-09a)。
 
 ## Standalone Agent UI · 2026-12-13
 

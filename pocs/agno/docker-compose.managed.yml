@@ -50,6 +50,9 @@ services:
       - "127.0.0.1:${AGENT_UI_PORT:-3000}:3000"
     environment:
       CONTROL_PLANE_MODE: managed
+      CONTROL_PLANE_MULTI_TENANT: ${CONTROL_PLANE_MULTI_TENANT:-true}
+      # Set legacy before recreating an existing deployment that still uses direct writes.
+      CONTROL_PLANE_CONFIG_MODE: ${CONTROL_PLANE_CONFIG_MODE:-versioned}
       CONTROL_PLANE_AUTH_PROVIDER: ${CONTROL_PLANE_AUTH_PROVIDER:-postgres}
       CONTROL_PLANE_AUTHZ_PROVIDER: ${CONTROL_PLANE_AUTHZ_PROVIDER:-postgres}
       CONTROL_PLANE_AUDIT_STORE: ${CONTROL_PLANE_AUDIT_STORE:-stdout}
@@ -72,11 +75,14 @@ services:
     depends_on:
       cp-postgres:
         condition: service_healthy
-    networks: [cp-net]
+    networks: [cp-net, agentos-managed-bridge]
 
 networks:
   cp-net:
     driver: bridge
+  agentos-managed-bridge:
+    external: true
+    name: agno-agentos-managed-bridge
 
 volumes:
   cp_pgdata:
