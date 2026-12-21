@@ -898,47 +898,48 @@ path "secret/data/agent-ui/runtimes/*" { capabilities = ["read"] }
       page1.on('pageerror', (e) => pageErrors.push(e.message))
 
       await page1.goto(mgdBase, { waitUntil: 'networkidle' })
-      await page1.getByRole('heading', { name: '登入團隊工作區' }).waitFor()
+      await page1.getByRole('heading', { name: 'Sign in to your workspace' }).waitFor()
       await page1.fill('input[name="username"]', 'alice')
       await page1.fill('input[name="password"]', ADMIN_PASS)
-      await page1.getByRole('button', { name: '登入' }).click()
+      await page1.getByRole('button', { name: 'Sign in' }).click()
 
-      await page1.getByRole('heading', { name: 'AgentOS 管理' }).waitFor()
+      await page1.getByRole('heading', { name: 'AgentOS Management' }).waitFor()
       await page1.getByText('Factory DEV').first().waitFor()
       assert.equal(await page1.getByTestId('kpi-visible').textContent(), '4')
       assert.equal(await page1.getByTestId('kpi-available').textContent(), '3')
       assert.equal(await page1.getByTestId('kpi-needs-check').textContent(), '1')
 
-      // Open "查看我的操作權限" & close
-      await page1.getByRole('button', { name: '查看我的操作權限' }).click()
-      await page1.getByRole('dialog', { name: '我的操作權限' }).waitFor()
-      await page1.getByRole('button', { name: '關閉視窗' }).click()
+      // Open "View my permissions" & close
+      await page1.getByRole('button', { name: 'View my permissions' }).click()
+      await page1.getByRole('dialog', { name: 'My permissions' }).waitFor()
+      await page1.getByRole('button', { name: 'Close dialog' }).click()
 
-      // Visit 帳號與權限, 操作紀錄, 服務設定
-      await page1.getByRole('button', { name: '帳號與權限' }).click()
-      await page1.getByRole('heading', { name: '帳號與權限' }).waitFor()
+      // Visit Accounts & Permissions, Audit Log, Service Settings
+      await page1.getByRole('button', { name: 'Accounts & Permissions' }).click()
+      await page1.getByRole('heading', { name: 'Accounts & Permissions' }).waitFor()
 
-      await page1.getByRole('button', { name: '操作紀錄' }).click()
-      await page1.getByRole('heading', { name: '稽核查詢來源未設定' }).waitFor()
+      await page1.getByRole('button', { name: 'Audit Log' }).click()
+      await page1.getByRole('heading', { name: 'Audit queries are disabled' }).waitFor()
 
-      await page1.getByRole('button', { name: '服務設定' }).click()
-      await page1.getByRole('heading', { name: '服務設定' }).waitFor()
+      await page1.getByRole('button', { name: 'Service Settings' }).click()
+      await page1.getByRole('heading', { name: 'Service Settings' }).waitFor()
 
       // Open Tab 2 to verify cross-tab logout sync (MGD-04a)
       const page2 = await mgdCtx.newPage()
       await page2.goto(mgdBase, { waitUntil: 'networkidle' })
-      await page2.getByRole('heading', { name: 'AgentOS 管理' }).waitFor()
+      await page2.getByRole('heading', { name: 'AgentOS Management' }).waitFor()
 
-      await page1.getByRole('button', { name: /登出/ }).click()
-      await page1.getByRole('heading', { name: '登入團隊工作區' }).waitFor()
-      await page2.getByRole('heading', { name: '登入團隊工作區' }).waitFor({ timeout: 5000 })
+      await page1.getByRole('button', { name: /Sign out/ }).click()
+      await page1.getByRole('button', { name: 'Confirm sign-out' }).click()
+      await page1.getByRole('heading', { name: 'Sign in to your workspace' }).waitFor()
+      await page2.getByRole('heading', { name: 'Sign in to your workspace' }).waitFor({ timeout: 5000 })
 
       // 3. Mobile 375px check (no horizontal overflow)
       await page1.setViewportSize({ width: 375, height: 844 })
       await page1.fill('input[name="username"]', 'cletus')
       await page1.fill('input[name="password"]', 'CletusPassword#2026')
-      await page1.getByRole('button', { name: '登入' }).click()
-      await page1.getByRole('heading', { name: 'AgentOS 管理' }).waitFor()
+      await page1.getByRole('button', { name: 'Sign in' }).click()
+      await page1.getByRole('heading', { name: 'AgentOS Management' }).waitFor()
       await page1.getByRole('button', { name: /Factory DEV/ }).first().waitFor()
       assert.equal(await page1.getByTestId('kpi-visible').textContent(), '3')
       const overflow375 = await page1.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)

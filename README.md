@@ -62,7 +62,7 @@ The repository includes three independent implementations of the shared AI Softw
 
 ### Managed Agent UI · Tenant management
 
-[Factory 租戶管理圖解](pocs/agno/README.md#factory-租戶管理圖解) walks through the first tenant, independent approval, membership, administrator roles and AgentOS ownership. In the local example, select **Factory → AgentOS 管理 → DEV** to find the **TEST** runtime.
+[The Factory tenant guide](pocs/agno/README.md#factory-%E7%A7%9F%E6%88%B6%E7%AE%A1%E7%90%86%E5%9C%96%E8%A7%A3) walks through the first tenant, independent approval, membership, administrator roles and AgentOS ownership. In the local example, select **Factory → AgentOS Management → DEV** to find the **TEST** runtime.
 
 ### Standalone Agent UI for Agno 3.2.1 & Metadata Providers
 
