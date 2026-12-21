@@ -1,5 +1,39 @@
 # Agno POC Agent UI 實作與驗證紀錄
 
+<a id="gw-handoff"></a>
+## GW｜Phase 2 APISIX Standalone 設計決策與交接
+
+**狀態：2026-12-21 已在獨立 Compose 完成本機整合驗證，未部署到既有 Managed 或公司環境。** [任務](agent-ui-capability-plan.md#gw-plan) · [API 契約](agentos-api-contract.md#gw-contract) · [實測與缺口](agent-ui-verification-evidence.md#gw-local)
+
+### 本機實作與交接
+
+- GW-01、04、07、08 採用 APISIX 3.15.0 data_plane 與 YAML。forward-auth 缺少用戶端憑證設定，因此以同一網路命名空間中的 Nginx 處理 TLS 與兩個 mTLS 出口。原生埠和 APISIX HTTP 僅綁 loopback。設定匯出、節點檢查與回復見[操作說明](../gw/README.md)。
+- GW-02、03、05、09 在 [Control Plane](../gw/control.mjs) 驗證來源與授權，透過 [PostgreSQL 政策](../gw/policy.mjs) 管理授權、預留、歸屬和事件。快照採遞增版本，停機重啟不覆蓋既有政策。分離自主與使用者工作負載。受理後重新取得上下文，APISIX 派送時再驗權。非同步回報可能晚於 POST，Remote 測試只重試讀取。首次驗證發現 Agno 終態大小寫差異，已正規化並加入回報對帳。
+- GW-06 以 [Node 入口](../gw/ingress.mjs) 驗證 mTLS 與 RS256，[Python 入口](../gw/provider.py) 核對宣告、強制身分、SQLite 歸屬與冪等，呼叫未修改的 AgentOS。兩者必須共同使用。只允許無私有資料的固定模型，禁止上傳和任意工具。
+- GW-10 以 [check.py](../gw/check.py) 執行整合與故障測試。獨立 Git 工作區 agent-ui-delivery 新增 invoke 路由、Fleet 與工作區管理轉接、手動探測及驗收狀態。增量備份見 [UI patch](../gw/agent-ui-4cab489.patch)，基準為該工作區 4cab489，已修改的工作區不需重套。
+
+<a id="gw-decisions"></a>
+### 七項設計決策及未採納部分的理由
+
+原則為沿用公司共用 APISIX、保持 Agno 核心不變、減少每次執行的同步相依。以下記錄取捨，實際介面以 [GW 契約](agentos-api-contract.md#gw-contract) 為準。
+
+| 提案 | 決定與理由 |
+| --- | --- |
+| 1. 取消一般呼叫預先建檔 | **部分採納**。自主服務的一般讀取或分析免先取得 operationId，避免每次增加往返。Workload Token 只能辨識 Runtime，同機 Developer 與 Viewer 無法藉此區分，因此使用者觸發仍須可信委派，身分缺失不能自動改成服務帳號。限定步驟須有父流程證明，具副作用的操作仍需穩定冪等鍵，避免重送產生兩張工單 |
+| 2. 每台 Runtime 一組路由 | **採納**。以環境及主機分組，日常能力發布不牽動公司 YAML。拒用寬鬆的 runs* 作為授權白名單，因為查詢、取消、續接與執行的權限不同。必要時同組拆成多條方法與路徑規則 |
+| 3. Provider 只在本地驗簽 | **採納，保留執行保護**。不重查政策、不重扣配額、不接控制台資料庫。代價是已簽發憑證在到期前仍可能有效。簽章與 jti 本身無法去重。HTTP 202 或串流斷線也不代表工作完成，精確配額仍需追蹤實際 Run |
+| 4. 簡化串流及共機隔離 | **部分採納**。不侵入 Agno 串流迴圈、不在單一程序動態切換 DB 角色。既有串流可能繼續傳送，不能接受此風險的能力暫不開放串流。僅加 user_id／session_id 前綴無法限制向量檢索、工具、檔案及外部憑證。Impact Analysis 若會讀取私有原始碼，也要先證明隔離，否則採專屬部署 |
+| 5. 以非對稱 JWT 防直連 | **採納簽證，拒絕只靠 aud**。aud 限制目標，持有有效 Bearer 者仍可能重送。保留 Gateway／管理端來源驗證及網路限制，避免同 VLAN 或 ACL 誤設時直通。見 [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html) |
+| 6. Control Plane 自身簽證 | **採納**。選用獨立管理通道，讓 APISIX 故障時仍可診斷。probe、workspace 限定來源、動作與本人範圍，不能成為跨租戶代理。保留共用主機全域資料遮蔽 |
+| 7. Header、版本探針與 Remote | **採納**。插件順序與 Metadata 認證須依實際版本驗證。探針只能證明版本標記，不能證明每條路由都套用授權，因此每節點仍需正反測試。原生元件不帶認證時改用受控轉接，禁止匿名開放 |
+
+### 實作順序與回復
+
+1. **版本與相容性盤點**。公司僅確認 Standalone，先確認映像、File-driven YAML 或其他模式、插件順序、TLS、DNS、CI 擁有者及內部流量。用實際 Agno 3.2.1 映像記錄 RemoteAgent／RemoteWorkflow 的呼叫順序及憑證行為。現有 [agno-gateway](../integration/gateway.py) 是 OpenAI 相容轉接器，不能替代授權。原生驗證與 Middleware 若衝突，採用唯一受保護代理並關閉原生旁路。
+2. **先保護入口再移除舊信任**。在隔離環境盤點 [Compose](../docker-compose.yml) 共用網路、Host Port、繼承金鑰、DB 帳號及 [Managed bridge](../docker-compose.managed.yml)。先驗證公鑰輪替、來源身分、FLT／MGD 通道及業務路由。切換時關閉舊憑證與替代入口，完成直連拒絕測試再開放。不可先移除金鑰而讓原生端點暫時匿名。
+3. **先驗一條流程**。支付開發課 → Knowledge UAT → Impact Analysis，再加入保險系統部。確認服務自主執行與使用者委派分開，實測配額回收、重試、撤權和資料隔離。舊 HYB 去重邏輯可評估重用，不沿用開發用共用 HMAC 密鑰。
+4. **分批交付及回復**。依 GW-08 逐節點驗證，版本漂移、載入失敗或隔離未通過即封鎖受影響入口。回復前先緊急停用，再還原已驗證的路由和網路設定。保留撤權、停用及稽核紀錄，重跑拒絕及隔離案例才解封。不得恢復共用金鑰或 Direct 旁路。
+
 ## CFG-09a
 
 本機 [Managed Compose](../docker-compose.managed.yml) 分別設定多租戶與設定管理，預設 `true` 和 `versioned`。未使用這份 Compose 的應用程式仍預設 `legacy`。授權模式維持原值。重新建立 agent-ui 時才讀入新設定。

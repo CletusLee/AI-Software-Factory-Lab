@@ -1,0 +1,14 @@
+services:
+  consumer-os:
+    image: cletus/agno-agentos:3.2.1
+    networks: [front]
+    working_dir: /gw
+    entrypoint: [python, -m, uvicorn, consumer_os:app, --host, 127.0.0.1, --port, "8001", --no-access-log]
+    environment:
+      SSL_CERT_FILE: /certs/ca.pem
+      AGNO_TELEMETRY: "false"
+    volumes:
+      - payment:/tokens:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./consumer_os.py:/gw/consumer_os.py:ro
+      - ./consumer_os_request.py:/gw/consumer_os_request.py:ro

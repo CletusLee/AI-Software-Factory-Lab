@@ -1,0 +1,857 @@
+diff --git a/src/app/api/control-plane/v1/runtimes/[id]/agentos/[...path]/route.ts b/src/app/api/control-plane/v1/runtimes/[id]/agentos/[...path]/route.ts
+index 71e55c9..a91b600 100644
+--- a/src/app/api/control-plane/v1/runtimes/[id]/agentos/[...path]/route.ts
++++ b/src/app/api/control-plane/v1/runtimes/[id]/agentos/[...path]/route.ts
+@@ -75,7 +75,11 @@ async function handleProxy(request: Request, context: RouteContext): Promise<Res
+       return cpError(409, 'revision_conflict', requestId, { currentRevision: row.revision })
+     }
+ 
+-    const routePolicy = mapAgentOSProxyRoute(method, path)
++    const gateway = row.id === process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()
++      ? await import('@/lib/server/controlPlane/gateway') : null
++    const routePolicy: ReturnType<typeof mapAgentOSProxyRoute> = gateway
++      ? gateway.workspacePolicy(method, path)
++      : mapAgentOSProxyRoute(method, path)
+     if (!routePolicy) {
+       await emitAuditEvent({
+         actorId: principal.id,
+@@ -140,6 +144,25 @@ async function handleProxy(request: Request, context: RouteContext): Promise<Res
+       }
+     }
+ 
++    if (gateway) {
++      if (!tenantScope.tenantId || tenantScope.tenantId !== row.tenant_id || perms.conflict ||
++          !perms.allowedActions.includes(routePolicy.action)) {
++        return cpError(403, 'workspace_denied', requestId)
++      }
++      const payload = await gateway.workspacePayload(request, path, {
++        tenantId: tenantScope.tenantId, runtimeId: row.id, subject: principal.id
++      })
++      if (!payload) return cpError(400, 'invalid_workspace_request', requestId)
++      const {status, data} = await gateway.manageRuntime(payload)
++      await emitAuditEvent({
++        actorId: principal.id, actorName: principal.displayName, teamId: row.team_id,
++        action: routePolicy.action, resourceType: 'runtime', resourceId: row.id,
++        result: data ? 'allow' : 'error', requestId, metadata: {method, upstreamStatus: status}
++      })
++      if (!data) return cpError(status, 'workspace_unavailable', requestId)
++      return Response.json(redactAgentInstructions(data), {status, headers: {'Cache-Control':'no-store'}})
++    }
++
+     const ep = findApprovedEndpoint(row.endpoint_id, row.environment, row.team_id)
+     if (!ep) return cpError(503, 'endpoint_not_configured', requestId)
+ 
+diff --git a/src/app/api/control-plane/v1/runtimes/route.ts b/src/app/api/control-plane/v1/runtimes/route.ts
+index bbb4fd2..48c53a1 100644
+--- a/src/app/api/control-plane/v1/runtimes/route.ts
++++ b/src/app/api/control-plane/v1/runtimes/route.ts
+@@ -148,6 +148,9 @@ export async function GET(request: Request) {
+       }
+ 
+       authorizedItems.push({
++        ...(row.id === process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()
++          ? { gateway: await (await import('@/lib/server/controlPlane/gateway')).gatewaySummary(row.id, row.revision) }
++          : {}),
+         id: row.id,
+         name: row.name,
+         environment: row.environment,
+diff --git a/src/components/managed/ManagedFleet.tsx b/src/components/managed/ManagedFleet.tsx
+index 48ea152..7c6ca61 100644
+--- a/src/components/managed/ManagedFleet.tsx
++++ b/src/components/managed/ManagedFleet.tsx
+@@ -1164,6 +1164,16 @@ export default function ManagedFleet({
+                   </div>
+                 </div>
+ 
++                {selected.gateway && (
++                  <section className="rounded-lg border border-[#d8e1ed] p-3 text-xs text-[#36495e]">
++                    <h4 className="mb-2 font-semibold">APISIX Gateway · {selected.endpointId}</h4>
++                    <p>Isolated bridge · Management mTLS {selected.gateway.identityConfigured ? 'configured' : 'missing'}</p>
++                    <p className="mt-1">
++                      Configuration {selected.gateway.configRevision ?? 'unverified'} · Isolation check {selected.gateway.result}
++                    </p>
++                    {selected.gateway.checkedAt && <time dateTime={selected.gateway.checkedAt}>{selected.gateway.checkedAt}</time>}
++                  </section>
++                )}
+                 <div className="flex flex-wrap items-center gap-2">
+                   {selected.effectiveRoles.map((role) => (
+                     <span
+diff --git a/src/components/managed/api.ts b/src/components/managed/api.ts
+index 5896a9e..eb1c247 100644
+--- a/src/components/managed/api.ts
++++ b/src/components/managed/api.ts
+@@ -78,6 +78,12 @@ export type RuntimeCheckReport = {
+ }
+ 
+ export type ManagedRuntime = {
++  gateway?: {
++    identityConfigured: boolean
++    configRevision: string | null
++    checkedAt: string | null
++    result: string
++  }
+   id: string
+   name: string
+   environment: 'DEV' | 'UAT' | 'PROD'
+diff --git a/src/lib/server/controlPlane/fleet.ts b/src/lib/server/controlPlane/fleet.ts
+index 7348f1b..4349ced 100644
+--- a/src/lib/server/controlPlane/fleet.ts
++++ b/src/lib/server/controlPlane/fleet.ts
+@@ -1,5 +1,6 @@
+ import { createHash } from 'node:crypto'
+ import { cpDb } from './db'
++import { manageRuntime } from './gateway'
+ import { resolveRuntimePermissionsBatch } from './providers'
+ import {
+   findApprovedCredential,
+@@ -444,6 +445,24 @@ async function probeSingleRuntime(
+     stale: false
+   }
+ 
++  if (runtime.id === process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()) {
++    const item = { ...baseItem, ops: makeSkippedOps() }
++    if (!runtime.tenant_id || perms.conflict || !perms.allowedActions.includes('runtime.read')) {
++      return { ...item, health: 'unauthorized', reasonCode: 'probe_denied' }
++    }
++    const identity = { runtimeId: runtime.id, tenantId: runtime.tenant_id, subject: principal.id }
++    const probes = await Promise.all(['/health', '/info', '/config'].map(path =>
++      manageRuntime({ ...identity, action: 'probe', method: 'GET', path })
++    ))
++    if (probes.some(probe => probe.status === 403)) {
++      return { ...item, health: 'unauthorized', reasonCode: 'probe_denied' }
++    }
++    if (probes.some(probe => probe.status !== 200)) {
++      return { ...item, health: 'error', reasonCode: 'probe_unavailable' }
++    }
++    return { ...item, health: 'available', reasonCode: null }
++  }
++
+   const ep = findApprovedEndpoint(runtime.endpoint_id, runtime.environment, runtime.team_id)
+   if (!ep) {
+     return {
+@@ -639,6 +658,10 @@ async function getOrProbeRuntime(
+   isPlatformAdmin: boolean,
+   forceRefresh: boolean
+ ): Promise<FleetRuntimeItem> {
++  if (runtime.id === process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()) {
++    // Per-principal management probes never reuse legacy credentials or cache entries.
++    return probeSingleRuntime(runtime, perms, principal, isPlatformAdmin)
++  }
+   const credentialId = determineCredentialId(runtime, principal, isPlatformAdmin)
+   if (!credentialId) {
+     // Missing credential: zero Vault calls, zero upstream requests
+diff --git a/src/lib/server/controlPlane/runtimes.ts b/src/lib/server/controlPlane/runtimes.ts
+index 28aeaa8..216487f 100644
+--- a/src/lib/server/controlPlane/runtimes.ts
++++ b/src/lib/server/controlPlane/runtimes.ts
+@@ -153,6 +153,30 @@ export async function runRuntimeThreeStepCheck(
+   isPlatformAdmin: boolean
+ ): Promise<RuntimeCheckReport> {
+   const checkedAt = new Date().toISOString()
++  if (runtime.id === process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()) {
++    const { manageRuntime } = await import('./gateway')
++    const checks: RuntimeCheckStep[] = []
++    for (const step of ['health', 'info', 'config'] as const) {
++      const { status } = await manageRuntime({
++        runtimeId: runtime.id,
++        tenantId: runtime.tenant_id ?? '',
++        subject: principal.id,
++        action: 'probe',
++        method: 'GET',
++        path: '/' + step
++      })
++      checks.push({
++        step,
++        httpStatus: status,
++        state: status === 200 ? 'ok' : status === 403 ? 'unauthorized' : 'failed',
++        reason: status === 200 ? 'Restricted probe passed.' : 'Restricted probe unavailable.'
++      })
++    }
++    const health = checks.some((c) => c.state === 'unauthorized')
++      ? 'unauthorized'
++      : checks.every((c) => c.state === 'ok') ? 'available' : 'error'
++    return { runtimeId: runtime.id, revision: runtime.revision, checkedAt, health, version: null, checks }
++  }
+   const ep = findApprovedEndpoint(runtime.endpoint_id, runtime.environment, runtime.team_id)
+   if (!ep) {
+     return {
+diff --git a/src/app/api/control-plane/v1/tenants/[tenantId]/capabilities/[publicationId]/invoke/route.ts b/src/app/api/control-plane/v1/tenants/[tenantId]/capabilities/[publicationId]/invoke/route.ts
+new file mode 100644
+index 0000000..d3cc065
+--- /dev/null
++++ b/src/app/api/control-plane/v1/tenants/[tenantId]/capabilities/[publicationId]/invoke/route.ts
+@@ -0,0 +1,121 @@
++import { createHash } from 'node:crypto'
++import { controlRequest, validGatewayMessage } from '@/lib/server/controlPlane/gateway'
++import { getTenantRbacMode, isMultiTenantEnabled } from '@/lib/server/controlPlane/config'
++import { cpDb } from '@/lib/server/controlPlane/db'
++import {
++  cpError,
++  cpJson,
++  handleControlPlaneError,
++  newRequestId,
++  requireAuthenticated
++} from '@/lib/server/controlPlane/http'
++import { requireTenantScope } from '@/lib/server/controlPlane/tenants'
++import type { RuntimeEnvironment } from '@/lib/server/controlPlane/types'
++
++export const dynamic = 'force-dynamic'
++export const runtime = 'nodejs'
++
++type RouteContext = { params: Promise<{ tenantId: string; publicationId: string }> }
++const id = (value: unknown): value is string =>
++  typeof value === 'string' && /^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,159}$/.test(value)
++
++async function submit(dir: string, payload: Record<string, string>, requestId: string) {
++  const response = await controlRequest(dir, 'invoke', payload)
++  if ([400, 403, 404, 409, 429].includes(response.status)) {
++    return cpError(response.status, 'invoke_rejected', requestId)
++  }
++  if (response.status !== 202) return cpError(503, 'invoke_unavailable', requestId)
++  const { runId, correlationId, status } = JSON.parse(response.body)
++  if (![runId, correlationId, status].every(id))
++    return cpError(503, 'invoke_unavailable', requestId)
++  return cpJson({ runId, correlationId, status }, 202)
++}
++
++export async function POST(request: Request, context: RouteContext) {
++  const requestId = newRequestId()
++  const auth = await requireAuthenticated(request, requestId, { requireCsrf: true })
++  if (!auth.ok) return auth.response
++  try {
++    const { tenantId, publicationId } = await context.params
++    const scope = await requireTenantScope(request, auth.principal, requestId, {
++      pathTenantId: tenantId,
++      required: true
++    })
++    if (!scope.ok) return scope.response
++    const dir = process.env.GW_CERT_DIR
++    const runtimeId = process.env.GW_CONSUMER_RUNTIME_ID
++    if (!dir || !runtimeId || !isMultiTenantEnabled() || getTenantRbacMode() === 'legacy_only') {
++      return cpError(503, 'invoke_disabled', requestId)
++    }
++    const key = request.headers.get('idempotency-key')
++    const body = await request.json().catch(() => null)
++    const { providerTenantId, contractVersion, environment, input } = body ?? {}
++    if (
++      !id(key) ||
++      !id(tenantId) ||
++      !id(publicationId) ||
++      !id(providerTenantId) ||
++      !id(contractVersion) ||
++      !['DEV', 'UAT', 'PROD'].includes(environment) ||
++      Object.keys(body).some(
++        (k) => !['providerTenantId', 'contractVersion', 'environment', 'input'].includes(k)
++      ) ||
++      !validGatewayMessage(input?.message) ||
++      Object.keys(input).length !== 1 ||
++      new URL(request.url).search
++    ) {
++      return cpError(400, 'invalid_invoke', requestId)
++    }
++    // HYB rows are step-only. Never reinterpret a legacy step as a tenant grant.
++    // The GW Control Plane checks the applied tenant subscription at dispatch.
++    const result = await cpDb.query<{
++      id: string
++      team_id: string
++      environment: RuntimeEnvironment
++    }>(
++      `SELECT r.id,r.team_id,r.environment FROM cp_runtimes r
++       JOIN cp_tenants t ON t.id = r.tenant_id AND t.status = 'active'
++       WHERE r.id = $1 AND r.tenant_id = $2 AND r.environment = $3 AND r.enabled
++         AND NOT EXISTS (
++           SELECT 1 FROM cp_service_subscriptions s WHERE s.consumer_tenant_id = $2
++             AND s.environment = $3 AND s.provider_tenant_id = $4 AND s.publication_id = $5
++             AND s.contract_version = $6 AND s.status = 'active' AND s.expires_at > NOW())
++         AND NOT EXISTS (
++           SELECT 1 FROM cp_config_suspensions x WHERE x.active AND x.environment = $3
++             AND ((x.target_kind = 'Runtime' AND x.target_id = r.id::text)
++               OR (x.tenant_id = $2 AND x.publication_id = $5)))`,
++      [runtimeId, tenantId, environment, providerTenantId, publicationId, contractVersion]
++    )
++    const rt = result.rows[0]
++    if (!rt) return cpError(403, 'invoke_denied', requestId)
++    const perms = await auth.authz.getRuntimePermissions(auth.principal, {
++      id: rt.id,
++      teamId: rt.team_id,
++      environment: rt.environment
++    })
++    if (perms.conflict || !perms.allowedActions.includes('runtime.run')) {
++      return cpError(403, 'invoke_denied', requestId)
++    }
++    const subject = auth.principal.id
++    const operationId = createHash('sha256')
++      .update(JSON.stringify([tenantId, subject, key]))
++      .digest('hex')
++    return await submit(
++      dir,
++      {
++        tenantId,
++        subject,
++        publicationId,
++        operationId,
++        message: input.message,
++        consumerRuntimeId: rt.id,
++        providerTenantId,
++        contractVersion,
++        environment: environment.toLowerCase()
++      },
++      requestId
++    ).catch(() => cpError(503, 'invoke_unavailable', requestId))
++  } catch (err) {
++    return handleControlPlaneError(err, requestId)
++  }
++}
+diff --git a/src/lib/server/controlPlane/gateway.ts b/src/lib/server/controlPlane/gateway.ts
+new file mode 100644
+index 0000000..5f27ef4
+--- /dev/null
++++ b/src/lib/server/controlPlane/gateway.ts
+@@ -0,0 +1,142 @@
++import { readFile } from 'node:fs/promises'
++import { request as httpsRequest } from 'node:https'
++import { join } from 'node:path'
++
++export async function controlRequest(
++  dir: string,
++  endpoint: 'invoke' | 'manage',
++  payload: Record<string, string>
++) {
++  const [cert, key, ca] = await Promise.all(
++    ['ui.pem', 'ui.key', 'ca.pem'].map((file) => readFile(join(dir, file)))
++  )
++  const response = await new Promise<{ status: number; body: string }>((resolve, reject) => {
++    const req = httpsRequest(
++      'https://control:8443/internal/v1/' + endpoint,
++      {
++        cert,
++        key,
++        ca,
++        method: 'POST',
++        rejectUnauthorized: true,
++        signal: AbortSignal.timeout(10000),
++        headers: { 'content-type': 'application/json' }
++      },
++      (res) => {
++        let body = ''
++        res.setEncoding('utf8')
++        res.on('data', (chunk) => {
++          body += chunk
++          if (body.length > (endpoint === 'invoke' ? 4096 : 1048576))
++            res.destroy(new Error('invalid_response'))
++        })
++        res.on('error', reject)
++        res.on('end', () => resolve({ status: res.statusCode ?? 503, body }))
++      }
++    )
++    req.on('error', reject)
++    req.end(JSON.stringify(payload))
++  })
++
++  return response
++}
++
++export async function manageRuntime(payload: Record<string, string>) {
++  const dir = process.env.GW_CERT_DIR
++  if (
++    !dir ||
++    !payload.tenantId ||
++    !payload.subject ||
++    payload.runtimeId !== process.env.GW_PROVIDER_RUNTIME_ID?.trim().toLowerCase()
++  )
++    return { status: 503, data: null }
++  try {
++    const { status, body } = await controlRequest(dir, 'manage', payload)
++    if ([400, 403, 404, 409, 429].includes(status)) return { status, data: null }
++    if (status === 200 || status === 202) {
++      const data: unknown = JSON.parse(body)
++      if (data && typeof data === 'object' && !Array.isArray(data)) return { status, data }
++    }
++  } catch {
++    /* No legacy credential or direct fallback. */
++  }
++  return { status: 503, data: null }
++}
++
++// Read-only CI evidence. No business authorization may depend on this display.
++export async function gatewaySummary(id: string, revision: number) {
++  const pending = {
++    identityConfigured: Boolean(process.env.GW_CERT_DIR),
++    configRevision: null as string | null,
++    checkedAt: null as string | null,
++    result: 'pending'
++  }
++  const file = process.env.GW_EVIDENCE_FILE
++  if (!file) return pending
++  try {
++    const data = JSON.parse(await readFile(file, 'utf8'))
++    if (data.runtimeId !== id || data.runtimeRevision !== revision ||
++        !/^[a-f0-9]{64}$/.test(data.configHash) || data.configHash !== process.env.GW_CONFIG_HASH ||
++        !/^[a-f0-9]{64}$/.test(data.networkHash) || data.networkHash !== process.env.GW_NETWORK_HASH ||
++        !/^[a-zA-Z0-9._-]{1,64}$/.test(data.configRevision) ||
++        !['passed', 'failed'].includes(data.result) || !Number.isFinite(Date.parse(data.checkedAt))) {
++      return pending
++    }
++    return { ...pending, configRevision: String(data.configRevision),
++      checkedAt: new Date(data.checkedAt).toISOString(), result: String(data.result) }
++  } catch {
++    return pending
++  }
++}
++
++export function workspacePolicy(method: string, path: string[]) {
++  if (
++    !['agents', 'teams', 'workflows'].includes(path[0]) ||
++    path.some((seg) => !/^[a-zA-Z0-9_-]{1,128}$/.test(seg))
++  )
++    return null
++  if (method === 'GET' && path.length === 2) return { action: 'runtime.read' as const }
++  if (path[2] !== 'runs') return null
++  if (method === 'GET' && path.length === 4) return { action: 'runtime.read' as const }
++  if (method === 'POST' && path.length === 3) return { action: 'runtime.run' as const }
++  if (method === 'POST' && path.length === 5 && path[4] === 'cancel')
++    return { action: 'runtime.cancel.own' as const }
++  return null
++}
++
++export async function workspacePayload(
++  request: Request,
++  path: string[],
++  identity: { runtimeId: string; tenantId: string; subject: string }
++) {
++  const url = new URL(request.url)
++  const method = request.method
++  const policy = workspacePolicy(method, path)
++  const target = '/' + path.join('/')
++  if (!policy || url.search || !url.pathname.endsWith('/agentos' + target)) return null
++  const payload: Record<string, string> = { ...identity, action: 'workspace', method, path: target }
++  if (policy.action === 'runtime.run') {
++    const form = await request.formData().catch(() => null)
++    if (
++      !form ||
++      Array.from(form.keys()).some((key) => !['message', 'stream'].includes(key)) ||
++      form.getAll('message').length !== 1 ||
++      form.getAll('stream').length > 1 ||
++      (form.has('stream') && form.get('stream') !== 'false')
++    )
++      return null
++    const message = form.get('message')
++    if (!validGatewayMessage(message)) return null
++    payload.message = message
++  } else if (request.body && (await request.text()).length) return null
++  return payload
++}
++
++export function validGatewayMessage(value: unknown): value is string {
++  return (
++    typeof value === 'string' &&
++    value.length <= 32000 &&
++    value.trim().length > 0 &&
++    Buffer.byteLength(value, 'utf8') <= 65536
++  )
++}
+diff --git a/tests/gateway-invoke.test.mjs b/tests/gateway-invoke.test.mjs
+new file mode 100644
+index 0000000..3d5fcae
+--- /dev/null
++++ b/tests/gateway-invoke.test.mjs
+@@ -0,0 +1,182 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { readFileSync } from 'node:fs'
++import { EventEmitter } from 'node:events'
++import * as crypto from 'node:crypto'
++import * as path from 'node:path'
++import ts from 'typescript'
++
++const source = readFileSync(
++  new URL(
++    '../src/app/api/control-plane/v1/tenants/[tenantId]/capabilities/[publicationId]/invoke/route.ts',
++    import.meta.url
++  ),
++  'utf8'
++)
++const compiled = ts.transpileModule(source, {
++  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
++}).outputText
++const body = {
++  providerTenantId: 'knowledge',
++  environment: 'UAT',
++  contractVersion: 'v1',
++  input: { message: 'test' }
++}
++const params = Promise.resolve({ tenantId: 'payment', publicationId: 'impact' })
++function fixture({
++  csrf = true,
++  tenant = true,
++  allowed = true,
++  active = true,
++  enabled = true,
++  status = 202
++} = {}) {
++  const sent = []
++  const cpJson = (data, status) => Response.json(data, { status })
++  const cpError = (status, code) => cpJson({ code }, status)
++  const modules = {
++    'node:crypto': crypto,
++    'node:path': path,
++    'node:fs/promises': { readFile: async () => Buffer.from('test') },
++    'node:https': {
++      request(url, opts, callback) {
++        assert.equal(url, 'https://control:8443/internal/v1/invoke')
++        assert.equal(opts.rejectUnauthorized, true)
++        const req = new EventEmitter()
++        req.end = (data) => {
++          sent.push(JSON.parse(data))
++          const res = new EventEmitter()
++          res.setEncoding = () => {}
++          res.statusCode = status
++          callback(res)
++          res.emit(
++            'data',
++            JSON.stringify({
++              status: 'queued',
++              runId: 'run',
++              correlationId: 'id',
++              secret: 'hidden'
++            })
++          )
++          res.emit('end')
++        }
++        return req
++      }
++    },
++    config: { isMultiTenantEnabled: () => true, getTenantRbacMode: () => 'tenant_rbac_only' },
++    http: {
++      cpJson,
++      cpError,
++      newRequestId: () => 'test',
++      requireAuthenticated: async (_, __, options) => {
++        assert.equal(options.requireCsrf, true)
++        if (!csrf) return { ok: false, response: cpError(403, 'csrf') }
++        return {
++          ok: true,
++          principal: { id: 'dev' },
++          authz: {
++            getRuntimePermissions: async () => ({
++              allowedActions: allowed ? ['runtime.run'] : []
++            })
++          }
++        }
++      }
++    },
++    tenants: {
++      requireTenantScope: async () =>
++        tenant ? { ok: true, tenantId: 'payment' } : { ok: false, response: cpError(403, 'scope') }
++    },
++    db: {
++      cpDb: {
++        query: async () => ({
++          rows: active ? [{ id: 'worker', team_id: 'team', environment: 'UAT' }] : []
++        })
++      }
++    }
++  }
++  const exports = {}
++  const gateway = {}
++  const helper = readFileSync(
++    new URL('../src/lib/server/controlPlane/gateway.ts', import.meta.url),
++    'utf8'
++  )
++  Function(
++    'exports',
++    'require',
++    ts.transpileModule(helper, {
++      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
++    }).outputText
++  )(gateway, (id) => modules[id])
++  modules.gateway = gateway
++  Function(
++    'exports',
++    'require',
++    'process',
++    compiled
++  )(exports, (id) => modules[id] ?? modules[id.split('/').at(-1)], {
++    env: enabled ? { GW_CERT_DIR: '/test', GW_CONSUMER_RUNTIME_ID: 'worker' } : {}
++  })
++  return {
++    sent,
++    invoke: (overrides = {}) =>
++      exports.POST(
++        new Request('https://ui.test/invoke', {
++          method: 'POST',
++          headers: { 'idempotency-key': 'sample' },
++          body: JSON.stringify({ ...body, ...overrides })
++        }),
++        { params }
++      )
++  }
++}
++
++test('invoke checks csrf, scope, personal permission, runtime and rejects impersonation before dispatch', async () => {
++  for (const options of [
++    { csrf: false },
++    { tenant: false },
++    { allowed: false },
++    { active: false },
++    { enabled: false }
++  ]) {
++    const { sent, invoke } = fixture(options)
++    assert.equal((await invoke()).status, options.enabled === false ? 503 : 403)
++    assert.equal(sent.length, 0)
++  }
++  const { sent, invoke } = fixture()
++  for (const extra of [
++    { subject: 'admin' },
++    { input: { message: 'test', user_id: 'other' } },
++    { url: 'http://evil' }
++  ]) {
++    assert.equal((await invoke(extra)).status, 400)
++  }
++  assert.equal(sent.length, 0)
++})
++
++test('invoke uses trusted identity and stable operation key, filters receipt and fails closed', async () => {
++  const { sent, invoke } = fixture()
++  assert.deepEqual(await (await invoke()).json(), {
++    status: 'queued',
++    runId: 'run',
++    correlationId: 'id'
++  })
++  assert.equal((await invoke()).status, 202)
++  assert.equal(sent[0].subject, 'dev')
++  assert.equal(sent[0].consumerRuntimeId, 'worker')
++  assert.equal(sent[0].environment, 'uat')
++  assert.equal(sent[0].operationId, sent[1].operationId)
++  for (const status of [403, 409, 429, 302, 500]) {
++    assert.equal(
++      (await fixture({ status }).invoke()).status,
++      [302, 500].includes(status) ? 503 : status
++    )
++  }
++})
++
++test('reject oversized UTF-8 before forwarding', async () => {
++  const { sent, invoke } = fixture()
++  const send = (message) => invoke({ input: { message } })
++  assert.equal((await send('\u6f22'.repeat(21846))).status, 400)
++  assert.equal(sent.length, 0)
++  assert.equal((await send('\u6f22'.repeat(21845) + 'a')).status, 202)
++})
+diff --git a/tests/gateway-management.test.mjs b/tests/gateway-management.test.mjs
+new file mode 100644
+index 0000000..b1c89c2
+--- /dev/null
++++ b/tests/gateway-management.test.mjs
+@@ -0,0 +1,164 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { readFileSync } from 'node:fs'
++import { EventEmitter } from 'node:events'
++import * as crypto from 'node:crypto'
++import * as path from 'node:path'
++import ts from 'typescript'
++
++function fixture({
++  status = 200,
++  tenantId = 'knowledge',
++  actions = ['runtime.read', 'runtime.run', 'runtime.cancel.own']
++} = {}) {
++  const sent = []
++  const env = { GW_PROVIDER_RUNTIME_ID: 'provider', GW_CERT_DIR: '/test' }
++  const row = {
++    id: 'provider',
++    enabled: true,
++    team_id: 'team',
++    tenant_id: 'knowledge',
++    environment: 'UAT',
++    revision: 1
++  }
++  const principal = { id: 'developer', displayName: 'Developer' }
++  const perms = { effectiveRoles: ['developer'], allowedActions: actions, conflict: false }
++  const authz = {
++    getRuntimePermissions: async () => perms,
++    authorize: async () => ({ allow: true }),
++    getUserSummary: async () => ({ isPlatformAdmin: false })
++  }
++  const modules = {
++    'node:crypto': crypto,
++    'node:path': path,
++    'node:fs/promises': { readFile: async () => Buffer.from('fixture') },
++    'node:https': {
++      request(url, opts, callback) {
++        assert.equal(url, 'https://control:8443/internal/v1/manage')
++        assert.equal(opts.rejectUnauthorized, true)
++        const req = new EventEmitter()
++        req.end = (data) => {
++          sent.push(JSON.parse(data))
++          const res = new EventEmitter()
++          res.setEncoding = () => {}
++          res.statusCode = status
++          callback(res)
++          res.emit('data', JSON.stringify({ id: 'data' }))
++          res.emit('end')
++        }
++        return req
++      }
++    },
++    providers: { resolveRuntimePermissionsBatch: async () => new Map([[row.id, perms]]) },
++    db: { cpDb: { query: async (sql) => ({ rows: sql.includes('cp_runtimes') ? [row] : [] }) } },
++    tenants: { requireTenantScope: async () => ({ ok: true, tenantId }) },
++    audit: { emitAuditEvent: async () => {} },
++    http: {
++      requireAuthenticated: async () => ({ ok: true, authz, principal }),
++      newRequestId: () => 'id',
++      cpError: (status) => new Response(null, { status }),
++      handleControlPlaneError: (e) => {
++        throw e
++      }
++    },
++    runtimes: { redactAgentInstructions: (data) => data }
++  }
++  function compile(file) {
++    const source = readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')
++    const js = ts.transpileModule(source, {
++      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
++    }).outputText
++    const result = {}
++    Function(
++      'exports',
++      'require',
++      'process',
++      js
++    )(result, (id) => modules[id] ?? modules[id.split('/').at(-1)], { env })
++    return result
++  }
++  modules.gateway = compile('lib/server/controlPlane/gateway.ts')
++  const fleet = compile('lib/server/controlPlane/fleet.ts')
++  const runtimes = compile('lib/server/controlPlane/runtimes.ts')
++  const workspace = compile('app/api/control-plane/v1/runtimes/[id]/agentos/[...path]/route.ts')
++  return {
++    sent,
++    check: () => runtimes.runRuntimeThreeStepCheck(row, principal, false),
++    summary: (evidence, revision = 1) => {
++      env.GW_EVIDENCE_FILE = 'evidence.json'
++      env.GW_CONFIG_HASH = 'a'.repeat(64)
++      env.GW_NETWORK_HASH = 'b'.repeat(64)
++      modules['node:fs/promises'].readFile = async () => JSON.stringify(evidence)
++      return modules.gateway.gatewaySummary(row.id, revision)
++    },
++    probe: () => fleet.getFleetSummary({ principal, authz, tenantId }),
++    call: (method, target, form) =>
++      workspace[method](
++        new Request('https://ui.test/agentos/' + target, {
++          method,
++          body: form ? new URLSearchParams(form) : undefined
++        }),
++        { params: Promise.resolve({ id: row.id, path: target.split('?')[0].split('/') }) }
++      )
++  }
++}
++
++test('manual checks stay on management and isolation evidence expires on drift', async () => {
++  const { check, summary, sent } = fixture()
++  assert.equal((await check()).health, 'available')
++  assert.deepEqual(sent.map((p) => p.path), ['/health', '/info', '/config'])
++  assert.equal((await fixture({ status: 503 }).check()).health, 'error')
++  const proof = {
++    runtimeId: 'provider', runtimeRevision: 1, configRevision: 'local-1',
++    configHash: 'a'.repeat(64), networkHash: 'b'.repeat(64),
++    checkedAt: new Date().toISOString(), result: 'passed'
++  }
++  assert.equal((await summary(proof)).result, 'passed')
++  assert.equal((await summary(proof, 2)).result, 'pending')
++  assert.equal((await summary({ ...proof, networkHash: 'c'.repeat(64) })).result, 'pending')
++})
++
++test('gateway fleet never falls back to legacy credentials, summaries or successful cached probes', async () => {
++  const { probe, sent } = fixture()
++  assert.equal((await probe()).items[0].health, 'available')
++  assert.deepEqual(sent.map((p) => p.path).sort(), ['/config', '/health', '/info'])
++  assert(sent.every((p) => p.action === 'probe' && p.method === 'GET'))
++  await probe()
++  assert.equal(sent.length, 6)
++  assert.equal((await fixture({ status: 502 }).probe()).items[0].health, 'error')
++})
++
++test('workspace allows only canonical native JSON operations and trusted identities', async () => {
++  const { call, sent } = fixture()
++  assert.equal((await call('GET', 'agents/a')).status, 200)
++  assert.equal(
++    (await call('POST', 'agents/a/runs', { message: 'test', stream: 'false' })).status,
++    200
++  )
++  assert.equal((await call('GET', 'agents/a/runs/id')).status, 200)
++  assert.equal((await call('POST', 'agents/a/runs/id/cancel')).status, 200)
++  assert(
++    sent.every(
++      (p) => p.subject === 'developer' && p.action === 'workspace' && p.tenantId === 'knowledge'
++    )
++  )
++  assert.equal(sent[1].message, 'test')
++  assert.equal((await call('GET', 'agents/a?user_id=user')).status, 400)
++  assert.equal((await call('POST', 'agents/a/runs', { message: 'x', user_id: 'user' })).status, 400)
++  assert.equal((await call('GET', 'sessions')).status, 403)
++  assert.equal(sent.length, 4)
++  assert.equal(
++    (await fixture({ actions: ['runtime.read'] }).call('POST', 'agents/a/runs/id/cancel')).status,
++    403
++  )
++  assert.equal((await fixture({ tenantId: 'other' }).call('GET', 'agents/a')).status, 403)
++  assert.equal((await fixture({ status: 302 }).call('GET', 'agents/a')).status, 503)
++})
++
++test('reject oversized UTF-8 before forwarding', async () => {
++  const { sent, call } = fixture()
++  const send = (message) => call('POST', 'agents/a/runs', { message })
++  assert.equal((await send('\u6f22'.repeat(21846))).status, 400)
++  assert.equal(sent.length, 0)
++  assert.equal((await send('\u6f22'.repeat(21845) + 'a')).status, 200)
++})
+diff --git a/src/lib/server/controlPlane/versionedConfig.ts b/src/lib/server/controlPlane/versionedConfig.ts
+index 44bf1bc..a8f9533 100644
+--- a/src/lib/server/controlPlane/versionedConfig.ts
++++ b/src/lib/server/controlPlane/versionedConfig.ts
+@@ -104,6 +104,18 @@ export function classifyVersionedPlanRisk(params: {
+     const prev = prevByKey.get(item.key)
+     const next = nextByKey.get(item.key)
+ 
++    // A review with no eligible reviewer can never apply a revocation.
++    if (item.kind === 'ServiceSubscription' && item.isShrinkOrRevoke && item.tenantId) {
++      const tenantId = item.tenantId
++      reqMap.set(`cross_tenant_consumer_approval:tenant_reviewer:${tenantId}`, {
++        rule: 'cross_tenant_consumer_approval',
++        role: 'tenant_reviewer',
++        tenantId,
++        minCount: 1,
++        description: 'An independent consumer reviewer must approve the subscription reduction.'
++      })
++    }
++
+     // Tenant rules (CFG-10)
+     if (item.kind === 'Tenant') {
+       if (item.op === 'create' || item.op === 'delete') {
+diff --git a/tests/versioned-configuration.test.mjs b/tests/versioned-configuration.test.mjs
+index d211391..792a0a2 100644
+--- a/tests/versioned-configuration.test.mjs
++++ b/tests/versioned-configuration.test.mjs
+@@ -180,3 +180,19 @@ test('CFG-12: evaluateApprovalProgress rejects self-approval and same person rep
+   assert.equal(distinct.satisfied, true)
+   assert.equal(distinct.missing.length, 0)
+ })
++
++test('Versioned subscription reduction and revocation have an eligible consumer reviewer', () => {
++  for (const op of ['update', 'delete']) {
++    const risk = classifyVersionedPlanRisk({
++      diff: [{
++        op, key: 'ServiceSubscription:payment:UAT:impact', kind: 'ServiceSubscription',
++        id: 'impact', tenantId: 'payment', environment: 'UAT',
++        privilegeExpansion: false, isShrinkOrRevoke: true,
++        changedFields: op === 'delete' ? ['*'] : ['maxConcurrentRuns'], affectedWorkflows: ['review']
++      }],
++      blockingReasons: [], approvalRequirements: [], existingDocuments: [], nextDocuments: []
++    })
++    assert.equal(risk.decision, 'review')
++    assert.deepEqual(risk.approvalRequirements.map(r => [r.role, r.tenantId]), [['tenant_reviewer', 'payment']])
++  }
++})

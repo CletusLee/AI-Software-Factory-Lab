@@ -1,0 +1,128 @@
+{
+  "checkedAt": "2026-12-21T15:11:24.784740+00:00",
+  "registryRevision": 83,
+  "reviews": [
+    {
+      "actor": "author",
+      "route": "plans",
+      "http": 200,
+      "state": "review",
+      "phase": "submit"
+    },
+    {
+      "actor": "author",
+      "route": "changes",
+      "http": 202,
+      "state": "in_review",
+      "revision": 1,
+      "phase": "submit"
+    },
+    {
+      "actor": "payment",
+      "route": "decisions",
+      "http": 200,
+      "state": "in_review",
+      "revision": 2,
+      "phase": "approve"
+    },
+    {
+      "actor": "knowledge",
+      "route": "decisions",
+      "http": 200,
+      "state": "applied",
+      "revision": 3,
+      "phase": "approve"
+    },
+    {
+      "actor": "author",
+      "route": "plans",
+      "http": 200,
+      "state": "review",
+      "phase": "revoke"
+    },
+    {
+      "actor": "author",
+      "route": "changes",
+      "http": 202,
+      "state": "in_review",
+      "revision": 1,
+      "phase": "revoke"
+    },
+    {
+      "actor": "payment",
+      "route": "decisions",
+      "http": 200,
+      "state": "applied",
+      "revision": 2,
+      "phase": "revoke"
+    },
+    {
+      "actor": "author",
+      "route": "plans",
+      "http": 200,
+      "state": "review",
+      "phase": "restore"
+    },
+    {
+      "actor": "author",
+      "route": "changes",
+      "http": 202,
+      "state": "in_review",
+      "revision": 1,
+      "phase": "restore"
+    },
+    {
+      "actor": "payment",
+      "route": "decisions",
+      "http": 200,
+      "state": "in_review",
+      "revision": 2,
+      "phase": "restore"
+    },
+    {
+      "actor": "knowledge",
+      "route": "decisions",
+      "http": 200,
+      "state": "applied",
+      "revision": 3,
+      "phase": "restore"
+    }
+  ],
+  "results": [
+    {
+      "case": "pending",
+      "gateway": 403,
+      "workflow_http": 500,
+      "provider_new_runs": 0,
+      "insurance_metadata": 200
+    },
+    {
+      "case": "approved",
+      "gateway": 200,
+      "workflow_http": 200,
+      "provider_new_runs": 1,
+      "insurance_metadata": 200
+    },
+    {
+      "case": "unavailable",
+      "gateway": 503,
+      "workflow_http": 500,
+      "provider_new_runs": 0,
+      "insurance_metadata": 200
+    },
+    {
+      "case": "revoked",
+      "gateway": 403,
+      "workflow_http": 500,
+      "provider_new_runs": 0,
+      "insurance_metadata": 200
+    },
+    {
+      "case": "restored",
+      "gateway": 200,
+      "workflow_http": 200,
+      "provider_new_runs": 1,
+      "insurance_metadata": 200
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+name: agno-gw-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD_FILE: /password
+    volumes:
+      - ./.local/postgres-password:/password:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+    networks: [store]
+  vault:
+    image: hashicorp/vault:1.18
+    entrypoint: [sh, -ec, 'export VAULT_DEV_ROOT_TOKEN_ID=$$(cat /root-token); exec vault server -dev -dev-listen-address=0.0.0.0:8200 >/dev/null 2>&1']
+    volumes:
+      - ./.local/vault-root:/root-token:ro
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      retries: 30
+    networks: [secrets]
+  issue:
+    image: hashicorp/vault:1.18
+    entrypoint: [sh, /init.sh]
+    volumes:
+      - ./.local/vault-root:/root-token:ro
+      - ./vault-init.sh:/init.sh:ro
+      - tokens:/tokens
+      - payment:/payment
+      - insurance:/insurance
+    networks: [secrets]
+    depends_on:
+      vault: {condition: service_healthy}
+  control:
+    image: agno-managed-cp-agent-ui:latest
+    working_dir: /ui/gw
+    command: [node, control.mjs]
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+      GW_PROVIDER_RUNTIME_ID: ${GW_PROVIDER_RUNTIME_ID:-knowledge}
+    volumes:
+      - ./control.mjs:/ui/gw/control.mjs:ro
+      - ./dispatch.mjs:/ui/gw/dispatch.mjs:ro
+      - ./status.mjs:/ui/gw/status.mjs:ro
+      - ./registry.mjs:/ui/gw/registry.mjs:ro
+      - ./policy.test.mjs:/ui/gw/policy.test.mjs:ro
+      - ./policy.mjs:/ui/gw/policy.mjs:ro
+      - ./policy.sql:/ui/gw/policy.sql:ro
+      - ./tls.mjs:/ui/gw/tls.mjs:ro
+      - ./fixture.mjs:/ui/gw/fixture.mjs:ro
+      - ./verify.mjs:/ui/gw/verify.mjs:ro
+      - tokens:/tokens:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./.local/control.pem:/certs/control.pem:ro
+      - ./.local/control.key:/certs/control.key:ro
+      - ./.local/management.pem:/certs/management.pem:ro
+      - ./.local/management.key:/certs/management.key:ro
+      - ./.local/gw-1.key:/certs/gw-1.key:ro
+      - ./.local/gw-1.pem:/certs/gw-1.pem:ro
+      - ./.local/postgres-password:/certs/postgres-password:ro
+    networks: [store, back, front]
+    depends_on:
+      db: {condition: service_healthy}
+      issue: {condition: service_completed_successfully}
+  provider:
+    image: node:20-slim
+    command: [node, /gw/ingress.mjs]
+    volumes:
+      - ./ingress.mjs:/gw/ingress.mjs:ro
+      - ./status.mjs:/gw/status.mjs:ro
+      - ./tls.mjs:/gw/tls.mjs:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./.local/provider.pem:/certs/provider.pem:ro
+      - ./.local/provider.key:/certs/provider.key:ro
+      - ./.local/gw-1.pem:/certs/gw-1.pem:ro
+    networks: [back]
+  native:
+    image: cletus/agno-agentos:3.2.1
+    network_mode: service:provider
+    working_dir: /gw
+    entrypoint: [python, -m, uvicorn, provider:app, --host, 127.0.0.1, --port, "8000", --no-proxy-headers, --no-access-log]
+    environment:
+      AGNO_TELEMETRY: "false"
+    volumes:
+      - ./provider.py:/gw/provider.py:ro
+      - ./provider_demo.py:/gw/provider_demo.py:ro
+      - data:/data
+  apisix:
+    image: apache/apisix:latest
+    volumes:
+      - ./apisix-config.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./.local/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+    networks:
+      back:
+      front:
+        aliases: [knowledge.gw.test]
+  edge:
+    image: nginx:alpine
+    network_mode: service:apisix
+    volumes:
+      - ./apisix-nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./.local/edge.pem:/certs/edge.pem:ro
+      - ./.local/edge.key:/certs/edge.key:ro
+      - ./.local/apisix.pem:/certs/apisix.pem:ro
+      - ./.local/apisix.key:/certs/apisix.key:ro
+  consumer:
+    image: node:20-slim
+    command: [sleep, infinity]
+    networks: [front]
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+    volumes:
+      - payment:/tokens:ro
+      - ./network.mjs:/network.mjs:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+  session-test:
+    profiles: [test]
+    image: agno-managed-cp-agent-ui:latest
+    working_dir: /ui/gw
+    command: [node, session-test.mjs]
+    networks: [store, front]
+    volumes:
+      - ./load-ui.mjs:/ui/gw/load-ui.mjs:ro
+      - ./versioned-test.mjs:/ui/gw/versioned-test.mjs:ro
+      - ./session-test.mjs:/ui/gw/session-test.mjs:ro
+      - ../../../agent-ui-delivery/src:/ui/src:ro
+      - ../../../agent-ui-delivery/db:/ui/db:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./.local/ui.pem:/certs/ui.pem:ro
+      - ./.local/ui.key:/certs/ui.key:ro
+      - ./.local/postgres-password:/certs/postgres-password:ro
+  ui-test:
+    profiles: [test]
+    image: node:20-slim
+    command: [node, /gw/ui-test.mjs]
+    networks: [front]
+    volumes:
+      - ./ui-test.mjs:/gw/ui-test.mjs:ro
+      - ./tls.mjs:/gw/tls.mjs:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./.local/gw-1.pem:/certs/gw-1.pem:ro
+      - ./.local/ui.pem:/certs/ui.pem:ro
+      - ./.local/ui.key:/certs/ui.key:ro
+  remote:
+    image: cletus/agno-agentos:3.2.1
+    networks: [front]
+    entrypoint: [sleep, infinity]
+    environment:
+      SSL_CERT_FILE: /certs/ca.pem
+      AGNO_TELEMETRY: "false"
+    volumes:
+      - payment:/tokens:ro
+      - ./.local/ca.pem:/certs/ca.pem:ro
+      - ./provider_remote.py:/provider_remote.py:ro
+networks:
+  front: {internal: true}
+  back: {internal: true}
+  store: {internal: true}
+  secrets: {internal: true}
+volumes:
+  pgdata:
+  payment:
+  insurance:
+  tokens:
+  data:

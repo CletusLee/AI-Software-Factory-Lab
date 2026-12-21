@@ -1,5 +1,7 @@
 # Agno AI Factory local POC
 
+**[多租戶 RemoteAgent 實戰](gw/README.md)**　支付方的 `payment-review` 如何經 APISIX 呼叫知識方的 `impact-analysis`，從 [Control Plane 申請與雙方審核截圖](gw/README.md#ui-申請與審核) 到 [Workflow 時序圖](gw/README.md#workflow-執行順序) 和 [撤權與恢復實測](gw/README.md#實測結果)。
+
 ## Managed Control Plane · 2026-12-17
 
 **[Factory 租戶管理圖解](#factory-租戶管理圖解)** · [建立與審核](#建立與審核) · [成員與主機歸戶](#成員與主機歸戶) · [常見問題](#租戶常見問題)
