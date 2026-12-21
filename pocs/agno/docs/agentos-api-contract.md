@@ -1,5 +1,95 @@
 # AgentOS API 契約快照（目前部署：3.2.1）
 
+<a id="gw-contract"></a>
+## GW｜Managed 跨服務執行契約（Phase 2 目標與本機實作）
+
+[能力計畫](agent-ui-capability-plan.md#gw-plan) · [交接](agent-ui-implementation-log.md#gw-handoff) · [驗收](agent-ui-verification-evidence.md#gw-tests)
+
+本節補充 [TR](#tenant-rbac-api) 與 HYB。啟用 GW 的 Managed Runtime 依此節處理服務身分、執行及撤權，取代歷史 MGD 共用金鑰規則。Direct 不變。以下內部端點不加 UI 前綴。取捨見[七項決策](agent-ui-implementation-log.md#gw-decisions)。
+
+**本機已啟用範圍**　[獨立環境](../gw/README.md) 的控制台僅接受 mTLS。APISIX 可呼叫 GET /internal/v1/authorize，UI 伺服器可呼叫 POST /internal/v1/invoke 和 /internal/v1/manage，Provider 可呼叫 POST /internal/v1/report。瀏覽器只使用 TR 公開路由，invoke 的 input 僅接受 message，回傳使用方 runId、correlationId、status。操作鍵由伺服器依租戶、本人及 Idempotency-Key 產生。管理通道僅提供三個探測、單一元件 metadata、非串流執行、單筆 Run 讀取及取消。業務通道支援 multipart 文字表單及 SSE，檔案、任意查詢、續接、多跳與未證明隔離的能力未開放。完整目標與差距見[驗收紀錄](agent-ui-verification-evidence.md#gw-local)。
+
+### 1. 呼叫身分與訂閱範圍
+
+每台 Runtime 對應唯一 ownerTenantId 及 environment。Vault 注入獨立 Workload Token，Control Plane 驗證發行來源、有效期、停用狀態及登錄關係。由伺服器判定呼叫類型，禁止以客戶端欄位選擇較寬鬆的權限。
+
+| 情境 | 必要證明及決策 |
+| --- | --- |
+| 自主服務，scope=tenant | 明確核准為自主執行的工作負載可只帶自己的 Bearer Workload Token。反查來源 Runtime、租戶與環境，核對服務帳號權限及訂閱。一般無副作用分析免建檔、免 X-Operation-Id。共用工作負載若無法區分自主與代人執行，必須分離身分或禁止自主模式 |
+| 使用者委派 | 保留 TR 的 `POST /api/control-plane/v1/tenants/{tenantId}/capabilities/{publicationId}/invoke`、Session、CSRF、X-Tenant-Id、Idempotency-Key 及 202 回應。後端或使用方 Workflow 以自己的工作負載身分，加送 `X-Execution-Context`（受信執行端簽發、綁定原始使用者、租戶、來源、目標及期限的證明）。可引用既有受理紀錄，免逐跳預先建檔。取本人現行權限與工作負載權限交集，禁止 Viewer 借用服務權限 |
+| scope=step | Workflow 留在使用方。除上述適用身分外，用受驗證的執行上下文或 `X-Operation-Id` 指向可信父流程紀錄，驗證父 Run 歸屬、活動狀態、來源 Runtime、Workflow、目前 Step 與目標。識別碼本身不授權。直接 invoke 不得滿足限定步驟，必要步驟預檢失敗不啟動父流程 |
+| 有副作用或需安全重試 | 不論訂閱層級，使用方在首次送出前持久化穩定 `X-Operation-Id`、輸入摘要及適用的父子關聯。可由使用方產生，不要求一律向 Control Plane 建檔。跨次重試沿用同鍵 |
+
+平台管理員無隱含業務權。多跳傳遞原始使用方及主體，不把中間 Runtime 的擁有者當成原始消費者。每一跳單獨驗證是否獲准轉授。缺少可信上下文時拒絕，不能回退服務身分。
+
+### 2. 業務通道與 APISIX Standalone
+
+以 `(environment, providerRuntimeHost)` 建立固定路由組，綁定唯一 runtimeId 及受保護 TLS 上游。Host 在各環境不可混用。日常新增或下架能力、角色調整、訂閱及撤權不改 YAML。新增或移除 Runtime、改入口、上游或 API 樣式才需交付路由。以 [3.2.1 清冊](agentos-api-openapi-3.2.1.md) 與實際封包核定下列樣式，未驗證不啟用。
+
+| 方法及相對路徑（K 為 agents、teams 或 workflows，id 為單一元件 ID） | 授權要求 |
+| --- | --- |
+| GET /K/{id} | metadata，僅回允許探索的已發布元件及必要欄位。不得開放整批清單 |
+| POST /K/{id}/runs | invoke，保留原生 multipart/form-data、檔案及 SSE 語意。禁止以 JSON 取代所有原生表單 |
+| GET /K/{id}/runs/{runId} | run.read，核對使用方、主體、元件、Run 與所屬 Session。無可信歸屬時拒絕 |
+| POST /K/{id}/runs/{runId}/cancel | run.cancel，逐次驗取消權及 Run 歸屬，GET 查詢不能取消 |
+
+續接、重連、continue、resume 須獨立核對版本、路徑與授權，預設關閉。不得隱含開放 sessions、memories、traces、管理、列表或檢查點。拒絕歧義編碼、重複身分標頭、路徑穿越、未知查詢參數與轉址。首版不重寫路徑。以單一正規化規則比對授權及實際上游目標，不能只靠字串前綴。
+
+下例為固定 Host 的**候選路由片段**，省略 TLS、來源驗證、固定 Upstream 與環境設定。前綴只做分流，未經下列精確方法與路徑判斷一律拒絕。依公司實際版本驗證 uris、插件順序及 Header 行為後才能部署。參考 [Forward Auth](https://apisix.apache.org/docs/apisix/plugins/forward-auth/) 與 [Proxy Rewrite](https://apisix.apache.org/docs/apisix/plugins/proxy-rewrite/)。
+
+```yaml
+host: knowledge-uat.agno.internal
+uris: ["/agents/*", "/teams/*", "/workflows/*"]
+methods: [GET, POST]
+plugins:
+  forward-auth:
+    uri: https://control-plane.internal/internal/v1/authorize
+    request_method: GET
+    request_headers: [Authorization, X-Execution-Context, X-Operation-Id]
+    upstream_headers: [Authorization]
+    ssl_verify: true
+    allow_degradation: false
+    status_on_error: 503
+  proxy-rewrite:
+    headers:
+      remove: [Cookie, X-Tenant-Id, X-User-Id, X-Consumer-Tenant-Id, X-Provider-Tenant-Id, X-Api-Key]
+```
+
+- APISIX 產生可信 X-Forwarded-Host、X-Forwarded-Method、X-Forwarded-Uri。清除外來轉送、租戶、身分及替代憑證標頭。執行上下文及操作識別只在適用時提供。完成授權後必須剝除原始執行證明，Provider 從簽章宣告取值。若 proxy-rewrite 先於 forward-auth 執行，另於授權後或受保護入口清洗，不能在驗證前誤刪證明或把它交給 Agno。
+- APISIX 以受驗證的節點身分（預設 mTLS）呼叫內部 `GET /internal/v1/authorize`，禁止公開及遞迴轉送。GET 不帶業務 body，僅作無副作用授權查詢，不建立 Run 或扣額。Control Plane 依 Host、方法、路徑查固定目標及已套用發布，核對 providerTenantId、environment、publicationId、contractVersion、元件與動作。多義時需可信上下文消歧，否則拒絕。自有能力驗所有權，跨租戶另驗訂閱、來源限制、到期及緊急封鎖。不可用、未同步或無法判定時拒絕。
+- 回應一律 no-store。成功只回 200 及單一 `Authorization: Bearer <delegation-jwt>`，取代原憑證，絕不回傳給 Consumer。400 格式錯誤、401 身分無效、403 無權、404 不可見、503 政策不可用或連線失敗。錯誤只回去敏 code 與 correlationId。不得用 200 加 allowed=false。錯誤 2xx 缺合格委派即使被轉送也須零執行。
+- [Agno Remote](https://docs.agno.com/agent-os/remote-execution/gateway) 可能在執行前探索 Metadata。測試實際映像能否攜帶所需憑證。不相容時選用受控薄層轉接或 AgentOSClient，不修改核心、不放寬匿名權限。
+
+### 3. 管理通道與單一驗簽入口
+
+Control Plane 直接經受限管理通道存取 Provider。與業務通道共用簽發服務及本地驗簽入口，分別驗證來源身分與動作，不能互換。APISIX 故障時仍可診斷，不得改用管理路徑執行共用能力。
+
+| 已驗證來源 | 允許的 JWT action 與限制 |
+| --- | --- |
+| APISIX | metadata、invoke、run.read、run.cancel。僅限授權的元件及個別操作 |
+| Control Plane 探測端 | probe。FLT-02 只讀 /health、/info、/config。按能力與權限選讀 /approvals、/queue/stats 等核准摘要，共用主機不可隔離的全域資料遮蔽或跳過 |
+| Control Plane 工作區代理 | workspace。MGD-07 先驗本人 RBAC、租戶所有權、目標、方法及原生操作，再逐請求簽發。禁止任意 URL、跨租戶或以 probe 代用。取消亦須另驗目標 Run 及取消權 |
+
+- 控制台獨占私鑰，固定信任的 issuer、演算法（RS256 或 ES256）與 kid 白名單，公鑰預先分發並支援輪替。JWT 包含 iss、aud（本機 runtimeId）、sub、iat、exp、jti、environment、action、method、path、correlationId。預設 30 秒，上限 60 秒且不得超過原授權期限。綁定影響資源範圍的查詢條件。
+- 共用執行另綁 consumerTenantId、providerTenantId、workloadId、publicationId、contractVersion、componentKind、componentId，依情境附 consumerRuntimeId、runId、parentRunId、workflowId、stepId、operationId。workspace 綁定本人及擁有者租戶。Provider 本地核對簽章、期限、實際 HTTP 目標與來源對應，不回查 Control Plane 政策或存取其 DB。拒絕原始工作負載憑證、舊共用 OS_SECURITY_KEY、開發 HMAC 及未知金鑰。
+- 以 mTLS 或等效機制識別 APISIX 與管理端。獨立 bridge 或主機 ACL 僅允許這兩類必要來源進入受保護入口，封閉原生 Port、Host 映射、其他代理及共用網路旁路。DB、LLM、Vault、監控等另限必要目的地。可在 FastAPI Middleware 或唯一入口代理執行，原生服務不得另有未受保護的入口。
+
+### 4. 資料、配額及撤權
+
+**資料隔離**　共用無狀態能力由受保護入口依受驗證租戶、環境及主體產生或映射 user_id、session_id，覆寫或拒絕表單、查詢及其他可代填值。驗證同租戶內不同使用者歸屬。Memory、Knowledge、向量檢索、檔案、工具、背景工作、Trace 及備份須停用、限公開資料或證明隔離。需實體隔離的有狀態服務採單租戶專屬 Runtime、獨立 DB 帳號、資料範圍與外部憑證，不要求動態切換 PostgresDb。無法證明隔離即拒絕發布。
+
+**並行與冪等**　APISIX 限 HTTP 流量。精確 Run 並行上限由 Control Plane 單點管理。需要硬配額的路徑由受信任的使用方執行端在派送前向控制台原子保留名額，以操作鍵關聯租約，授權查詢只驗預留結果。釋放依終態回報或受控狀態對帳，長任務續租，202、斷線或租約過期不能直接當作完成。額滿回 429。未接入預留與對帳的原生路徑不得承接硬配額訂閱。Provider 不重扣配額。具副作用的操作依下方 HYB 去重，禁止閘道自動重送。
+
+**撤權**　新授權決策立即套用撤權，拒絕後續子呼叫、查詢及重連。受控佇列在派送時重新授權，禁止長期保存 JWT 待用。已簽發的委派至到期前仍可能被接受。已受理 Run 與 SSE 不承諾中途強制停止，授權管理員可另行取消，未確認時保留未知。UI 切換、登出或撤權仍停止接收並清除舊資料。不能接受此限制時不開放相關執行模式。
+
+**稽核**　以 correlationId 關聯 Gateway、授權決策、提供端與適用的父子 Run。保存去敏主體、租戶、來源、目標、動作、政策版本、結果、原因與時間，不記 Token、完整查詢字串、提示、原始碼或業務 body。
+
+### 5. GW-08 檔案交付
+
+依 [APISIX 部署模式](https://apisix.apache.org/docs/apisix/deployment-modes/) 核對 File-driven YAML 的 data_plane 與 config_provider=yaml。從核准 Registry 匯出穩定 ID、無秘密的受管片段。公司 CI 檢查重疊、優先序、TLS、插件與非受管路由差異，合併完整 conf/apisix.yaml，末行只保留一個 `#END`，原子替換。JSON 或 API-driven 應另核對載入流程。
+
+每份受管設定附一條限維運來源及專用 Host 的 `GET /__agno_gw/version`，由節點本地回傳 configRevision、configHash（正規化受管片段排除探針本身的 SHA-256），禁止快取，不洩露拓撲。無須 Admin API。逐節點比對 CI 期望值並實測允許、拒絕與其他服務路由。僅探針成功不可放行。
+
 <a id="tenant-rbac-api"></a>
 ## TR｜Phase 2 Managed 授權目標契約（待實作）
 
@@ -144,9 +234,10 @@
 
 ### 服務間執行與故障語意
 
-1. 使用單位自有 Workflow 步驟透過伺服器端 adapter 解析已套用且仍有效的綁定，呼叫提供方受控入口。使用工作負載身分與短效、限目標的委派憑證，綁定 consumerTenantId、providerTenantId、publicationId、env、subject、consumer、capability、action、expiry。提供方驗簽、發行者、受眾、期限與最新授權，取使用者、服務及綁定權限交集。限制網路直連，禁止轉送瀏覽器 Cookie 或共用管理金鑰。既有 MGD 服務憑證單獨不足以證明租戶。
-2. 提供方從驗證後的 consumerTenantId 與環境選資料庫與工具身分，缺少消費方分區時拒絕，禁止回退至提供方預設庫。跨服務傳遞原始資料租戶，逐跳驗證，禁止轉授未核准權限。Session、Memory、Knowledge、向量檢索、檔案、背景工作、Trace、備份還原均須隔離。共用運算預設按租戶分庫與獨立憑證，無法驗證隔離時改用專用部署。每租戶限制同時執行數、佇列與模型預算。只傳核准欄位，紀錄租戶、呼叫者、版本、決策及關聯 ID，排除原始碼、提示與密鑰。
-3. 呼叫前持久化父 Run、步驟、correlationId 與穩定 operationId。提供方按租戶、環境、消費者、能力與 operationId 原子去重，同鍵不同輸入摘要回 409。保存子 Run 對應及結果，重試沿用同鍵。這是 adapter 責任，原生 POST 不增加虛構欄位。副作用另需下游去重或人工對帳。
+1. 受管服務依 [GW 契約](#gw-contract) 逐跳驗權。使用方保有 Workflow，Control Plane 在簽發前查驗現行政策，提供方本地驗證委派及來源。禁止轉送瀏覽器 Cookie 或管理金鑰。
+2. 沿用 GW 共用無狀態及專屬部署限制。跨服務保留原始資料租戶，只傳核准欄位，不回退提供方預設資料。每租戶的並行、佇列及模型預算依已核准政策執行。
+3. 限定流程保留父 Run、步驟及 correlationId。對需冪等的呼叫，執行端或下游按租戶、環境、消費者、能力與 operationId 原子去重，核對實際輸入摘要。同鍵異內容回 409，同鍵同內容經重新授權後對應原 Run，不重扣配額。原生表單不增虛構欄位。無安全重試保證時轉人工對帳。
+
 4. 逾時標 unknown，先依 operationId 或子 Run 查證。若在上游受理與保存 ID 之間中斷且無法確認，停止自動重送，轉人工核對。只有可安全重試且仍有權限的暫時故障才在期限內有限退避。取消先停止新步驟，再逐一請求取消並等待確認，未確認保留未知。依本文件 2026-12-05 router 檢視，3.2.1 的 resume 是事件續接，RemoteWorkflow 實例會被拒絕，不能用作跨服務交易恢復。
 
 ## Fleet Monitoring & Scale UI API

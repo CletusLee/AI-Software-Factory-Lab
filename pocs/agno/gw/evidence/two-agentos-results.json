@@ -1,0 +1,60 @@
+{
+  "checkedAt": "2026-12-21T14:51:26.851249+00:00",
+  "scope": "gateway registry snapshot; not Versioned UI synchronization",
+  "results": [
+    {
+      "case": "allow",
+      "revision": 61,
+      "workflow": {
+        "http": 200,
+        "status": "COMPLETED",
+        "content": "Analysis completed",
+        "steps": [
+          {
+            "success": true,
+            "error": null,
+            "content": "Analysis completed"
+          }
+        ]
+      },
+      "provider_new_runs": 1
+    },
+    {
+      "case": "revoked",
+      "revision": 62,
+      "payment_metadata": 403,
+      "payment_invoke": 403,
+      "insurance_metadata": 200,
+      "workflow": {
+        "http": 200,
+        "status": "COMPLETED",
+        "content": "Step skipped due to error: remote invocation denied or unavailable",
+        "steps": [
+          {
+            "success": false,
+            "error": "remote invocation denied or unavailable",
+            "content": "Step skipped due to error: remote invocation denied or unavailable"
+          }
+        ]
+      },
+      "provider_new_runs": 0
+    },
+    {
+      "case": "restored",
+      "revision": 63,
+      "workflow": {
+        "http": 200,
+        "status": "COMPLETED",
+        "content": "Analysis completed",
+        "steps": [
+          {
+            "success": true,
+            "error": null,
+            "content": "Analysis completed"
+          }
+        ]
+      },
+      "provider_new_runs": 1
+    }
+  ]
+}

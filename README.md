@@ -1,5 +1,7 @@
 # AI-Software-Factory-Lab
 
+**[多租戶 RemoteAgent 圖解](pocs/agno/gw/README.md)** · [APISIX 與 Control Plane 設定](pocs/agno/gw/README.md#設定順序) · [Workflow 執行順序](pocs/agno/gw/README.md#workflow-執行順序) · [跨租戶實測結果](pocs/agno/gw/README.md#實測結果)
+
 AI Software Factory is a software production system built around AI agents and automation. It turns business requirements into valuable software through standardized, verifiable development processes that continuously improve. This is the working definition used in this project.
 
 The factory connects requirements and operational signals to verifiable changes, authorized delivery, outcome measurement, and continuous improvement. Its design follows four principles:

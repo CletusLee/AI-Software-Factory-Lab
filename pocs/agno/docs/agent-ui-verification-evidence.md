@@ -1,5 +1,53 @@
 # Agno POC Agent UI 驗收與畫面證據
 
+<a id="gw-tests"></a>
+## GW｜Phase 2 APISIX Standalone 驗收矩陣（本機整合已執行，公司 UAT 待驗）
+
+[能力計畫](agent-ui-capability-plan.md#gw-plan) · [API 契約](agentos-api-contract.md#gw-contract) · [交付與回復](agent-ui-implementation-log.md#gw-handoff)
+
+<a id="gw-local"></a>
+### 2026-12-21 本機結果
+
+獨立 agno-gw-local，原始碼基準 d91d365、UI 4cab489 加工作區變更。下列測試使用固定模型及合成資料。正式服務未切換。重跑見[操作說明](../gw/README.md)與[驗收程式](../gw/check.py)。公司 UAT 及 PROD 皆未核准。
+
+| 項目 | 本機觀察 | 尚未驗證或未開放 |
+| --- | --- | --- |
+| GW-01 | [Remote](../gw/provider_remote.py) 三個類別均通過表單、multipart、SSE、查詢和已完成 Run 的取消 HTTP 200。Metadata 使用帶認證的 AgentOSClient，讀取與取消由薄層送出，Provider 補入 session_id。下架再發布 Team、Workflow 前後節點摘要相同 | 取消執行中工作、重連、續接及檔案上傳 |
+| GW-02 | Vault dev 分離四個工作負載。真實委派缺證明或假證明拒絕。過期、停用、輪替用政策單元測試 | 企業 Vault、AppRole 與正式輪替演練 |
+| GW-03 | [政策測試](../gw/policy.test.mjs) 6/6。真實 PostgreSQL 預留競爭、429、202、逾期與終態。雙方可用 Impact，只有支付可用 Regression。限定步驟直接呼叫及未預留均拒絕。父紀錄失效後拒絕查詢 | 父紀錄為測試資料，正式流程引擎、多跳與變更中心自動同步待接 |
+| GW-04 | APISIX 3.15.0，rewrite pre 10000、access forward-auth 2002、post -2000。歧義 URI、重複標頭、外部探針拒絕。受控 echo 測試確認移除 Cookie、原證明及換發 Authorization。停控制台回 503 | 公司插件、TLS 信任鏈及錯誤 2xx 全鏈故障注入 |
+| GW-05 | [實測](../gw/verify.mjs) 確認簽章、錯誤 kid、目標、方法、動作、Run、期限上限與短效到期。管理來源不能使用業務 JWT。APISIX 停機仍可探測。工作區跨租戶及跨使用者拒絕 | 正式多把公鑰交替、額外營運摘要及完整工作區串流 |
+| GW-06 | 本地驗簽、覆寫代填身分、跨租戶查詢拒絕、相同鍵重播為同一 Run、改內容 409。另有[程序內隔離測試](../gw/provider_test.py)。固定模型沒有私有工具、知識庫或外部憑證 | 專屬 DB、私有向量及備份隔離、實際副作用。目前不應發布這些能力 |
+| GW-07 | [Consumer](../gw/network.mjs) 經 Gateway 成功，原生埠、受保護入口或替代代理無法直達。驗證三種憑證組合，新增 Run 0。可達網路另驗無客戶端憑證 TLS 失敗、有憑證但錯誤授權 401／403 | 公司 ACL、代理清冊與主機防火牆 |
+| GW-08 | 匯出及 gate 測試 4/4。單節點實測版本、匿名拒絕、合法 Metadata、重複標頭與歧義路徑。停機後重新通過 | 公司多節點漂移、合併與回復。匯入格式限 JSON 相容 YAML |
+| GW-09 | 即時撤權阻擋執行與讀取，另一租戶仍可用。授權與回報 correlationId 一致。[Session 測試](../gw/session-test.mjs) 使用六份 migration 和真實 UI 路由，驗證 CSRF、Viewer、Developer、角色降級、Session 撤銷、202 及衝突 409 | 斷線、長任務續租與漏報的自動對帳、既有 SSE 清理、瀏覽器操作未完整驗證 |
+| GW-10 | [停機回復](../gw/faults.py) 控制台停機回 503、TLS 入口停止拒連、APISIX 停止仍可診斷，復原後 200。UI Node 172/172、TypeScript 與隔離 Next.js 15.5.18 production build 通過，含 Direct、versioned、GitOps 與雙方核准測試 | 未對既有 Managed、Direct 或公司 GitOps 做整套線上瀏覽器回歸 |
+
+**可追溯樣本**　13:29 UTC 這輪以 Provider 歸屬資料表計數，網路、業務政策、管理與委派、Session、Remote 分別新增 0、5、3、1、9 筆，與預期相符。限定步驟 revision 17，Run `504e1edd-232c-449b-8f06-dd3909a6f530`。Session revision 19，Run `ac6d175d-c803-4772-b91f-2038c0ce2b64`，correlationId `c1c47a3e-b02a-4289-b008-dab47f374222`。此為分組新增總數，沒有逐案的上游轉送計數器。
+
+**環境**　APISIX YAML data_plane 單節點 d93e9b5fa990、local-1，configHash `b2f02ed0e416de13a9aa592c386fda4651448e57d33de0ae2ba778fdbe231222`。映像 ID 前綴為 APISIX 57f35b524d54、Agno 3.2.1 833882bc1e02、Control Plane 4c06fe7c26b7、PostgreSQL 16 3cbd775daa28、Vault 1.18 20bce4b1fc21、Nginx 7cac34a4d72b。
+
+### 完整驗收條件
+
+**基準資料**　UAT 建立支付開發課與保險系統部各自的 Runtime、Developer、Viewer、服務帳號及可辨識但不含真實個資的測試資料。技術服務處以 Knowledge Runtime 發布 Impact Analysis 供雙方使用，Regression Test 僅授權支付方，保留一項未發布能力。另備限定 Workflow／Step 的訂閱及同名不同環境目標。使用者沒有提供方 Runtime 操作權或秘密。
+
+**判定方式**　逐案記錄 APISIX 是否轉送、授權決策、Provider 驗證結果與實際新增 Run／副作用次數。Gateway 拒絕須零業務轉送。Provider 拒絕可收到請求但不得執行。任何拒絕都須零新增業務 Run、零資料洩漏，不能只看 UI、HTTP 狀態或預檢。網路層拒絕以連線及防火牆紀錄佐證。
+
+| 案例 | 測試與必備證據 |
+| --- | --- |
+| [ ] GW-01 路由 | 同一 Runtime 新發布兩個元件，YAML 摘要不變。記錄實際 RemoteAgent／RemoteWorkflow 的 Metadata、multipart、SSE、Run 查詢及取消。Team 另測。未授權的查詢、續接、管理、跨環境與歧義路徑均拒絕。記載需轉接或不支援的版本差異 |
+| [ ] GW-02 身分 | 只有獲准自主服務能憑本機 Token 使用一般分析，無事前 operationId 或建檔往返。停用、過期、輪替後已撤銷的 Token 拒絕。同機 Developer 與 Viewer 代表本人呼叫結果不同，缺少或偽造執行上下文不得改用自主權限 |
+| [ ] GW-03 政策與配額 | 雙方 Developer 可用 Impact Analysis，僅支付方可用 Regression Test。未發布、單純平台管理員、失效訂閱及直接呼叫限定步驟均拒絕。核對父 Run 及目前步驟，預檢失敗不啟動父流程。並行競爭只預留一次，超限 429。202、斷線、逾期待對帳不提前釋放，終態回收，無配額支援時不允許繞過 |
+| [ ] GW-04 攔截 | 核對插件實際順序、Host／方法／URI 與最終上游一致。Cookie、原始 Token、執行證明及偽造身分標頭不進 Agno。非 Gateway 來源無法查詢授權。403 零轉送，政策、TLS 或連線故障回 503。錯誤 2xx 缺有效委派仍零執行 |
+| [ ] GW-05 委派與管理 | 測試簽章、kid 輪替、期限上限、目標、方法、動作、Run 不符皆拒絕。驗證 FLT-02 健康與受限摘要、MGD-07 本租戶代理。probe 不得執行，workspace 不可跨租戶。APISIX 停機仍能診斷，跨服務執行禁止改道 |
+| [ ] GW-06 提供端 | 證明 Provider 本地驗簽，無同步授權回查、控制台 DB 權限或重扣名額。測同租戶不同人及跨租戶代填 user_id／session_id、查詢、取消、Memory、Knowledge、向量檢索、檔案、工具與 Trace。專屬部署另驗獨立帳號及資料邊界。副作用同鍵同內容只一個 Run，異內容 409，逾時未知不自動重送 |
+| [ ] GW-07 直連 | 從 Consumer 容器以自身 Token、舊 OS_SECURITY_KEY 或無憑證直達 Provider 原生 Port、Host 映射及替代代理，均零新增 Run。分測網路拒連、mTLS 握手拒絕及可達 HTTP 層時的 401／403。在隔離環境驗證有效測試 JWT 缺可信來源仍拒絕。不可將網路逾時當成已測本地驗簽 |
+| [ ] GW-08 交付 | CI 比對各節點受限版本探針與預期摘要，再實測允許及拒絕，外部不可讀探針。缺 #END、語法錯誤、路由重疊、部分舊版或探針正常但授權失效均阻止放行。回復後保留撤權且其他公司路由不變 |
+| [ ] GW-09 撤權與稽核 | 不改 YAML 即阻擋下一次授權、排隊派送、子呼叫、讀取及重連。分記已簽發 JWT 到期前可能有效、到期後必拒的時間點。既有 SSE 可繼續，驗證 UI 清理、授權取消及未確認狀態。以 correlationId 串起決策與適用的父子 Run，無 Token 或業務資料 |
+| [ ] GW-10 整合 | 用真實 APISIX、Control Plane、PostgreSQL、AgentOS 跑雙租戶成功、拒絕、故障及回復。Direct 無 Gateway 仍可用，Managed 不回退，既有工作區、versioned、gitops 及雙方核准流程回歸 |
+
+**交付證據**　每案分開填本機／公司 UAT、日期、測試 Run ID、程式及映像版本、APISIX 模式與版本、節點設定摘要、政策 revision、預期與實際結果、去敏證據連結及未驗限制。模擬測試及舊 TR／HYB 結果不得代填。UAT 驗收與 PROD 切換核准分列。
+
 ## CFG-09a
 
 隔離正式建置 `Sz5AE6uOOD7AKceQIQZyO`，PostgreSQL 16 與 Chrome Run `ee108024`，8/8 檢查通過。Node 測試 167/167 通過，相關元件 ESLint、建置型別檢查通過。

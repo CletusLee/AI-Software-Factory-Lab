@@ -1,1 +1,3 @@
 pocs/agno/agent-ui.patch text eol=lf
+pocs/agno/gw/*.patch text eol=lf whitespace=-blank-at-eol
+pocs/agno/gw/*.sh text eol=lf

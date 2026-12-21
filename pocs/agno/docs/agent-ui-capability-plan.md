@@ -1,5 +1,31 @@
 # Agno POC 的 Agent UI 版面與功能實作清單
 
+<a id="gw-plan"></a>
+## GW｜Phase 2 跨 AgentOS 強制授權（本機整合版，尚未切換公司環境）
+
+[執行契約](agentos-api-contract.md#gw-contract) · [實作交接](agent-ui-implementation-log.md#gw-handoff) · [驗收矩陣](agent-ui-verification-evidence.md#gw-tests)
+
+**完成條件**　支付開發課與保險系統部可依各自的有效授權使用同一個 Impact Analysis，各自只能讀取獲准資料。即使呼叫者知道提供端位址，也無法繞過授權。既有 TR-05、HYB 本機紀錄只涵蓋原測試範圍，預檢拒絕或目錄可見都不能證明這條執行鏈已完成。
+
+**範圍**　Direct 保留原生連線，無 APISIX 依賴。Managed 的跨 Runtime 業務呼叫（含同租戶、使用者、背景工作、流程子呼叫）及跨租戶共用執行必須受控。共機跨租戶亦須經同一授權與資料隔離，無法隔離時禁止發布。相同租戶、相同 Runtime 的程序內組合沿用原生機制。Phase 2 採固定目標。動態選副本、故障轉移、流量分配與自動擴展留給 Phase 3。
+
+**2026-12-21 進度**　GW-01～10 已有[可執行本機環境](../gw/README.md)，通過雙租戶、三種 Remote、真實 Session、撤權、隔離及故障回復測試。下表方框保留給完整交付驗收。尚缺公司 Vault 與 CI、多節點、正式政策同步、專屬資料邊界、完整 UI 操作及持續對帳。逐項結果見[本機實測](agent-ui-verification-evidence.md#gw-local)。
+
+| 工作 | 交付條件 |
+| --- | --- |
+| [ ] GW-01 路由 | 按環境與 Provider Runtime Host 建立固定路由組。動態查核 Agent、Team、Workflow 發布及訂閱。優先沿用 Agno Remote，先驗證 Metadata、表單、查詢、取消與串流，必要時只加薄層轉接 |
+| [ ] GW-02 服務身分 | Vault 為每台 Runtime 交付獨立 Workload Token。受管入口停用跨機共用 OS_SECURITY_KEY，不接受舊金鑰或原始 Workload Token |
+| [ ] GW-03 動態授權 | 區分自主服務、使用者委派、限定步驟。一般服務呼叫免事前建檔，保留本人權限及父流程證明。Control Plane 統一管理有效政策及 Run 配額 |
+| [ ] GW-04 攔截 | APISIX 每次 forward-auth，清洗身分標頭，嚴格限制方法與路徑。授權依賴不可用回 503，不得快取放行或改走管理通道 |
+| [ ] GW-05 簽證 | Control Plane 簽發非對稱短效 JWT，綁定目標、動作與資源。FLT-02 探測、MGD-07 自有工作區走獨立受限管理通道 |
+| [ ] GW-06 提供端 | Provider 本地驗簽並強制注入身分。共用無狀態能力驗證全部資料來源隔離，需專屬資料或憑證者獨立部署。無須修改 Agno 核心或回查政策庫 |
+| [ ] GW-07 網路 | 獨立 bridge 或主機 ACL 配合來源身分驗證，阻擋直連。可由公司既有流程設定，無須自動產生防火牆規則 |
+| [ ] GW-08 設定交付 | 匯出受管 Runtime 設定片段供公司 CI 合併。逐節點核對唯讀版本探針及實際路由，發布、訂閱及撤權免改 YAML |
+| [ ] GW-09 稽核與撤權 | correlationId 串接授權與執行。撤權阻擋新請求、排隊啟動、後續呼叫與重連，既有串流不承諾即時中止，另支援授權取消 |
+| [ ] GW-10 驗收 | 依矩陣驗證雙租戶、直連拒絕、Remote 相容性、管理通道、故障回復及 Direct 回歸。分列本機及公司 UAT |
+
+**管理者操作**　沿用 Runtime 設定顯示 Gateway、入口、隔離模式、身分狀態、設定版本及最近一次隔離驗證時間與結果。設定或網路變更後回到待驗證。租戶與服務沿用變更中心及雙方核准。一般訂閱免填流程，進階選項才指定來源 Runtime、Workflow／Step 或服務帳號。Chat、Agents、Workflows 只選能力，Runs 只顯示獲准內容。見[調整理由與保留限制](agent-ui-implementation-log.md#gw-decisions)。
+
 <a id="tenant-rbac-tasks"></a>
 ## TR｜Phase 2 實作入口
 
